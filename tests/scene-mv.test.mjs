@@ -109,3 +109,26 @@ test('出图修图循环：只有门窗不过 → 二次编辑抹窗；取景不
   const r3 = await AG.artOne({ cfg: {} }, M, cam, path.join(tmp, 'w.png'), path.join(out, 'S2'), { h3Edit, review: async () => ({ verdict: 'fail', failed: ['structure'], items: [] }) });
   assert.equal(r3.ok, false); assert.equal(r3.tries.length, 4);
 });
+
+test('空间段不在提示词里：系统补到 detailed_description 开头（不拦截）；已经在就不动', () => {
+  const core = '__MINIMAX_H3_REF_3__ is the multi-view overview sheet of this location: x. The camera stands in the south side.';
+  const p = 'subject_definitions:\nA\n\ndetailed_description:\nBody text.';
+  const r = SM.ensureSpaceParagraph(p, core);
+  assert.equal(r.added, true);
+  assert.match(r.text, /detailed_description:\n__MINIMAX_H3_REF_3__ is the multi-view[\s\S]*\nBody text\./);
+  const r2 = SM.ensureSpaceParagraph(r.text, core);
+  assert.equal(r2.added, false); assert.equal(r2.text, r.text);
+});
+
+test('规则书条件 scene_mv：本镜地点有过审总图才算（F6 按需加载）', async () => {
+  const RB = await import('../lib/core/rule-book.js');
+  const shot = { project_id: 'p-none', scene_ids: [], character_ids: [], camera_rig: JSON.stringify({ scene_id: 'X-厅', first: { pos: [1, 1], yaw: 0 } }) };
+  assert.equal(RB.shotConditions(shot, {}).has('scene_mv'), false);
+  assert.equal(RB.shotConditions(shot, {}, { sceneMv: true }).has('scene_mv'), true);
+  // p-mv 在上面那条测试里登记过总图（大小被改过 → 不算过审）
+  const pid = 'p-mv2'; const dir = SM.mvDir(pid, 'X-厅'); fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, '总图.png'), 'z'.repeat(10));
+  SM.saveAccepted(pid, 'X-厅', { overview: { file: SM.mvRel('X-厅', '总图.png'), size: 10 }, shots: {}, failed: {} });
+  assert.equal(RB.shotConditions({ ...shot, project_id: pid }, {}).has('scene_mv'), true);
+  assert.equal(SM.mvSceneOfShot(pid, { ...shot, project_id: pid }), 'X-厅');
+});
