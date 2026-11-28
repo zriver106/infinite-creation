@@ -89,3 +89,26 @@ test('编排：缺省派给 H3 线程，参考图走本机路径不传 am；回�
   assert.notEqual(core.Assets.get(cos.id).image_path, 'assets/old.png');
   AI.setRunning(p.id, false);
 });
+
+test('交图截断：不收不审不计轮次，下一拍重取；补全后照常收图', async () => {
+  const full = png(path.join(tmp, 'full.png'));
+  const cut = path.join(tmp, 'cut.png'); fs.writeFileSync(cut, fs.readFileSync(full).subarray(0, Math.floor(fs.statSync(full).size / 2)));
+  assert.equal(W.imageComplete(full), true); assert.equal(W.imageComplete(cut), false);
+  const p = core.Projects.create({ name: 'h3-cut', auto_script: false });
+  const prop = core.Assets.create(p.id, { category: 'prop', name: '礼盒彩页' });
+  G.mergeGapList(p.id, { items: [{ kind: 'prop', name: '礼盒彩页', requirement: '彩页' }] });
+  const doc = G.getGapList(p.id); doc.items[0].asset_id = prop.id; fs.writeFileSync(path.join(core.projectDir(p.id), 'asset_gaps', 'gaps.json'), JSON.stringify(doc));
+  let reviews = 0; const sent = [];
+  const deps = { send: async (s0, t, e) => { sent.push(e); return { ok: true, confirmed: true }; }, put: async () => ({ ok: true }), list: async (d) => H.h3List(d), get: async (r, l) => H.h3Get(r, l), historyHas: async () => true, runReview: async () => { reviews++; }, agentId: 'claude', cellSpec: async () => ({ text: '' }) };
+  AI.setRunning(p.id, true);
+  await AI.tick(p.id, deps);
+  const out = path.join(H.h3Root(), sent[0].outFile); fs.mkdirSync(path.dirname(out), { recursive: true }); fs.copyFileSync(cut, out);
+  await AI.tick(p.id, deps);
+  let it = W.loadWork(p.id).items[prop.id];
+  assert.equal(it.round, 1); assert.equal(it.incomplete, 1); assert.equal(reviews, 0); assert.notEqual(it.status, 'reviewing');
+  fs.copyFileSync(full, out);
+  await AI.tick(p.id, deps);
+  it = W.loadWork(p.id).items[prop.id];
+  assert.ok(it.file && fs.existsSync(it.file)); assert.equal(it.incomplete, 0);
+  AI.setRunning(p.id, false);
+});
