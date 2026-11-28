@@ -1,0 +1,111 @@
+// 场景多视角（手册 13 号第六、八节；总导 11-28）：机位表、空间说明段、过审记录与绑定硬检查、审图结论、出图修图循环（GPU / LLM 用替身）。
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ic-scenemv-'));
+fs.writeFileSync(path.join(tmp, 'config.json'), JSON.stringify({ llm: { baseUrl: 'http://127.0.0.1:9/v1', model: 'mock' }, comfyui: { baseUrl: 'http://127.0.0.1:9' } }));
+process.env.IC_DATA_DIR = path.join(tmp, 'data');
+process.env.IC_CONFIG = path.join(tmp, 'config.json');
+
+let SM; let AG;
+before(async () => {
+  SM = await import('../lib/core/scene-mv.js');
+  AG = await import('../lib/agent/scene-mv.js');
+});
+
+// 宴会厅式母本：西墙落地窗，南墙宾客门，东墙传菜门；两张桌
+const M = {
+  scene_id: 'X-厅', name: '测试宴会厅', room: { x0: 0, y0: 0, x1: 20, y1: 16, h: 4.2 },
+  finish: { 档次: '五星级', 主材: '地毯、硬包墙', '桌面·开席': '满桌热菜', source: '推定' },
+  openings: [{ id: 'M1', name: '宾客门', side: 'south', kind: 'door', from: 6, to: 8 }, { id: 'M2', name: '传菜门', side: 'east', kind: 'door', from: 13, to: 14 }, { id: 'W1', name: '西墙落地窗', side: 'west', kind: 'window', from: 2, to: 14 }],
+  zones: [{ id: '进门空地', name: '进门空地', x0: 5, y0: 0, x1: 14, y1: 4.7 }],
+  items: [{ id: 'F01', name: 'T1 主桌', center: [10, 12.6] }, { id: 'F07', name: 'T7 门边桌（南排西）', center: [3.5, 3] }, { id: 'C1', name: '椅 T1-S1', center: [10, 14] }, { id: 'F09', name: 'T1 主桌·桌面（直径 2.4）（圆面近似）', center: [10, 12.6] }],
+};
+
+test('四角总览：四个角、朝房间中心、俯拍、不高过吊顶', () => {
+  const cams = SM.overviewCams(M);
+  assert.deepEqual(cams.map((c) => c.id), ['O1', 'O2', 'O3', 'O4']);
+  for (const c of cams) { assert.ok(c.pitch <= -18 && c.pitch >= -40); assert.ok(c.eye <= M.room.h - 0.3); assert.equal(c.lens_mm, 18); }
+  assert.ok(cams[0].yaw > 0 && cams[0].yaw < 90);   // 西南角望东北
+});
+
+test('物件名：去编号、去括号、部件和单椅不列', () => {
+  assert.equal(SM.cleanName('T1 主桌'), '主桌');
+  assert.equal(SM.cleanName('T7 门边桌（南排西）'), '门边桌');
+  assert.equal(SM.cleanName('T4 中排西'), '中排西桌');
+  assert.equal(SM.cleanName('椅 T1-S1'), '');
+  assert.equal(SM.cleanName('T1 主桌·桌面（直径 2.4）（圆面近似）'), '');
+});
+
+test('空间说明段：方位字、左右背景、镜头背后的墙不出现；不写坐标数字和编号', () => {
+  const cam = { pos: [7, 1.5], eye: 1.6, yaw: 0, pitch: -12, lens_mm: 28 };
+  const r = SM.spaceParagraph(M, cam, { refs: { overview: '__MINIMAX_H3_REF_3__', shot: '__MINIMAX_H3_REF_4__' }, people: [{ role: '甲', x: 4, y: 3.5, yaw: 45 }, { role: 'bg', x: 1, y: 1, yaw: 0 }] });
+  assert.match(r.zh, /参考图 __MINIMAX_H3_REF_3__ 是测试宴会厅的多视角总图，只用来确定空间布局/);
+  assert.match(r.zh, /镜头位于房间南侧的进门空地，朝向北/);
+  assert.match(r.zh, /画面左侧是西墙（西墙落地窗）/);
+  assert.match(r.zh, /镜头背后是.*南墙（实墙，只有宾客门）.*画面中不出现/);
+  assert.match(r.zh, /甲在门边桌旁/);
+  assert.doesNotMatch(r.zh, /bg/);
+  const noRefs = r.zh.replace(/__MINIMAX_H3_REF_\d+__/g, '');
+  assert.doesNotMatch(noRefs, /\d|T\d|P\d/);
+  assert.match(r.en, /Behind the camera is .*south wall/);
+});
+
+test('高度俯仰的说法：没写平视就不说平视', () => {
+  assert.equal(SM.heightWords({ pitch: 0, eye: 1.6 }).zh, '约人眼高度');
+  assert.equal(SM.heightWords({ pitch: 0, eye: 1.6 }, 'eye').zh, '平视');
+  assert.equal(SM.heightWords({ pitch: -30, eye: 2.6 }).zh, '高机位俯拍');
+  assert.equal(SM.heightWords({ pitch: 12, eye: 0.8 }).zh, '低机位仰拍');
+});
+
+test('美术提示词：材质来自母本 finish，随剧情变的桌面摆设不写；补窗修正保留窗墙', () => {
+  const p = SM.artPrompt(M, { walls: 'W' });
+  assert.match(p, /五星级/); assert.doesNotMatch(p, /满桌热菜/); assert.doesNotMatch(p, /推定/);
+  const fix = SM.wallFixPrompt(M, { pos: [10, 2], yaw: 0, lens_mm: 18 });
+  assert.match(fix, /Keep the windows on the west wall/);
+  assert.match(fix, /north/);
+});
+
+test('过审记录：文件在、大小对得上才算；绑定硬检查拦没过审的和别的镜的', () => {
+  const pid = 'p-mv';
+  const dir = SM.mvDir(pid, 'X-厅'); fs.mkdirSync(path.join(dir, '定稿'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '总图.png'), 'x'.repeat(100));
+  fs.writeFileSync(path.join(dir, '定稿', 'S_aaaaaaaa.png'), 'y'.repeat(50));
+  assert.equal(SM.mvOverviewFor(pid, 'X-厅'), null);
+  SM.saveAccepted(pid, 'X-厅', { overview: { file: SM.mvRel('X-厅', '总图.png'), size: 100 }, shots: { 'aaaaaaaa-1': { file: SM.mvRel('X-厅', '定稿', 'S_aaaaaaaa.png'), size: 50 } }, failed: {} });
+  assert.ok(SM.mvOverviewFor(pid, 'X-厅'));
+  assert.ok(SM.mvShotImageFor(pid, 'X-厅', 'aaaaaaaa-1'));
+  const assets = { ov: { name: '总图', params: { kind: SM.MV_KIND.overview, scene_id: 'X-厅' } }, sh: { name: '镜图', params: { kind: SM.MV_KIND.shot, scene_id: 'X-厅', shot_id: 'aaaaaaaa-1' } }, other: { name: '普通场景', params: {} } };
+  const get = (id) => assets[id];
+  assert.deepEqual(SM.mvBindingErrors(pid, 'aaaaaaaa-1', ['ov', 'sh', 'other'], get), []);
+  assert.equal(SM.mvBindingErrors(pid, 'bbbb', ['sh'], get).length, 1);
+  fs.writeFileSync(path.join(dir, '总图.png'), 'changed');   // 图被换过
+  assert.equal(SM.mvBindingErrors(pid, 'aaaaaaaa-1', ['ov'], get).length, 1);
+});
+
+test('审图结论规整：缺项算不过，以各项为准', () => {
+  const r = AG.normalizeMvReview({ verdict: 'pass', items: [{ key: 'framing', ok: true }, { key: 'structure', ok: true }, { key: 'openings', ok: false, note: '北墙多了窗' }] });
+  assert.equal(r.verdict, 'fail');
+  assert.ok(r.failed.includes('openings') && r.failed.includes('clean'));
+});
+
+test('出图修图循环：只有门窗不过 → 二次编辑抹窗；取景不过 → 降噪重画；都过就停', async () => {
+  const calls = [];
+  const h3Edit = async (cfg, inAbs, outAbs, prompt, opt) => { calls.push({ out: path.basename(outAbs), denoise: opt.denoise || 1, wallfix: /must not exist/.test(prompt) }); fs.writeFileSync(outAbs, 'img'); return outAbs; };
+  const seq = [['openings'], []];
+  const review = async () => { const f = seq.shift(); return { verdict: f.length ? 'fail' : 'pass', failed: f, items: f.map((k) => ({ key: k, ok: false, note: '' })) }; };
+  const out = path.join(tmp, 'art'); fs.mkdirSync(out, { recursive: true });
+  const cam = { pos: [10, 2], yaw: 0, lens_mm: 18, pitch: -20, eye: 2.6 };
+  const r = await AG.artOne({ cfg: {} }, M, cam, path.join(tmp, 'w.png'), path.join(out, 'O1'), { h3Edit, review });
+  assert.equal(r.ok, true);
+  assert.deepEqual(calls.map((c) => c.wallfix), [false, true]);
+  const seq2 = [['framing'], []]; calls.length = 0;
+  const r2 = await AG.artOne({ cfg: {} }, M, cam, path.join(tmp, 'w.png'), path.join(out, 'S1'), { h3Edit, review: async () => { const f = seq2.shift(); return { verdict: f.length ? 'fail' : 'pass', failed: f, items: [] }; } });
+  assert.equal(r2.ok, true);
+  assert.equal(calls[1].denoise, 0.8);
+  const r3 = await AG.artOne({ cfg: {} }, M, cam, path.join(tmp, 'w.png'), path.join(out, 'S2'), { h3Edit, review: async () => ({ verdict: 'fail', failed: ['structure'], items: [] }) });
+  assert.equal(r3.ok, false); assert.equal(r3.tries.length, 4);
+});

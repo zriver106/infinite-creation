@@ -1,0 +1,47 @@
+// 场景多视角（手册 13 号第六、八节；总导 11-28）：一个地点出「场景多视角总图」+ 各镜「镜头机位场景图」。
+//   GET  ?scene_id=…   → { accepted（过审记录）, last_run（最近一次运行记录）, running }
+//   POST { scene_id, shot_ids?, chapters?, plan?: true, skipOverview?: false } → 后台跑，回 { job_id }
+import fs from 'node:fs';
+import path from 'node:path';
+import { NextResponse } from 'next/server';
+import { Jobs, withWriteContext } from '@/lib/core/index.js';
+import { loadConfig } from '@/lib/core/config.js';
+import { getSceneMaster } from '@/lib/core/scene-master.js';
+import { mvDir, loadAccepted } from '@/lib/core/scene-mv.js';
+import { startSceneMvJob, SCENE_MV_JOB } from '@/lib/agent/scene-mv.js';
+
+export const dynamic = 'force-dynamic';
+
+function runningJob(id, sceneId) {
+  return Jobs.list ? (Jobs.list(id) || []).find((j) => j.type === SCENE_MV_JOB && j.status === 'running' && j.checkpoint && j.checkpoint.scene_id === sceneId) || null : null;
+}
+
+export async function GET(req, { params }) {
+  const { id } = await params;
+  const sceneId = new URL(req.url).searchParams.get('scene_id') || '';
+  if (!getSceneMaster(id, sceneId)) return NextResponse.json({ error: '场景母本不存在：' + sceneId }, { status: 404 });
+  const dir = mvDir(id, sceneId);
+  let last = null;
+  try { const f = fs.readdirSync(dir).filter((x) => x.startsWith('运行记录_')).sort().pop(); if (f) last = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch {}
+  const j = runningJob(id, sceneId);
+  return NextResponse.json({ scene_id: sceneId, accepted: loadAccepted(id, sceneId), last_run: last, running: j ? { job_id: j.id, phase: j.phase, detail: j.detail } : null });
+}
+
+export async function POST(req, { params }) {
+  const { id } = await params;
+  const body = await req.json().catch(() => ({}));
+  const sceneId = String(body.scene_id || '');
+  if (!getSceneMaster(id, sceneId)) return NextResponse.json({ error: '场景母本不存在：' + sceneId }, { status: 400 });
+  const j = runningJob(id, sceneId);
+  if (j) return NextResponse.json({ error: '这个地点的多视角正在跑', job_id: j.id }, { status: 409 });
+  const opts = {
+    shotIds: Array.isArray(body.shot_ids) && body.shot_ids.length ? body.shot_ids.map(String) : null,
+    chapters: Array.isArray(body.chapters) && body.chapters.length ? body.chapters.map(String) : null,
+    plan: body.plan !== false, skipOverview: body.skipOverview === true,
+  };
+  return withWriteContext('POST /api/projects/:id/scene-mv', async () => {
+    const { job_id, done } = startSceneMvJob(id, sceneId, loadConfig(), opts);
+    done.catch(() => {});
+    return NextResponse.json({ started: true, job_id });
+  });
+}

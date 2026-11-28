@@ -2,6 +2,8 @@
 import { NextResponse } from 'next/server';
 import { Shots, Chapters, pickShotFields, idxTakenBy, validateShotContent, withWriteContext } from '@/lib/core/index.js';
 import { activeJobOfChapter } from '@/lib/agent/index.js';
+import { Assets } from '@/lib/core/index.js';
+import { mvBindingErrors } from '@/lib/core/scene-mv.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +21,8 @@ export async function PATCH(req, { params }) {
   // 跨字段校验（台词速度/说话人数）只在本次改了台词或时长时才做——见 shot-write.js
   // validateShotContent 的说明：拿库里旧值重算会让历史脏行整行不可编辑（绑素材也被 400 挡住）
   const contentErrors = validateShotContent(patch, shot);
+  // 场景多视角两种图：没过审的不准绑（手册 13 号第八节）
+  if (patch.scene_ids) { const mvErr = mvBindingErrors(id, sid, patch.scene_ids, (x) => Assets.get(x)); if (mvErr.length) return NextResponse.json({ error: mvErr.join('；') }, { status: 400 }); }
   if (contentErrors.length) return NextResponse.json({ error: contentErrors.join('；') }, { status: 400 });
   if (patch.chapter) {
     const titles = new Set(Chapters.list(id).map((c) => c.title));

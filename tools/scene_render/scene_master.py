@@ -93,10 +93,41 @@ def build(M, skip_wall=None, ceiling=False):
     return shell, f
 
 
+def cyl(cx, cy, r, z0, z1, col, n=32):
+    """竖直圆柱（圆桌面、转盘、圆台）：n 边形侧面 + 顶面。"""
+    pts = [(cx + r * math.cos(2 * math.pi * i / n), cy + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    out = [([(x, y, z1) for x, y in pts], col)]
+    for i in range(n):
+        (xa, ya), (xb, yb) = pts[i], pts[(i + 1) % n]
+        out.append(([(xa, ya, z0), (xb, yb, z0), (xb, yb, z1), (xa, ya, z1)], col))
+    return out
+
+
+ROUND_APPROX = '（圆面近似）'
+
+
+def round_groups(M):
+    """母本里用几块方块拼的圆（主件 + 若干「（圆面近似）」件）→ {主件名: (cx, cy, r)}；白模直接出圆柱，近似件不画。"""
+    g = {}
+    for it in M.get('items', []):
+        n = it.get('name', '')
+        if not it.get('box'): continue
+        base = n.replace(ROUND_APPROX, '')
+        g.setdefault(base, []).append(it)
+    out = {}
+    for base, its in g.items():
+        if not any(ROUND_APPROX in i.get('name', '') for i in its): continue
+        xs = [v for i in its for v in (i['box'][0], i['box'][3])]; ys = [v for i in its for v in (i['box'][1], i['box'][4])]
+        out[base] = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, max(max(xs) - min(xs), max(ys) - min(ys)) / 2)
+    return out
+
+
 def build_items(M, view=None):
     """通用家具：box / glass_counter / device / chair / dispenser / sign / ring_lamp。"""
     f = []
+    rounds = round_groups(M)
     for it in M.get('items', []):
+        if ROUND_APPROX in it.get('name', '') and it.get('name', '').replace(ROUND_APPROX, '') in rounds: continue   # 圆的近似块不画，主件画成圆柱
         if view and view in it.get('hide_from', []): continue
         # 立面剖切（站位/审图 11-28：L07 左视图西墙花架挡住全屋）：拆掉的那面墙上贴墙放、沿墙通长（>40% 墙长）的高物件（≥1.2 m）跟墙一起剖掉；矮的（窗台、低台）照画
         if view and it.get('box') and not M.get('exterior'):
@@ -113,7 +144,10 @@ def build_items(M, view=None):
                 cols['top'] = C['wood']
             if t == 'device':
                 cols[{'west': 'w', 'east': 'e', 'north': 'n', 'south': 's'}[it.get('screen_side', 'west')]] = C['screen']
-            f += box(x0, y0, z0, x1, y1, z1, cols)
+            if it.get('name', '') in rounds:
+                cx, cy, r = rounds[it['name']]; f += cyl(cx, cy, r, z0, z1, cols['top'])
+            else:
+                f += box(x0, y0, z0, x1, y1, z1, cols)
         elif t == 'chair':
             cx, cy = it['center']; sx, sy = (it['size'], it['size']) if not isinstance(it['size'], list) else it['size']; hx, hy = sx / 2, sy / 2; sz, tz = it['seat_z'], it['top_z']; z0 = it.get('base_z', 0)
             seat = C['seat']; back = C['backrest']
