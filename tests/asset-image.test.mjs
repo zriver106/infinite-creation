@@ -55,7 +55,7 @@ test('人物单张：派单 → 回图 → 审过写回原 asset_id（旧图进 
   fs.writeFileSync(path.join(core.projectDir(p.id), 'asset_gaps', 'gaps.json'), JSON.stringify(doc));
   const am = fakeAm();
   am.runReview = async ({ jobId }) => { const cp = core.Jobs.get(jobId).checkpoint; fs.writeFileSync(RV.reviewResultPath(p.id, cp), JSON.stringify({ verdict: 'pass', checks: CHECKS_OK })); };
-  AI.setRunning(p.id, true);
+  await AI.setRunning(p.id, true);
   await AI.tick(p.id, am);
   assert.equal(am.sent.length, 1); assert.equal(am.sent[0].session, 's-person');
   assert.match(am.sent[0].text, /江澈·T恤装/); assert.match(am.sent[0].text, /中国人长相/); assert.doesNotMatch(am.sent[0].text, /动漫偏|写实偏动漫/);
@@ -68,7 +68,7 @@ test('人物单张：派单 → 回图 → 审过写回原 asset_id（旧图进 
   assert.notEqual(a.image_path, 'assets/old.png'); assert.ok(a.versions.includes('assets/old.png')); assert.equal(a.source, 'am');
   assert.ok(core.Assets.get(jc.id).image_path, '父角色同图');
   assert.ok(core.Jobs.list(p.id).some((j) => j.type === AI.DISPATCH_JOB)); assert.ok(core.Jobs.list(p.id).some((j) => j.type === AI.REVIEW_JOB && j.status === 'done'));
-  AI.setRunning(p.id, false);
+  await AI.setRunning(p.id, false);
 });
 
 test('退回：原线程发「【退回 r2」，轮次 +1；r2 过了才写回', async () => {
@@ -79,7 +79,7 @@ test('退回：原线程发「【退回 r2」，轮次 +1；r2 过了才写回',
   const doc = G.getGapList(p.id); doc.items[0].asset_id = prop.id; fs.writeFileSync(path.join(core.projectDir(p.id), 'asset_gaps', 'gaps.json'), JSON.stringify(doc));
   const am = fakeAm(); let n = 0;
   am.runReview = async ({ jobId }) => { const cp = core.Jobs.get(jobId).checkpoint; n++; fs.writeFileSync(RV.reviewResultPath(p.id, cp), JSON.stringify(n === 1 ? { verdict: 'return', checks: CHECKS_OK, return_note: '砖面要有编号' } : { verdict: 'pass', checks: CHECKS_OK })); };
-  AI.setRunning(p.id, true);
+  await AI.setRunning(p.id, true);
   await AI.tick(p.id, am);
   let it = W.loadWork(p.id).items[prop.id];
   am.outbox[it.prefix + '.png'] = png(path.join(tmp, 'p1.png'));
@@ -90,7 +90,7 @@ test('退回：原线程发「【退回 r2」，轮次 +1；r2 过了才写回',
   am.outbox[it.prefix + '.png'] = png(path.join(tmp, 'p2.png'));
   await AI.tick(p.id, am);
   assert.ok(await waitFor(() => W.loadWork(p.id).items[prop.id].status === 'passed'));
-  AI.setRunning(p.id, false);
+  await AI.setRunning(p.id, false);
 });
 
 test('_MV 并行（总导 11-26）：A 过 → B/C/D 拆子单同时派给三个场景线程、各自审图 → 齐了拼 2×2 拼板核对 → 写回；线程不够时等空', async () => {
@@ -101,7 +101,7 @@ test('_MV 并行（总导 11-26）：A 过 → B/C/D 拆子单同时派给三个
   const doc = G.getGapList(p.id); doc.items[0].asset_id = mv.id; fs.writeFileSync(path.join(core.projectDir(p.id), 'asset_gaps', 'gaps.json'), JSON.stringify(doc));
   const am = fakeAm(); const reviewed = [];
   am.runReview = async ({ jobId }) => { const cp = core.Jobs.get(jobId).checkpoint; reviewed.push(cp.step); assert.equal(cp.asset_id, mv.id, '审图拿原资产 id'); fs.writeFileSync(RV.reviewResultPath(p.id, cp), JSON.stringify({ verdict: 'pass', checks: CHECKS_OK, checklist: [{ item: '工位', expected: '4×4', seen: '4×4', ok: true }] })); };
-  AI.setRunning(p.id, true);
+  await AI.setRunning(p.id, true);
   await AI.tick(p.id, am);
   let it = W.loadWork(p.id).items[mv.id];
   assert.equal(it.step, 'A'); assert.match(am.sent[0].text, /只出 A 格/);
@@ -131,7 +131,7 @@ test('_MV 并行（总导 11-26）：A 过 → B/C/D 拆子单同时派给三个
   assert.deepEqual(reviewed.slice(1, 4).sort(), ['B', 'C', 'D']);
   assert.match(core.Assets.get(mv.id).image_path, /\.png$/);
   assert.equal(Object.values(W.loadWork(p.id).threads).filter((t) => t && t.current).length, 0, '线程都让出来了');
-  AI.setRunning(p.id, false);
+  await AI.setRunning(p.id, false);
 });
 
 test('_MV 并行：D 能复用同地点已定稿 _MV 的就直接用，不派 am；子单人工审过交母单', async () => {
@@ -147,21 +147,21 @@ test('_MV 并行：D 能复用同地点已定稿 _MV 的就直接用，不派 am
   w0.allow = [mv.id];
   W.saveWork(p.id, w0);
   const am = fakeAm(); am.runReview = async () => {};
-  const r = AI.manualApprove(p.id, mv.id, { reason: 'A 对' }, am);
+  const r = (await AI.manualApprove(p.id, mv.id, { reason: 'A 对' }, am));
   assert.equal(r.next, 'parallel');
   let w = W.loadWork(p.id);
   assert.deepEqual(w.items[mv.id].children, [mv.id + '#B', mv.id + '#C'], 'D 复用，不拆子单');
   assert.ok(w.items[mv.id].approved.D); assert.ok(w.items[mv.id].history.some((h) => h.action === 'reuse_d' && h.from === done.id));
-  AI.setRunning(p.id, true);
+  await AI.setRunning(p.id, true);
   await AI.tick(p.id, am);
   assert.equal(am.sent.length, 2); assert.ok(am.sent.every((m) => !/只出 D 格/.test(m.text)));
   w = W.loadWork(p.id);
   w.items[mv.id + '#B'].status = 'needs_human'; w.items[mv.id + '#B'].file = png(path.join(tmp, '3b_b.png'), 'green'); W.saveWork(p.id, w);
-  assert.equal(AI.manualApprove(p.id, mv.id + '#B', { reason: 'B 对' }, am).next, 'child_done');
+  assert.equal((await AI.manualApprove(p.id, mv.id + '#B', { reason: 'B 对' }, am)).next, 'child_done');
   w = W.loadWork(p.id);
   assert.ok(w.items[mv.id].approved.B); assert.equal(w.items[mv.id].status, 'parallel'); assert.match(w.items[mv.id].note, /还差 C/);
   assert.ok(fs.existsSync(path.join(W.roundsDir(p.id, mv.id), 'review_B_r1_manual.json')), '人工审过记录放原资产目录');
-  AI.setRunning(p.id, false);
+  await AI.setRunning(p.id, false);
 });
 
 test('卡住：发出 20 分钟没回图标「待对账」，不重派；发送未确认也不重派', async () => {
@@ -170,14 +170,14 @@ test('卡住：发出 20 分钟没回图标「待对账」，不重派；发送�
   G.mergeGapList(p.id, { items: [{ kind: 'character', name: '路人', requirement: 'x' }] });
   const doc = G.getGapList(p.id); doc.items[0].asset_id = prop.id; fs.writeFileSync(path.join(core.projectDir(p.id), 'asset_gaps', 'gaps.json'), JSON.stringify(doc));
   const am = fakeAm();
-  AI.setRunning(p.id, true);
+  await AI.setRunning(p.id, true);
   await AI.tick(p.id, am);
   const w = W.loadWork(p.id); w.items[prop.id].sent_at = Date.now() - 21 * 60000; W.saveWork(p.id, w);
   await AI.tick(p.id, am);
   assert.equal(W.loadWork(p.id).items[prop.id].status, 'stale');
   await AI.tick(p.id, am);
   assert.equal(am.sent.length, 1, '不重派');
-  AI.setRunning(p.id, false);
+  await AI.setRunning(p.id, false);
 });
 
 test('审图结论校验：六项必填；有不过的不能 pass；_MV 非 A 格要对照 A；退回要写意见', () => {
@@ -216,7 +216,7 @@ test('站位踩过的坑：am 改了文件名按资产名兜底收图；发送�
   am.send = async (session, text) => { am.sent.push({ session, text }); return { ok: true, confirmed: confirmNext }; };
   am.historyHas = async (s, marker) => { asked.push(marker); return true; };
   am.runReview = async ({ jobId }) => { const cp = core.Jobs.get(jobId).checkpoint; fs.writeFileSync(RV.reviewResultPath(p.id, cp), JSON.stringify({ verdict: 'pass', checks: CHECKS_OK })); };
-  AI.setRunning(p.id, true);
+  await AI.setRunning(p.id, true);
   await AI.tick(p.id, am);
   assert.equal(W.loadWork(p.id).items[a1.id].status, 'unconfirmed');
   await AI.tick(p.id, am);
@@ -230,7 +230,7 @@ test('站位踩过的坑：am 改了文件名按资产名兜底收图；发送�
   confirmNext = true;
   const b = await AI.broadcast(p.id, '之前的「国漫」段作废，以本条为准', am);
   assert.equal(b.length, 2); assert.equal(am.sent.slice(-2).every((x) => /作废/.test(x.text)), true);
-  AI.setRunning(p.id, false);
+  await AI.setRunning(p.id, false);
 });
 
 test('返修 3 轮还不过：标「需人工」停在那一行，不再退回，线程让出来；界面行状态：排队 / 需人工', async () => {
@@ -242,7 +242,7 @@ test('返修 3 轮还不过：标「需人工」停在那一行，不再退回�
   const doc = G.getGapList(p.id); doc.items[0].asset_id = a1.id; doc.items[1].asset_id = a2.id; fs.writeFileSync(path.join(core.projectDir(p.id), 'asset_gaps', 'gaps.json'), JSON.stringify(doc));
   const am = fakeAm();
   am.runReview = async ({ jobId }) => { const cp = core.Jobs.get(jobId).checkpoint; fs.writeFileSync(RV.reviewResultPath(p.id, cp), JSON.stringify({ verdict: 'return', checks: { ...CHECKS_OK, no_text: { ok: false, note: '有字' } }, return_note: '去掉卡面字' })); };
-  AI.setRunning(p.id, true);
+  await AI.setRunning(p.id, true);
   await AI.tick(p.id, am);
   assert.equal(W.rowsWithStatus(p.id).find((r) => r.asset_id === a2.id).status, 'queued');
   for (let r = 1; r <= 3; r++) {
@@ -257,7 +257,7 @@ test('返修 3 轮还不过：标「需人工」停在那一行，不再退回�
   await AI.tick(p.id, am);
   assert.ok(W.loadWork(p.id).items[a2.id], '线程让出来，派下一张');
   assert.equal(W.rowsWithStatus(p.id).find((r) => r.asset_id === a1.id).status, 'needs_human');
-  AI.setRunning(p.id, false);
+  await AI.setRunning(p.id, false);
 });
 
 test('阶段变体自动挂本项目 _MV 的 A 格做底图（V3 定稿优先）；拼板按格裁；审图场景行 same_space / base_image 不许 na，取不到交需人工；手工线定稿补登后 view_approved 取得到', async () => {
@@ -295,7 +295,7 @@ test('只有 pass 才写回：needs_human 不写资产；撤图恢复上一版�
   const doc = G.getGapList(p.id); doc.items[0].asset_id = a.id; fs.writeFileSync(path.join(core.projectDir(p.id), 'asset_gaps', 'gaps.json'), JSON.stringify(doc));
   const am = fakeAm();
   am.runReview = async ({ jobId }) => { const cp = core.Jobs.get(jobId).checkpoint; fs.writeFileSync(RV.reviewResultPath(p.id, cp), JSON.stringify({ verdict: 'needs_human', checks: {}, return_note: '取不到底图' })); };
-  AI.setRunning(p.id, true);
+  await AI.setRunning(p.id, true);
   await AI.tick(p.id, am);
   const it = W.loadWork(p.id).items[a.id];
   am.outbox[it.prefix + '.png'] = png(path.join(tmp, 'nh.png'));
@@ -305,10 +305,10 @@ test('只有 pass 才写回：needs_human 不写资产；撤图恢复上一版�
   // 撤图：先模拟一次误写回
   const src = png(path.join(tmp, 'bad.png'));
   W.writeAssetImage(p.id, a.id, src);
-  const r = AI.revokeImage(p.id, a.id, '误写回');
+  const r = (await AI.revokeImage(p.id, a.id, '误写回'));
   assert.equal(r.restored, ''); assert.equal(core.Assets.get(a.id).image_path, '');
   assert.equal(W.loadWork(p.id).items[a.id].status, 'needs_human');
-  AI.setRunning(p.id, false);
+  await AI.setRunning(p.id, false);
 });
 
 test('同地点第二张 _MV：派 D 时附已定稿 _MV 的 D 格、只加机位标注；人工指定 D 后 A/B/C 已审就拼板写回', async () => {
@@ -332,7 +332,7 @@ test('同地点第二张 _MV：派 D 时附已定稿 _MV 的 D 格、只加机�
   W.saveWork(p.id, w);
   const am = fakeAm(); let seen = null;
   am.runReview = async ({ jobId }) => { const cp = core.Jobs.get(jobId).checkpoint; seen = cp.step; fs.writeFileSync(RV.reviewResultPath(p.id, cp), JSON.stringify({ verdict: 'pass', checks: CHECKS_OK, checklist: [{ item: '门', expected: '南', seen: '南', ok: true }, { item: '饮水机', expected: '东', seen: '东', ok: true }, { item: '机位标注', expected: '本张', seen: '本张', ok: true }] })); };
-  const r = AI.setManualD(p.id, mv2.id, mv1.id, am);
+  const r = (await AI.setManualD(p.id, mv2.id, mv1.id, am));
   assert.equal(r.composed, true);
   assert.ok(await waitFor(() => W.loadWork(p.id).items[mv2.id].status === 'passed'), '拼板核对过了才写回');
   assert.equal(seen, 'compose');
@@ -356,7 +356,7 @@ test('人工退回：指定格、原线程出 rN+1；拼板核对没过判需人
   const other = core.Assets.create(p.id, { category: 'scene', name: 'L02_MV·金店门外·多视角定义图' });
   const d2 = G.getGapList(p.id); d2.items.push({ kind: 'scene', name: 'L02_MV·金店门外·多视角定义图', location_id: 'L02', asset_id: other.id, status: 'active', key: 'scene|x' }); fs.writeFileSync(path.join(core.projectDir(p.id), 'asset_gaps', 'gaps.json'), JSON.stringify(d2));
   const rel = 'assets/scenes/o.png'; png(path.join(core.projectDir(p.id), rel), 'gray'); core.Assets.update(other.id, { image_path: rel });
-  AI.setManualD(p.id, mv.id, other.id, am);
+  await AI.setManualD(p.id, mv.id, other.id, am);
   assert.ok(await waitFor(() => W.loadWork(p.id).items[mv.id].status === 'needs_human'));
   assert.equal(core.Assets.get(mv.id).image_path || '', '', '核对没过不写回');
   assert.match(W.loadWork(p.id).items[mv.id].note, /拼板核对没过/);
@@ -371,8 +371,8 @@ test('人工审过：停在需人工的那一格判过（记人工审核记录�
   const cFile = png(path.join(tmp, 'l05c.png'), 'green');
   w.items[mv.id] = { name: 'L05_MV·公交·多视角定义图', lane: 'scene', steps: ['A', 'B', 'C', 'D'], stepIdx: 2, step: 'C', round: 3, status: 'needs_human', file: cFile, approved: { A: png(path.join(tmp, 'l05a.png'), 'red'), B: png(path.join(tmp, 'l05b.png'), 'blue') }, returns: [], history: [], thread: '场景1' };
   W.saveWork(p.id, w);
-  assert.throws(() => AI.manualApprove(p.id, mv.id, { reason: '' }), /理由/);
-  const r = AI.manualApprove(p.id, mv.id, { reason: '审图误判，C 和 A 是同一车厢' }, fakeAm());
+  await assert.rejects(() => AI.manualApprove(p.id, mv.id, { reason: '' }), /理由/);
+  const r = await AI.manualApprove(p.id, mv.id, { reason: '审图误判，C 和 A 是同一车厢' }, fakeAm());
   assert.equal(r.next, 'next_step');
   const it = W.loadWork(p.id).items[mv.id];
   assert.equal(it.approved.C, cFile); assert.equal(it.step, 'C'); assert.equal(it.stepIdx, 3); assert.equal(it.status, 'next_step');
@@ -381,8 +381,8 @@ test('人工审过：停在需人工的那一格判过（记人工审核记录�
   const rel = 'assets/scenes/l05old.png'; png(path.join(core.projectDir(p.id), rel), 'white'); core.Assets.update(mv.id, { image_path: rel });
   const am = fakeAm(); am.runReview = async ({ jobId }) => { const cp = core.Jobs.get(jobId).checkpoint; fs.writeFileSync(RV.reviewResultPath(p.id, cp), JSON.stringify({ verdict: 'pass', checks: CHECKS_OK, checklist: [{ item: 'a', expected: 'b', seen: 'b', ok: true }, { item: 'c', expected: 'd', seen: 'd', ok: true }, { item: 'e', expected: 'f', seen: 'f', ok: true }] })); };
   const w2 = W.loadWork(p.id); w2.items[mv.id].approved.C = cFile; W.saveWork(p.id, w2);
-  const d = AI.setManualD(p.id, mv.id, '', am, { fromVersion: rel });
+  const d = (await AI.setManualD(p.id, mv.id, '', am, { fromVersion: rel }));
   assert.equal(d.composed, true);
   assert.ok(await waitFor(() => W.loadWork(p.id).items[mv.id].status === 'passed'));
-  assert.throws(() => AI.setManualD(p.id, mv.id, '', am, { fromVersion: 'assets/x.png' }), /不是这张资产的版本/);
+  await assert.rejects(() => AI.setManualD(p.id, mv.id, '', am, { fromVersion: 'assets/x.png' }), /不是这张资产的版本/);
 });

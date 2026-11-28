@@ -71,7 +71,7 @@ test('没有参考项目：资产分析建人物 → 音色交新设计 → 出�
       fs.writeFileSync(RV.reviewResultPath(p.id, cp), JSON.stringify(r));
     },
   };
-  AI.setRunning(p.id, true, { allow: [mvRow.asset_id] });
+  await AI.setRunning(p.id, true, { allow: [mvRow.asset_id] });
   // _MV 并行（总导 11-26）：A 过后 B/C/D 拆子单各自派线程；线程不够就轮着来。每拍把在途的单都交图
   const seenSteps = new Set();
   for (let i = 0; i < 20 && W.loadWork(p.id).items[mvRow.asset_id]?.status !== 'passed'; i++) {
@@ -89,7 +89,7 @@ test('没有参考项目：资产分析建人物 → 音色交新设计 → 出�
   assert.deepEqual([...seenSteps].sort(), ['A', 'B', 'C', 'D']);
   assert.ok(await waitFor(() => W.loadWork(p.id).items[mvRow.asset_id].status === 'passed'), '拼板核对过了写回');
   assert.ok(core.Assets.get(mvRow.asset_id).image_path);
-  AI.setRunning(p.id, false);
+  await AI.setRunning(p.id, false);
   assert.equal(W.applyStageBaseRefs(p.id), 1, '_MV 定稿后阶段变体自动挂本项目 A 格');
   // ⑤ 写分镜：IC 自己绑
   const tctx = tools.createToolRuntime({ projectId: p.id, chapter: '第1章' });

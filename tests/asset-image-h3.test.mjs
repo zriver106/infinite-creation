@@ -77,7 +77,7 @@ test('编排：缺省派给 H3 线程，参考图走本机路径不传 am；回�
     runReview: async ({ jobId }) => { const cp = core.Jobs.get(jobId).checkpoint; fs.writeFileSync(RV.reviewResultPath(p.id, cp), JSON.stringify({ verdict: 'pass', checks: Object.fromEntries(['same_space', 'style_vs_sample', 'ethnicity', 'base_image', 'count_orientation', 'no_text', 'color_temp', 'appearance_vs_desc'].map((k) => [k, { ok: true, note: '看过' }])) })); },
     agentId: 'claude', cellSpec: async () => ({ text: '' }),
   };
-  AI.setRunning(p.id, true);
+  await AI.setRunning(p.id, true);
   await AI.tick(p.id, deps);
   assert.equal(sent.length, 1); assert.ok(sent[0].session.startsWith(H.H3_SESSION_PREFIX));
   assert.ok(sent[0].extra.outFile); assert.equal(puts.length, 0, 'H3 线程不往 am 工作区传图');
@@ -87,7 +87,7 @@ test('编排：缺省派给 H3 线程，参考图走本机路径不传 am；回�
   await AI.tick(p.id, deps);
   assert.ok(await waitFor(() => W.loadWork(p.id).items[cos.id].status === 'passed'));
   assert.notEqual(core.Assets.get(cos.id).image_path, 'assets/old.png');
-  AI.setRunning(p.id, false);
+  await AI.setRunning(p.id, false);
 });
 
 test('交图截断：不收不审不计轮次，下一拍重取；补全后照常收图', async () => {
@@ -100,7 +100,7 @@ test('交图截断：不收不审不计轮次，下一拍重取；补全后照�
   const doc = G.getGapList(p.id); doc.items[0].asset_id = prop.id; fs.writeFileSync(path.join(core.projectDir(p.id), 'asset_gaps', 'gaps.json'), JSON.stringify(doc));
   let reviews = 0; const sent = [];
   const deps = { send: async (s0, t, e) => { sent.push(e); return { ok: true, confirmed: true }; }, put: async () => ({ ok: true }), list: async (d) => H.h3List(d), get: async (r, l) => H.h3Get(r, l), historyHas: async () => true, runReview: async () => { reviews++; }, agentId: 'claude', cellSpec: async () => ({ text: '' }) };
-  AI.setRunning(p.id, true);
+  await AI.setRunning(p.id, true);
   await AI.tick(p.id, deps);
   const out = path.join(H.h3Root(), sent[0].outFile); fs.mkdirSync(path.dirname(out), { recursive: true }); fs.copyFileSync(cut, out);
   await AI.tick(p.id, deps);
@@ -110,5 +110,35 @@ test('交图截断：不收不审不计轮次，下一拍重取；补全后照�
   await AI.tick(p.id, deps);
   it = W.loadWork(p.id).items[prop.id];
   assert.ok(it.file && fs.existsSync(it.file)); assert.equal(it.incomplete, 0);
-  AI.setRunning(p.id, false);
+  await AI.setRunning(p.id, false);
+});
+
+test('并发：tick 卡在收图时人工 start/allow，tick 写回不覆盖人工改动（站位 11-28）', async () => {
+  const p = core.Projects.create({ name: 'h3-lock', auto_script: false });
+  const prop = core.Assets.create(p.id, { category: 'prop', name: '彩页' });
+  G.mergeGapList(p.id, { items: [{ kind: 'prop', name: '彩页', requirement: 'x' }] });
+  const doc = G.getGapList(p.id); doc.items[0].asset_id = prop.id; fs.writeFileSync(path.join(core.projectDir(p.id), 'asset_gaps', 'gaps.json'), JSON.stringify(doc));
+  let release; const slow = new Promise((r) => { release = r; });
+  const deps = { send: async () => ({ ok: true, confirmed: true }), put: async () => ({ ok: true }), list: async () => { await slow; return { ok: true, files: [] }; }, get: async () => ({ ok: false }), historyHas: async () => true, runReview: async () => {}, agentId: 'claude', cellSpec: async () => ({ text: '' }) };
+  await AI.setRunning(p.id, true);
+  await AI.tick(p.id, deps);                       // 先派出去，下一拍会卡在收图
+  const t = AI.tick(p.id, deps);                   // 卡住
+  const s = AI.setRunning(p.id, true, { allow: ['a1', 'a2', prop.id] });   // 人工在这时改 allow
+  release(); await t; await s;
+  assert.deepEqual(W.loadWork(p.id).allow, ['a1', 'a2', prop.id]);
+  await AI.setRunning(p.id, false);
+});
+
+test('服装单：人物在本项目已有主图，底图改用这张（同一张脸），不用前作旧图', async () => {
+  const p = core.Projects.create({ name: 'h3-face', auto_script: false });
+  const old = core.Projects.create({ name: 'old-proj', auto_script: false });
+  const oldA = core.Assets.create(old.id, { category: 'costume', name: '旧服装', parent_id: core.Assets.create(old.id, { category: 'character', name: '何' }).id });
+  const ch = core.Assets.create(p.id, { category: 'character', name: '何启航' });
+  core.Assets.update(ch.id, { image_path: 'assets/he.png' }); png(path.join(core.projectDir(p.id), 'assets', 'he.png'));
+  const cos = core.Assets.create(p.id, { category: 'costume', name: '何启航·聚会装', parent_id: ch.id });
+  G.mergeGapList(p.id, { items: [{ kind: 'costume', name: '何启航·聚会装', requirement: '西装' }] });
+  const doc = G.getGapList(p.id); doc.items[0].asset_id = cos.id; doc.items[0].base_ref = { asset_id: oldA.id };
+  fs.writeFileSync(path.join(core.projectDir(p.id), 'asset_gaps', 'gaps.json'), JSON.stringify(doc));
+  W.applyStageBaseRefs(p.id);
+  assert.equal(G.getGapList(p.id).items[0].base_ref.asset_id, ch.id);
 });

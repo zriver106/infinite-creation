@@ -32,7 +32,7 @@ test('参考图传不上去：整单不派、不发 am，标「参考图没传�
   W.saveWork(p.id, w);
   let putOk = false; const sent = [];
   const am = { send: async (s, t) => { sent.push(t); return { ok: true, confirmed: true }; }, put: async () => (putOk ? { ok: true } : { ok: false, error: "gateway status=422 missing field `append`" }), list: async () => ({ ok: true, files: [] }), get: async () => ({ ok: false }), runReview: async () => {}, agentId: 'claude' };
-  AI.setRunning(p.id, true);
+  await AI.setRunning(p.id, true);
   await AI.tick(p.id, am);
   let it = W.loadWork(p.id).items[mv.id];
   assert.equal(sent.length, 0, '传不上不派');
@@ -46,7 +46,7 @@ test('参考图传不上去：整单不派、不发 am，标「参考图没传�
   await AI.tick(p.id, am);
   it = W.loadWork(p.id).items[mv.id];
   assert.equal(sent.length, 1); assert.equal(it.status, 'sent'); assert.match(sent[0], /A 格/);
-  AI.setRunning(p.id, false);
+  await AI.setRunning(p.id, false);
 });
 
 test('审图 checklist 放进 checks 里 / 传成字符串：挪回顶层再校验；缺了时报错写清楚放哪、收到几件', () => {

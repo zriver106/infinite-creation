@@ -69,7 +69,7 @@ test('派单带清单、审图拿清单和兄弟格；B/C/D 单格判过要逐�
     },
     agentId: 'claude',
   };
-  AI.setRunning(p.id, true);
+  await AI.setRunning(p.id, true);
   await AI.tick(p.id, am);
   assert.match(sent[0], /本格可见清单（A 格/); assert.match(sent[0], /可见总数：16 张/);
   const it = W.loadWork(p.id).items[mv.id];
@@ -91,7 +91,7 @@ test('派单带清单、审图拿清单和兄弟格；B/C/D 单格判过要逐�
   assert.equal(RV.validateReview({ verdict: 'pass', checks: checks(), checklist: list3 }, { step: 'B', isMv: true, isScene: true }), '');
   const pr = RV.buildReviewAgentPrompt({ project: { name: 'x' }, cp: { name: 'L01_MV', step: 'B', round: 1, cell_spec: 'x' } });
   assert.match(pr, /逐排数/); assert.match(pr, /兄弟格/);
-  AI.setRunning(p.id, false);
+  await AI.setRunning(p.id, false);
 });
 
 test('人工指定 D：取别的 _MV 的 D → 拼板核对不核机位标注；取本张旧版本的 D → 照旧核', async () => {
@@ -104,10 +104,10 @@ test('人工指定 D：取别的 _MV 的 D → 拼板核对不核机位标注；
   const cps = [];
   const am = { runReview: async ({ jobId }) => { cps.push(core.Jobs.get(jobId).checkpoint); }, send: async () => ({ confirmed: true }), agentId: 'claude' };
   const mk = () => { const w = W.loadWork(p.id); w.items[mv.id] = { name: 'L01_MV·工位区·多视角定义图', lane: 'scene', steps: ['A', 'B', 'C', 'D'], stepIdx: 3, step: 'D', round: 1, status: 'needs_human', approved: { A: png(path.join(tmp, '3a.png'), 'red'), B: png(path.join(tmp, '3b.png'), 'green'), C: png(path.join(tmp, '3c.png'), 'gray') }, returns: [], history: (w.items[mv.id] || {}).history || [], thread: '场景1' }; W.saveWork(p.id, w); };
-  mk(); AI.setManualD(p.id, mv.id, other.id, am);
+  mk(); await AI.setManualD(p.id, mv.id, other.id, am);
   await sleep(200);
   assert.equal(cps[0].step, 'compose'); assert.equal(cps[0].reused_d, true, '取别的 _MV 的 D');
-  mk(); AI.setManualD(p.id, mv.id, '', am, { fromVersion: mrel });
+  mk(); await AI.setManualD(p.id, mv.id, '', am, { fromVersion: mrel });
   await sleep(200);
   assert.equal(cps[1].reused_d, undefined, '取本张旧版本的 D 照旧核机位标注');
 });

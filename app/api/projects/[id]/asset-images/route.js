@@ -51,9 +51,9 @@ export async function POST(req, { params }) {
   }
   if (action === 'start') {
     if (!threadsOf(id).length) return NextResponse.json({ error: '还没设 am 线程（action: threads）' }, { status: 400 });
-    return NextResponse.json(setRunning(id, true, { allow: Array.isArray(body.allow) ? body.allow : null }));
+    return NextResponse.json(await setRunning(id, true, { allow: Array.isArray(body.allow) ? body.allow : null }));
   }
-  if (action === 'pause') return NextResponse.json(setRunning(id, false));
+  if (action === 'pause') return NextResponse.json(await setRunning(id, false));
   if (action === 'tick') return NextResponse.json(await tick(id));
   if (action === 'cancel') {
     try { return NextResponse.json(await cancelInflight(id, String(body.asset_id || ''), { reason: String(body.reason || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
@@ -62,18 +62,18 @@ export async function POST(req, { params }) {
     try { const r = await reReview(id, { asset_ids: Array.isArray(body.asset_ids) ? body.asset_ids : null, scope: String(body.scope || ''), on_fail: String(body.on_fail || 'needs_human') }); ensureLoop(id); return NextResponse.json(r); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
   if (action === 'approve') {
-    try { return NextResponse.json(manualApprove(id, String(body.asset_id || ''), { reason: String(body.reason || ''), step: String(body.step || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
+    try { return NextResponse.json(await manualApprove(id, String(body.asset_id || ''), { reason: String(body.reason || ''), step: String(body.step || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
   if (action === 'return') {
     try { return NextResponse.json(await manualReturn(id, String(body.asset_id || ''), { note: String(body.note || ''), step: String(body.step || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
   if (action === 'set_d') {
-    try { return NextResponse.json(setManualD(id, String(body.asset_id || ''), String(body.from_asset_id || ''), undefined, { fromVersion: String(body.from_version || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
+    try { return NextResponse.json(await setManualD(id, String(body.asset_id || ''), String(body.from_asset_id || ''), undefined, { fromVersion: String(body.from_version || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
   if (action === 'revoke') {
     const aid = String(body.asset_id || '');
     if (!aid) return NextResponse.json({ error: 'revoke 要给 asset_id' }, { status: 400 });
-    try { return NextResponse.json(revokeImage(id, aid, String(body.reason || ''))); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
+    try { return NextResponse.json(await revokeImage(id, aid, String(body.reason || ''))); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
   if (action === 'broadcast') {
     const text = String(body.text || '').trim();
