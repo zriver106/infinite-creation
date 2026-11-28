@@ -132,3 +132,18 @@ test('规则书条件 scene_mv：本镜地点有过审总图才算（F6 按需�
   assert.equal(RB.shotConditions({ ...shot, project_id: pid }, {}).has('scene_mv'), true);
   assert.equal(SM.mvSceneOfShot(pid, { ...shot, project_id: pid }), 'X-厅');
 });
+
+test('四角总览避开内墙：外框角落在高大实体里时，取可走区域里离角最近、能看到中心的点', () => {
+  const L = { ...M, room: { x0: 0, y0: 0, x1: 32, y1: 28, h: 9 }, items: [{ id: 'SW', name: '楼体西', box: [0, 22.2, 0, 11.8, 28, 9] }, { id: 'SE', name: '楼体东', box: [20.2, 22.2, 0, 32, 28, 9] }, { id: 'NW', name: '北墙西段', box: [0, 22, 0, 12, 22.2, 9] }] };
+  const cams = SM.overviewCams(L);
+  const o4 = cams.find((c) => c.id === 'O4');
+  assert.ok(o4.pos[1] < 22, '西北角机位应落在北墙内侧，实际 ' + o4.pos);
+  assert.ok(o4.yaw > 90 && o4.yaw < 180);
+});
+
+test('镜头前方被挡：贴着工位隔断的低机位判被挡，正常机位不算', async () => {
+  const CR = await import('../lib/core/camera-rig.js');
+  const W = { room: { x0: 0, y0: 0, x1: 12, y1: 10, h: 2.8 }, workstations: { desk: { w: 1.4, d: 0.7, h: 0.75, partition_h: 1.15 }, rows: [{ id: 'R3', y: 5.05 }], cols: [{ id: 'E1', x: 6 }] }, items: [] };
+  assert.ok(CR.nearBlockRatio(W, { pos: [4.8, 3.9], eye: 0.55, yaw: 24, lens_mm: 70 }) > CR.NEAR_BLOCK_MAX);
+  assert.equal(CR.nearBlockRatio(W, { pos: [4.8, 8], eye: 1.3, yaw: 180, lens_mm: 28 }), 0);
+});
