@@ -158,3 +158,10 @@ test('多视角资产绑进 scene_ids 时也认得出母本（IC 自动绑定会
   core.Assets.update(a.id, { params: { kind: SM.MV_KIND.overview, scene_id: 'X-厅' } });
   assert.equal((SMs.sceneMasterForAsset(pid, a.id) || {}).scene_id, 'X-厅');
 });
+
+test('空间段被写手译成英文（中文名换成英文）也算带了，不再补第二份', () => {
+  const core = '__MINIMAX_H3_REF_2__ is the multi-view overview sheet of this location: x. On the left of the frame: 门边桌.';
+  const p = 'detailed_description:\n__MINIMAX_H3_REF_2__ is the multi-view overview sheet of this location: x. On the left of the frame: the door-side table.\nBody.';
+  const r = SM.ensureSpaceParagraph(p, core);
+  assert.equal(r.added, false); assert.equal(r.text, p);
+});
