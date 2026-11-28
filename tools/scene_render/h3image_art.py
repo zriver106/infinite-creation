@@ -1,13 +1,13 @@
 # H3-Image 美术加工（Andy 11-28：「H3-Image 负责美术加工，而不是负责推算三维空间」）：
 # 白模当 <Picture 1>（要编辑的图），可选材质参考当 <Picture 2>，只加材质和光影，不改结构。直接交本机 ComfyUI。
-# 用法：python h3image_art.py 白模.png 输出.png 提示词.txt [--ref 材质参考.png] [--seed N] [--mp 2.0] [--comfy http://127.0.0.1:8189]
+# 用法：python h3image_art.py 白模.png 输出.png 提示词.txt [--ref 材质参考.png] [--seed N] [--mp 2.0] [--denoise 0.8] [--comfy http://127.0.0.1:8189]
 import json, os, sys, time, uuid, urllib.request
 
 def arg(name, default=None):
     return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
 
 src, out, ptxt = sys.argv[1:4]
-ref = arg('--ref'); seed = int(arg('--seed', 7)); mp = float(arg('--mp', 2.0)); CU = arg('--comfy', 'http://127.0.0.1:8189')
+ref = arg('--ref'); seed = int(arg('--seed', 7)); mp = float(arg('--mp', 2.0)); dn = float(arg('--denoise', 1.0)); CU = arg('--comfy', 'http://127.0.0.1:8189')
 prompt = open(ptxt, encoding='utf8').read().strip()
 
 
@@ -40,6 +40,9 @@ wf = {
     '9': {'class_type': 'SaveImage', 'inputs': {'images': ['42', 0], 'filename_prefix': 'ic_h3img_art'}},
 }
 wf.update(scaled('45', 56))
+if dn < 1:  # 构图被模型改掉（如近景被拉成全景）时：用白模编码当起点，只重画一部分，保住机位
+    wf['60'] = {'class_type': 'VAEEncode', 'inputs': {'pixels': ['57', 0], 'vae': ['31', 0]}}
+    wf['38']['inputs']['latent_image'] = ['60', 0]; wf['38']['inputs']['denoise'] = dn
 if ref:
     wf['70'] = {'class_type': 'LoadImage', 'inputs': {'image': upload(ref)}}
     wf.update(scaled('70', 71))
