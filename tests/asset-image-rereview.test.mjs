@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ic-rr-'));
 const cfgPath = path.join(tmp, 'config.json');
-fs.writeFileSync(cfgPath, JSON.stringify({ llm: { baseUrl: 'http://127.0.0.1:9/v1', model: 'mock' }, comfyui: { baseUrl: 'http://127.0.0.1:9' }, agent: { runtime: 'claude' } }));
+fs.writeFileSync(cfgPath, JSON.stringify({ llm: { baseUrl: 'http://127.0.0.1:9/v1', model: 'mock' }, comfyui: { baseUrl: 'http://127.0.0.1:9' }, agent: { runtime: 'claude' }, assetImage: { h3: false } }));   // 这几条测的是 am 线程那条路；本机 H3 线程见 asset-image-h3.test.mjs
 process.env.IC_DATA_DIR = path.join(tmp, 'data');
 process.env.IC_CONFIG = cfgPath;
 let core; let W; let AI; let RV; let G;

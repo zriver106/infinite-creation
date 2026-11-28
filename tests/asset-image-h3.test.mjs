@@ -1,0 +1,91 @@
+// 本机 H3-Image 线程（总导 11-28：资产出图默认走它，am 留作备用）：工作区读写、派单改写提示词出图（文生图 / 编辑多图）、
+// 编排里默认派给 H3 线程（参考图走本机路径、不传 am）、am 单退回改走 H3。GPU / LLM 用替身。
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ic-aimg-h3-'));
+const cfgPath = path.join(tmp, 'config.json');
+fs.writeFileSync(cfgPath, JSON.stringify({ llm: { baseUrl: 'http://127.0.0.1:9/v1', model: 'mock' }, comfyui: { baseUrl: 'http://127.0.0.1:9' }, agent: { runtime: 'claude' } }));
+process.env.IC_DATA_DIR = path.join(tmp, 'data');
+process.env.IC_CONFIG = cfgPath;
+
+let core; let W; let AI; let H; let G; let RV;
+before(async () => {
+  core = await import('../lib/core/index.js');
+  W = await import('../lib/core/asset-image-work.js');
+  AI = await import('../lib/agent/asset-image.js');
+  H = await import('../lib/core/h3-thread.js');
+  G = await import('../lib/core/asset-gaps.js');
+  RV = await import('../lib/agent/asset-image-review-mcp.js');
+});
+const png = (f, color = 'gray') => { fs.mkdirSync(path.dirname(f), { recursive: true }); execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=' + color + ':s=64x36', '-frames:v', '1', f]); return f; };
+const waitFor = async (fn) => { for (let i = 0; i < 200; i++) { const v = fn(); if (v) return v; await new Promise((r) => setTimeout(r, 20)); } return fn(); };
+
+test('缺省有三条 H3 线程（人物 / 场景 / 道具UI），am 只当备用', () => {
+  const t = H.h3Threads();
+  assert.deepEqual(t.map((x) => x.lane), ['person', 'scene', 'prop']);
+  assert.ok(t.every(H.isH3Thread));
+  assert.equal(H.amAlso(), false);
+  assert.deepEqual(H.h3Threads({ assetImage: { h3: false } }), []);
+});
+
+test('工作区：put / list / get，路径不许出工作区', () => {
+  const src = png(path.join(tmp, 'w.png'));
+  assert.equal(H.h3Put(src, 'workspace/ic_refs/a.png').ok, true);
+  const ls = H.h3List('workspace/ic_refs');
+  assert.ok(ls.files.some((f) => f.name === 'a.png' && f.modifiedAt));
+  assert.equal(H.h3Get('workspace/ic_refs/a.png', path.join(tmp, 'back.png')).ok, true);
+  assert.equal(H.h3Put(src, '../evil.png').ok, false);
+});
+
+test('出图：没附图走文生图（16:9）；附两张走编辑，第二张接 <Picture 2>；提示词由派单改写、存一份', async () => {
+  const wfs = [];
+  const deps = {
+    chat: async (m) => ({ content: 'Photorealistic character sheet of a man. Edit <Picture 1> as needed.' }),
+    uploadTaskInput: async (cfg, f, name) => name,
+    generateTask: async (cfg, wf) => { wfs.push(wf); return { outputs: [{ filename: 'x.png' }] }; },
+    downloadTaskOutput: async () => fs.readFileSync(png(path.join(tmp, 'gen.png'))),
+  };
+  const r1 = await H.h3Render({ text: '【要画什么】江澈', outFile: 'workspace/ic_out/A_r1_江澈.png', images: [], kind: 'character' }, deps);
+  assert.ok(fs.existsSync(r1.file)); assert.ok(fs.existsSync(r1.file + '.prompt.txt'));
+  const t2i = wfs[0]; const cond = Object.values(t2i).find((n) => n.class_type === 'MiniMaxH3ImageConditioning');
+  assert.equal(cond.inputs.width, 1344); assert.equal(cond.inputs.height, 768);
+  const a = png(path.join(tmp, 'ref1.png')); const b = png(path.join(tmp, 'ref2.png'));
+  await H.h3Render({ text: 'x', outFile: 'workspace/ic_out/B_r2.png', images: [a, b], kind: 'scene' }, deps);
+  const ed = wfs[1];
+  assert.ok(ed['32'].inputs['images.image_2'], '第二张接进条件节点');
+  assert.equal(ed['56'].inputs['resize_type.megapixels'], 1.0);
+});
+
+test('编排：缺省派给 H3 线程，参考图走本机路径不传 am；回图在 H3 工作区，下一拍收图审图写回', async () => {
+  const p = core.Projects.create({ name: 'h3-1', auto_script: false });
+  const jc = core.Assets.create(p.id, { category: 'character', name: '江澈' });
+  const cos = core.Assets.create(p.id, { category: 'costume', name: '江澈·T恤装', parent_id: jc.id });
+  core.Assets.update(cos.id, { image_path: 'assets/old.png' }); png(path.join(core.projectDir(p.id), 'assets', 'old.png'));
+  G.mergeGapList(p.id, { items: [{ kind: 'costume', name: '江澈·T恤装', requirement: '灰蓝T恤' }] });
+  const doc = G.getGapList(p.id); doc.items[0].asset_id = cos.id; doc.items[0].base_ref = { asset_id: cos.id };
+  fs.writeFileSync(path.join(core.projectDir(p.id), 'asset_gaps', 'gaps.json'), JSON.stringify(doc));
+  const sent = []; const puts = [];
+  const deps = {
+    send: async (session, text, extra) => { sent.push({ session, text, extra }); return { ok: true, confirmed: true }; },
+    put: async (l, r) => { puts.push(r); return { ok: true }; },
+    list: async (dir) => H.h3List(dir), get: async (r, l) => H.h3Get(r, l), historyHas: async () => true,
+    runReview: async ({ jobId }) => { const cp = core.Jobs.get(jobId).checkpoint; fs.writeFileSync(RV.reviewResultPath(p.id, cp), JSON.stringify({ verdict: 'pass', checks: Object.fromEntries(['same_space', 'style_vs_sample', 'ethnicity', 'base_image', 'count_orientation', 'no_text', 'color_temp', 'appearance_vs_desc'].map((k) => [k, { ok: true, note: '看过' }])) })); },
+    agentId: 'claude', cellSpec: async () => ({ text: '' }),
+  };
+  AI.setRunning(p.id, true);
+  await AI.tick(p.id, deps);
+  assert.equal(sent.length, 1); assert.ok(sent[0].session.startsWith(H.H3_SESSION_PREFIX));
+  assert.ok(sent[0].extra.outFile); assert.equal(puts.length, 0, 'H3 线程不往 am 工作区传图');
+  assert.equal(sent[0].extra.images.length, 1, '底图作为 <Picture 1> 走本机路径');
+  const it = W.loadWork(p.id).items[cos.id]; assert.equal(it.thread, 'H3·人物');
+  png(path.join(H.h3Root(), sent[0].extra.outFile));   // 本机 H3 出好的图
+  await AI.tick(p.id, deps);
+  assert.ok(await waitFor(() => W.loadWork(p.id).items[cos.id].status === 'passed'));
+  assert.notEqual(core.Assets.get(cos.id).image_path, 'assets/old.png');
+  AI.setRunning(p.id, false);
+});
