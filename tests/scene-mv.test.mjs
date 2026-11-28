@@ -147,3 +147,14 @@ test('镜头前方被挡：贴着工位隔断的低机位判被挡，正常机�
   assert.ok(CR.nearBlockRatio(W, { pos: [4.8, 3.9], eye: 0.55, yaw: 24, lens_mm: 70 }) > CR.NEAR_BLOCK_MAX);
   assert.equal(CR.nearBlockRatio(W, { pos: [4.8, 8], eye: 1.3, yaw: 180, lens_mm: 28 }), 0);
 });
+
+test('多视角资产绑进 scene_ids 时也认得出母本（IC 自动绑定会绑总图）', async () => {
+  const core = await import('../lib/core/index.js');
+  const SMs = await import('../lib/core/scene-master.js');
+  const pid = core.Projects.create({ name: 'mv-bind' }).id;
+  const dir = SMs.sceneMasterDir(pid); fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'X-厅.json'), JSON.stringify({ ...M, asset_ids: [] }));
+  const a = core.Assets.create(pid, { category: 'scene', name: '测试宴会厅·多视角总图' });
+  core.Assets.update(a.id, { params: { kind: SM.MV_KIND.overview, scene_id: 'X-厅' } });
+  assert.equal((SMs.sceneMasterForAsset(pid, a.id) || {}).scene_id, 'X-厅');
+});
