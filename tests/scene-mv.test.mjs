@@ -165,3 +165,9 @@ test('空间段被写手译成英文（中文名换成英文）也算带了，�
   const r = SM.ensureSpaceParagraph(p, core);
   assert.equal(r.added, false); assert.equal(r.text, p);
 });
+
+test('空间段规范化后包含（空白、标点不同）也算带了', () => {
+  const core = '__MINIMAX_H3_REF_9__ is the overview: a, b.  On the left: x.';
+  const r = SM.ensureSpaceParagraph('detailed_description:\n__MINIMAX_H3_REF_9__ is the overview a b On the left x\nBody', core);
+  assert.equal(r.added, false);
+});
