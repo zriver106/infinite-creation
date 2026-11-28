@@ -133,6 +133,16 @@
   "chars": 2583
  },
  {
+  "file": "F6_场景多视角总图.md",
+  "id": "F6V",
+  "title": "F6 场景多视角总图与机位场景图",
+  "tier": "volume",
+  "when": [
+   "scene_mv"
+  ],
+  "chars": 0
+ },
+ {
   "file": "H1_镜头与节奏.md",
   "id": "H1",
   "title": "H1 镜头、运镜与打戏节奏",
