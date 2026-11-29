@@ -204,7 +204,10 @@ test('real keyframe orchestration and prepare/attach keep reference audio, both 
   } });
   assert.equal(r.applied, true); assert.deepEqual(made, ['first', 'last']);
   const line = '江澈，你这个学霸不来敬老师一杯吗？';
-  core.Shots.update(shot.id, { dialogue: 'Han：' + line, video_prompt: 'detailed_description:\n<d>' + line + '</d>\nThe whole shot is one continuous camera move from the opening frame to the final keyframe, with no cut and no dissolve.' });
+  core.Shots.update(shot.id, { dialogue: 'Han：' + line });
+  const voiceRefs = await core.assembleShotReferences({ cfg: ctx.cfg, project: ctx.project, shot: core.Shots.get(shot.id), assets: core.Assets.list(p.id), upload: false });
+  const voiceSlot = voiceRefs.references.findIndex((r) => r.type === 'audio') + 1;
+  core.Shots.update(shot.id, { video_prompt: '__MINIMAX_H3_REF_' + voiceSlot + "__ is Han's voice (S1).\ndetailed_description:\n<d>" + line + '</d>\nThe whole shot is one continuous camera move from the opening frame to the final keyframe, with no cut and no dissolve.' });
   const prepared = await tools.prepareShotForRender(ctx, shot.id, { render: true });
   assert.equal(prepared.mode, 'reference'); assert(prepared.references.some((r) => r.type === 'audio'), 'Han voice survives reference assembly');
   assert(prepared.references.filter((r) => r.type === 'image').length >= 2, 'both character references survive');

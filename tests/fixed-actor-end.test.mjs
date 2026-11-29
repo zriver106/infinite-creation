@@ -183,7 +183,10 @@ test('run/prepare/attach keeps both actor-state anchors, voice references and lo
   assert.equal(result.applied, true);
   for (const g of generated) assert.match(g.prompt, g.which === 'first' ? /standing/ : /seated/);
   const line = '祝愿大家前程似锦！';
-  core.Shots.update(shot.id, { dialogue: 'Zhou：' + line, video_prompt: 'detailed_description:\n0-7s speaks; 7-12s bows and sits.\n<d>' + line + '</d>\nThe whole shot is one continuous camera move from the opening frame to the final keyframe, with no cut and no dissolve.' });
+  core.Shots.update(shot.id, { dialogue: 'Zhou：' + line });
+  const voiceRefs = await core.assembleShotReferences({ cfg: ctx.cfg, project: ctx.project, shot: core.Shots.get(shot.id), assets: core.Assets.list(p.id), upload: false });
+  const voiceSlot = voiceRefs.references.findIndex((r) => r.type === 'audio') + 1;
+  core.Shots.update(shot.id, { video_prompt: '__MINIMAX_H3_REF_' + voiceSlot + "__ is Zhou's voice (S1).\ndetailed_description:\n0-7s speaks; 7-12s bows and sits.\n<d>" + line + '</d>\nThe whole shot is one continuous camera move from the opening frame to the final keyframe, with no cut and no dissolve.' });
   const prepared = await tools.prepareShotForRender(ctx, shot.id, { render: true });
   assert.equal(prepared.mode, 'reference'); assert(prepared.references.some((r) => r.type === 'audio'));
   const refs = structuredClone(prepared.references);
