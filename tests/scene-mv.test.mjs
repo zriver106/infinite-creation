@@ -226,5 +226,5 @@ test('单镜空场图兜底：几次都没过时取毛病最少、取景没错�
   const seq = [['structure', 'openings'], ['openings'], ['framing'], ['structure', 'material']];
   const r = await AG.artOne({ cfg: {} }, M, { pos: [10, 2], yaw: 0, lens_mm: 18, pitch: -20, eye: 2.6 }, path.join(tmp, 'w.png'), path.join(tmp, 'art', 'FB'), { h3Edit, review: async () => { const f = seq.shift() || ['structure']; return { verdict: 'fail', failed: f, items: [] }; } }, '', { maxTries: 4, fallback: true });
   assert.equal(r.ok, true); assert.equal(r.fallback, true);
-  assert.match(path.basename(r.file), /wallfix|s11/);
+  assert.equal(path.basename(r.file), r.tries[1].file, 'the second candidate has the fewest defects and valid framing');
 });

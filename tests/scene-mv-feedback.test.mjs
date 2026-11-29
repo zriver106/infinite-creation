@@ -57,12 +57,12 @@ test('native scene-mv retains a failed-review fallback as unapproved in both rec
   assert.match(sceneMvSummary(report), /审图通过 0\/1/);
 });
 
-test('framing repair and fresh-seed retry retain features and apply their actual review defects', async () => {
+test('framing repair and subsequent detail repair retain features and actual review defects', async () => {
   const calls = [];
   const reviews = [fail('framing', 'camera was pulled back'), fail('structure', 'extra cabinet on north wall'), pass];
   const result = await artOne({ cfg: {} }, M, cam, 'white.png', path.join(tmp, 'candidate'), {
     h3Edit: async (_cfg, input, output, prompt, options) => { calls.push({ input, prompt, options }); return output; },
-    review: async () => reviews.shift(),
+    review: async (_cfg, _master, _cam, _walls, _art, _white, _deps, _ref, note) => { assert.equal(note, 'retain the specified floral motif'); return reviews.shift(); },
   }, '', { maxTries: 3, note: 'retain the specified floral motif' });
   assert.equal(result.ok, true);
   assert.equal(calls.length, 3);
@@ -74,6 +74,22 @@ test('framing repair and fresh-seed retry retain features and apply their actual
     assert.match(call.prompt, /botanical painting, no lettering/);
     assert.match(call.prompt, /retain the specified floral motif/);
   }
+});
+
+test('composition-valid structural defects receive one local candidate repair within the existing budget', async () => {
+  const calls = [];
+  await artOne({ cfg: {} }, M, cam, 'white.png', path.join(tmp, 'local-detail'), {
+    h3Edit: async (_cfg, input, output, prompt) => { calls.push({ input, output, prompt }); return output; },
+    review: async () => fail('structure', 'the botanical painting became a mountain landscape'),
+  }, '', { maxTries: 3 });
+  assert.equal(calls.length, 3);
+  assert.equal(calls[1].input, calls[0].output, 'repair the candidate with good composition');
+  assert.match(calls[1].prompt, /botanical painting became a mountain landscape/);
+  assert.match(calls[1].prompt, /Edit <Picture 1> locally/);
+  assert.match(calls[1].prompt, /Authoritative materials and finish: material：wood/);
+  assert.equal(calls[2].input, 'white.png', 'local refinement is bounded to one attempt');
+  assert.doesNotMatch(calls[0].prompt, /add natural light/);
+  assert.match(calls[0].prompt, /specified scene and time of day/);
 });
 
 test('targeted wall repair receives the concrete opening defect without widening the retry budget', async () => {
@@ -94,6 +110,7 @@ test('scene review explicitly checks landmark subject and cabinet wall, beyond o
   assert.match(prompt, /画作题材、柜位、门型/);
   assert.match(prompt, /母本指定的外窗允许对应室外景/);
   assert.doesNotMatch(prompt, /玻璃外是室外景，都不过/);
+  assert.match(mvReviewPrompt(M, cam, 'features', { siteNote: 'wall needs warm upholstered panels' }), /站位退回意见须逐项目视复核：wall needs warm upholstered panels/);
 });
 
 test('visible opening details reach generation and review; a rear opening is excluded', async () => {
@@ -104,6 +121,7 @@ test('visible opening details reach generation and review; a rear opening is exc
   ] };
   const text = openingDetailNote(room, cam);
   assert.match(text, /two door leaves with copper handles/);
+  assert.match(text, /swing direction or fully-open limit describes its construction, not its current open\/closed state/);
   assert.doesNotMatch(text, /rear-only state/);
   const prompts = [], reviewNotes = [];
   await artOne({ cfg: {} }, room, cam, 'white.png', path.join(tmp, 'entry'), {
@@ -113,6 +131,8 @@ test('visible opening details reach generation and review; a rear opening is exc
   for (const text of [...prompts, ...reviewNotes]) assert.match(text, /two door leaves with copper handles/);
   const windowRoom = { ...M, openings: [{ side: 'west', from: 2, to: 14, kind: 'window', detail: 'curtains half open, city lights outside' }] };
   assert.match(openingDetailNote(windowRoom, { ...cam, pos: [10, 8], yaw: 270 }), /curtains half open, city lights outside/);
+  assert.equal(openingDetailNote(windowRoom, { ...cam, pos: [0.64, 0.64], yaw: 52, lens_mm: 18 }), '', 'a long window entirely outside the actual O1 view must not leak via a circular bound');
+  assert.match(openingDetailNote(windowRoom, { ...cam, pos: [19.14, 0.64], yaw: 308, lens_mm: 18 }), /city lights outside/, 'the same window is visible from the opposing corner');
 });
 
 test('opening-only repair can fix handles and exterior state without contradictory keep-door/window instructions', async () => {
