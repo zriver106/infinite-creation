@@ -23,7 +23,7 @@ function view(id, shot) {
     const sm = getSceneMaster(id, rig.scene_id);
     let li = { on: false, prevRig: null };
     try { li = leadInOf(id, shot, loadConfig()); } catch { /* validateRig reports an invalid CUT declaration below. */ }
-    const bk = blockingForShot(id, shot, { sceneId: rig.scene_id });
+    const bk = blockingForShot(id, shot);
     const completed = completeFixedActorRig(shot, rig, bk);
     validation = sm ? withBlockingValidation(validateRig(sm.master, completed, { prevRig: li.on ? li.prevRig : null, shot }), bk, completed) : { ok: false, errors: ['场景母本不存在：' + rig.scene_id], warnings: [] };
     const existingErrors = rigBlockingErrorsBeforeCompletion(bk, rig, shot);
@@ -63,7 +63,7 @@ export async function POST(req, { params }) {
         if (!rig || !rig.scene_id) return NextResponse.json({ error: '缺 rig 或 rig.scene_id' }, { status: 400 });
         const sm = getSceneMaster(id, rig.scene_id);
         if (!sm) return NextResponse.json({ error: '场景母本不存在：' + rig.scene_id }, { status: 400 });
-        const bk = blockingForShot(id, shot, { sceneId: rig.scene_id });
+        const bk = blockingForShot(id, shot);
         const existingErrors = rigBlockingErrorsBeforeCompletion(bk, rig, shot);
         if (existingErrors.length) return NextResponse.json({ error: '机位校验没过', validation: { ok: false, errors: existingErrors, warnings: [] } }, { status: 400 });
         rig = completeFixedActorRig(shot, rig, bk);

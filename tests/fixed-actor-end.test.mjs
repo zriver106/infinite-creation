@@ -160,6 +160,40 @@ test('visual repair reads invalid explicit CUT and multiple CUT source unchanged
   }
 });
 
+test('writer receives current chapter blocking without MV images and keeps stale rig available only for visual repair', async () => {
+  const { p, shot, ctx } = fixture();
+  const binding = await import('../lib/agent/binding-check.js');
+  const table = binding.sceneBlockingOf(core.Shots.get(shot.id), []);
+  assert.equal(table[0].source, 'chapter_blocking');
+  assert.equal(table[0].people[0].pose, 'stand');
+  assert.equal(table[0].people[0].to.pose, 'sit');
+  assert.equal(table[0].people[0].to.seat, 'T1-S1');
+  const wrong = { ...R, people: [{ ...R.people[0], x: 9, pose: 'sit' }] };
+  core.Shots.setRigFields(shot.id, { camera_rig: wrong });
+  const job = core.Jobs.create({ projectId: p.id, type: 'prompt_write', checkpoint: { chapter: shot.chapter, rewriteTarget: 'visual', rewriteShotIds: [shot.id], rewriteRequirements: { [shot.id]: '按本镜原生表纠正提前就座' } } });
+  const brief = JSON.parse(await prompt.runPromptWriteExtraTool({ ...ctx, jobId: job.id }, 'get_shot_prompt_brief', { shot_id: shot.id }));
+  assert.equal(brief.scene_blocking[0].source, 'chapter_blocking');
+  assert.equal(brief.scene_blocking[0].people[0].x, 5);
+  assert.equal(brief.space_stale, true); assert.equal(brief.space_paragraph, undefined);
+  await assert.rejects(() => prompt.runPromptWriteExtraTool(ctx, 'get_shot_prompt_brief', { shot_id: shot.id }), /权威站位表/);
+  assert.equal(JSON.parse(core.Shots.get(shot.id).camera_rig).people[0].x, 9, 'brief cannot silently fix the stored rig');
+  core.Shots.setRigFields(shot.id, { camera_rig: null });
+  assert.equal(binding.sceneBlockingOf(core.Shots.get(shot.id), [])[0].source, 'chapter_blocking', 'table does not depend on a previously planned rig');
+  assert.deepEqual(binding.sceneBlockingOf({ ...shot, idx: 999 }, []), [], 'do not reuse a different shot range');
+});
+
+test('a stale rig cannot hide current chapter blocking by claiming another valid scene', async () => {
+  const { p, shot, ctx } = fixture();
+  put(p.id, 'scene_master/another-room.json', JSON.stringify({ ...M, scene_id: 'another-room' }));
+  const wrong = { ...R, scene_id: 'another-room' };
+  const response = await route.POST(new Request('http://local/rig', { method: 'POST', body: JSON.stringify({ action: 'set', rig: wrong }) }), { params: Promise.resolve({ id: p.id, sid: shot.id }) });
+  assert.equal(response.status, 400);
+  assert.match(JSON.stringify(await response.json()), /场景与权威站位表不一致/);
+  core.Shots.setRigFields(shot.id, { camera_rig: wrong });
+  await assert.rejects(keyframe.runKeyframeRig(ctx, shot.id, { deps: { renderRig: async () => assert.fail('wrong scene reached renderer') } }), /场景与权威站位表不一致/);
+  assert.throws(() => prompt.spaceOfShot(p.id, core.Shots.get(shot.id), []), /场景与权威站位表不一致/);
+});
+
 test('prompt readers/precheck scope opening and final states even without an overview reference', () => {
   const { p, shot } = fixture();
   const sp = prompt.spaceOfShot(p.id, core.Shots.get(shot.id), []);
