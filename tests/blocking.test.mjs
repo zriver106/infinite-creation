@@ -95,3 +95,25 @@ test('空间段：站位表给的空座、看得到几张桌、背景人数由�
   assert.match(r.en, /The head table has 2 empty seats/);
   assert.doesNotMatch(r.en.replace(/__MINIMAX_H3_REF_\d+__/g, ''), /主桌|韩子骁/);
 });
+
+test('出片前预检：机位人物和站位表的差别（缺、多、位置偏）；提示词左右写反能比出来', async () => {
+  const P = await import('../lib/agent/blocking-precheck.js');
+  const want = [{ role: '江澈', x: 2.1, y: 3 }, { role: '许曼宁', x: 10, y: 11.2, only: 'last' }];
+  const d = P.peopleDiff([{ role: '江澈', x: 4, y: 3 }, { role: '路人', x: 1, y: 1 }], want);
+  assert.ok(d.some((x) => /江澈 位置不对/.test(x)));
+  assert.ok(d.some((x) => /少了 许曼宁（尾帧）/.test(x)));
+  assert.ok(d.some((x) => /多了 路人/.test(x)));
+  assert.deepEqual(P.peopleDiff([{ role: '江澈', x: 2.2, y: 3 }, { role: '许曼宁', x: 10, y: 11.2, only: 'last' }], want), []);
+  const f = [{ role: '江澈', whereEn: 'on the left of the frame' }];
+  assert.equal(P.sideMismatches('Jiang Che sits on screen-right, typing.', f, { 江澈: ['Jiang Che'] }).length, 1);
+  assert.equal(P.sideMismatches('Jiang Che sits on screen-left.', f, { 江澈: ['Jiang Che'] }).length, 0);
+});
+
+test('成片验收：四项（站位、地标、人数、重复）缺项算不过；有空间段的镜才做，抽三帧送视觉模型', async () => {
+  const Q = await import('../lib/agent/clip-qa.js');
+  assert.equal(Q.normalizeQa({ verdict: 'pass', items: [{ key: 'blocking', ok: true }] }).verdict, 'fail');
+  assert.equal(Q.normalizeQa({ items: Q.QA_KEYS.map((k) => ({ key: k, ok: true })) }).verdict, 'pass');
+  assert.match(Q.qaPrompt('江澈坐在门边桌，背对镜头'), /江澈坐在门边桌/);
+  const r = await Q.qaClip({ projectId: pid, cfg: {} }, { id: 's1', chapter: '第17章', idx: 1 }, 'x.mp4', 'c1', []);
+  assert.equal(r, null, '没有多视角参考（没空间段）的镜不做');
+});
