@@ -98,6 +98,55 @@ test('blocking and planner preserve a stand-to-sit endpoint without moving the c
   assert.equal(validateRig(M, result.rig, { shot }).ok, true);
 });
 
+test('explicit FIXED compares all camera geometry even when contradictory source prose requests movement', () => {
+  const base = { ...R, people: [], last: { ...R.first, desc: 'The actor is seated holding a paper.' } };
+  assert.equal(validateRig(M, base, { shot: source }).ok, true);
+  for (const delta of [{ pos: [5.01, 2] }, { eye: 1.51 }, { yaw: 0.1 }, { pitch: -3.1 }, { roll: 0.1 }, { lens_mm: 35.1 }]) {
+    const bad = { ...base, last: { ...base.last, ...delta } };
+    for (const camera of ['FIXED·正面中景', 'FIXED·正面中景缓推近景', '固定机位·禁止运镜']) {
+      const shot = { ...source, camera, sub_shots: '0-7s 讲话；7-12s 镜头横移过几桌' };
+      assert(validateRig(M, bad, { shot }).errors.some((e) => e.includes('FIXED连续镜头')), camera + JSON.stringify(delta));
+    }
+    assert.equal(validateRig(M, bad).ok, true, 'no owning shot retains compatibility');
+    for (const camera of ['MOVE·缓推', 'PAN·后段固定', '中景，人物固定在原座']) assert.equal(validateRig(M, bad, { shot: { ...source, camera } }).ok, true, camera);
+    const cut = { ...bad, transition: { type: 'cut', at_seconds: 3 } };
+    assert.equal(validateRig(M, cut, { shot: { ...source, camera: 'CUT@3s · 两段固定' } }).ok, true);
+    assert.equal(validateRig(M, cut, { shot: source }).ok, false, 'rig metadata alone cannot authorize a CUT');
+  }
+  const defaults = { pos: [5, 2], yaw: 0 };
+  assert.equal(validateRig(M, { ...base, first: defaults, last: { ...defaults, yaw: 360, eye: 1.45, pitch: 0, roll: 0, lens_mm: 28 } }, { shot: source }).ok, true);
+  const actorEnds = { ...base, people: [{ ...R.people[0], only: 'first', holding: 'cup' }, { ...R.people[0], only: 'last', pose: 'sit', holding: 'paper' }] };
+  assert.equal(validateRig(M, actorEnds, { shot: source }).ok, true, 'actor pose/prop changes are not camera changes');
+  assert.equal(state.fixedActorEndCamera(source, actorEnds, [{ ...R.people[0], to: { ...R.people[0], pose: 'sit' } }]), actorEnds, 'existing end descriptions/states are not replaced');
+  const collision = { ...base, transition: { type: 'cut', at_seconds: 3 }, last: { ...base.last, pos: [0, 0] } };
+  assert(validateRig(M, collision, { shot: { ...source, camera: 'CUT@3s · 两段固定' } }).errors.some((e) => e.includes('贴墙')), 'CUT keeps per-end collision checks');
+});
+
+test('native set/GET/run and production attachment expose mismatched fixed cameras without silently completing them', async () => {
+  const { p, shot, ctx, bk } = fixture();
+  const good = blocking.completeFixedActorRig(shot, R, bk);
+  const bad = { ...good, last: { ...good.last, lens_mm: 36, desc: 'Existing authored ending must survive.' } };
+  assert.equal(blocking.completeFixedActorRig(shot, bad, bk), bad);
+  assert(state.fixedCameraErrors(shot, bad).length);
+  assert(blocking.rigBlockingErrorsBeforeCompletion(null, bad, shot).some((e) => e.includes('FIXED连续镜头')), 'does not depend on a blocking file');
+  const post = await route.POST(new Request('http://local/rig', { method: 'POST', body: JSON.stringify({ action: 'set', rig: bad }) }), { params: Promise.resolve({ id: p.id, sid: shot.id }) });
+  assert.equal(post.status, 400); assert.match(JSON.stringify(await post.json()), /FIXED连续镜头/);
+  assert.equal(JSON.parse(core.Shots.get(shot.id).camera_rig).last, null, 'rejected set leaves stored rig unchanged');
+  core.Shots.setRigFields(shot.id, { camera_rig: bad });
+  const stored = core.Shots.get(shot.id).camera_rig;
+  const get = await route.GET(new Request('http://local/rig'), { params: Promise.resolve({ id: p.id, sid: shot.id }) });
+  const view = await get.json(); assert.equal(view.validation.ok, false); assert.match(JSON.stringify(view.validation.errors), /FIXED连续镜头/);
+  assert.equal(view.camera_rig.last.lens_mm, 36);
+  await assert.rejects(keyframe.runKeyframeRig(ctx, shot.id, { deps: { renderRig: async () => assert.fail('bad FIXED reached renderer') } }), /FIXED连续镜头/);
+  assert.throws(() => prompt.spaceOfShot(p.id, core.Shots.get(shot.id), []), /FIXED连续镜头/);
+  const job = core.Jobs.create({ projectId: p.id, type: 'prompt_write', checkpoint: { chapter: shot.chapter, rewriteTarget: 'visual', rewriteShotIds: [shot.id], rewriteRequirements: { [shot.id]: '纠正FIXED与运镜矛盾' } } });
+  const brief = JSON.parse(await prompt.runPromptWriteExtraTool({ ...ctx, jobId: job.id }, 'get_shot_prompt_brief', { shot_id: shot.id }));
+  assert.equal(brief.space_stale, true); assert.equal(brief.camera, shot.camera);
+  assert.equal(brief.space_paragraph, undefined, 'stale camera cannot feed production prompt space');
+  await assert.rejects(tools.attachShotKeyframes(ctx, { shot: core.Shots.get(shot.id), prompt: '', references: [], mode: 'reference' }), /FIXED连续镜头/);
+  assert.equal(core.Shots.get(shot.id).camera_rig, stored, 'all read/rejected run paths preserve the authored bad rig for repair');
+});
+
 test('native rig/set applies the same state completion', async () => {
   const { p, shot } = fixture();
   const response = await route.POST(new Request('http://test/rig', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'set', rig: R }) }), { params: Promise.resolve({ id: p.id, sid: shot.id }) });
