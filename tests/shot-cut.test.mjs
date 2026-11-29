@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { registerHooks } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { installGpuGuard, writeTempIcConfig } from './helpers/gpu-guard.mjs';
@@ -178,8 +179,9 @@ test('real keyframe orchestration and prepare/attach keep reference audio, both 
   const { p, shot, ctx } = fixture(); core.Shots.setRigFields(shot.id, { camera_rig: R });
   // Still files and generator/reviewer are test doubles, not generated media.
   for (const which of ['first', 'last']) put(p.id, 'frames/' + which + '.png');
-  const firstScene = put(p.id, 'scene_mv/first-set.png');
-  sceneCore.saveAccepted(p.id, M.scene_id, { overview: null, shots: { [shot.id]: { file: firstScene, size: Buffer.byteLength('test-file'), site_ok: true } } });
+  const sceneCamId = sceneCore.shotCamId(shot.id);
+  const firstScene = put(p.id, sceneCore.mvRel(M.scene_id, '定稿', sceneCamId + '.png'));
+  sceneCore.saveAccepted(p.id, M.scene_id, { overview: null, shots: { [shot.id]: { id: sceneCamId, file: firstScene, size: Buffer.byteLength('test-file'), sha256: crypto.createHash('sha256').update('test-file').digest('hex'), cam: { ...R.first, roll: R.first.roll || 0 }, site_ok: true } } });
   const made = [];
   const r = await rigAgent.runKeyframeRig(ctx, shot.id, { seeds: [7], deps: {
     renderRig: async () => ({ dir: 'frames', first: { gray: 'frames/first.png', depth: 'frames/first.png', edge: 'frames/first.png' }, last: { gray: 'frames/last.png', depth: 'frames/last.png', edge: 'frames/last.png' }, meta: { first: { people_in_frame: [] }, last: { people_in_frame: [] } } }),

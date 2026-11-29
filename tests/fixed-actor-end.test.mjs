@@ -156,6 +156,8 @@ test('prompt readers/precheck scope opening and final states even without an ove
 test('run/prepare/attach keeps both actor-state anchors, voice references and locked-camera wording', async () => {
   const { p, shot, ctx } = fixture();
   for (const which of ['first', 'last']) put(p.id, 'frames/' + which + '.png');
+  const unapproved = put(p.id, 'mv/unapproved.png');
+  scene.saveAccepted(p.id, M.scene_id, { overview: null, shots: { [shot.id]: { file: unapproved, size: 4, site_ok: false } } });
   const generated = [];
   const result = await keyframe.runKeyframeRig(ctx, shot.id, { seeds: [7], deps: {
     renderRig: async (_pid, _sid, rig) => {
@@ -167,7 +169,11 @@ test('run/prepare/attach keeps both actor-state anchors, voice references and lo
       const meta = Object.fromEntries(['first', 'last'].map((which) => [which, { size: [1280, 720], people_in_frame: [{ role: 'Zhou', u: 0.5, box: [0.3, 0.2, 0.7, 0.9] }] }]));
       return { dir: 'frames', first: { gray: 'frames/first.png', depth: 'frames/first.png', edge: 'frames/first.png' }, last: { gray: 'frames/last.png', depth: 'frames/last.png', edge: 'frames/last.png' }, meta };
     },
-    generateKeyframe: async (_cfg, _pid, _sid, which, _views, options) => { generated.push({ which, prompt: options.prompt }); return { rel: 'frames/' + which + '.png' }; },
+    generateKeyframe: async (_cfg, _pid, _sid, which, _views, options) => {
+      if (options.tag === 'scene') assert.equal(options.init, undefined, 'unapproved scene images cannot initialize character keyframes');
+      assert.doesNotMatch(options.prompt, /young man|monitor|keyboard|kraft folders/);
+      generated.push({ which, prompt: options.prompt }); return { rel: 'frames/' + which + '.png' };
+    },
     reviewKeyframe: async () => ({ verdict: 'pass', failed: [] }),
   } });
   assert.equal(result.applied, true);
