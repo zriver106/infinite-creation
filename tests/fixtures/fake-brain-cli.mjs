@@ -26,6 +26,11 @@ process.stdin.on('end', () => {
     process.stdout.write(JSON.stringify({ type: 'system', subtype: 'init' }) + '\n');
     process.stdout.write(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: reply }] } }) + '\n');
     process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: reply + (nImg ? ' [img=' + nImg + ']' : ''), stop_reason: 'end_turn' }) + '\n');
+  } else if (args.includes('--json')) {
+    for (const type of ['thread.started', 'turn.started']) process.stdout.write(JSON.stringify({ type }) + '\n');
+    process.stdout.write(JSON.stringify({ type: 'item.completed', item: { type: 'reasoning', text: 'not a reply' } }) + '\n');
+    process.stdout.write(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: reply } }) + '\n');
+    process.stdout.write(JSON.stringify({ type: 'turn.completed' }) + '\n');
   } else {
     process.stdout.write(reply + '\n');
   }

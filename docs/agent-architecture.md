@@ -131,3 +131,11 @@ bun run build                  # 产出 dist/sdk.mjs + dist/cli.mjs
 ```
 
 改了 `vendor/openclaude/src/` 后需要重新 build，dist 才会更新；本项目对接层无需改动。
+
+## 外部运行时的文本与视觉调用
+
+运行时接入须分别验证 MCP 制作任务和一次性 `brainChat` 调用。CLI 已安装或 MCP 能启动，不代表落机位、审图等调用可用。模型切换后至少验证一次文本 JSON 返回和图片传递；失败保留原错误，只有用户设置允许才回落到兼容接口。
+
+Codex 的一次性调用使用 `exec --json`，系统要求与正文从标准输入传入，图片写到该次临时工作区并作为 `--image` 附件传入。它使用现有 CLI 登录，忽略用户配置中的 MCP、钩子与项目规则，关闭命令、浏览器等工具并采用只读沙箱；不会启动 IC 的 MCP 制作工具。显式文本模型使用 `agent.textModel`，未设置则由 Codex 默认模型处理。仅接受正常退出、存在 `turn.completed` 的最终 `agent_message`，不把推理、进度或失败前的部分输出交给制作步骤。调用结束清理临时附件。参数依据 Codex CLI 帮助及官方配置定义：<https://developers.openai.com/codex/config-schema.json>。
+
+这些适配只负责 IC 的调用能力。资产和视频仍由 IC 工作流生成、审查和入库；不要在系统外另起生成链修补运行时缺口。

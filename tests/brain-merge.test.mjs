@@ -147,7 +147,42 @@ test('agentChat：CLI 退出码非 0 / 找不到可执行文件 → 抛错', asy
     await assert.rejects(() => brain.agentChat({ agent: customNode(), llm: {} }, [{ role: 'user', content: 'x' }], { timeoutMs: 30000 }), /退出码 3/);
   } finally { delete process.env.FAKE_BRAIN_EXIT; }
   await assert.rejects(() => brain.agentChat({ agent: { runtime: 'custom', custom: { bin: 'ic-no-such-cli-xyz' } }, llm: {} }, [{ role: 'user', content: 'x' }]), /未安装或不在 PATH/);
-  await assert.rejects(() => brain.agentChat({ agent: { runtime: 'codex' }, llm: {} }, [{ role: 'user', content: 'x' }], {}, { resolvedBin: 'codex' }), /暂不支持纯文本调用/);
+  await assert.rejects(() => brain.agentChat({ agent: { runtime: 'hermes' }, llm: {} }, [{ role: 'user', content: 'x' }], {}, { resolvedBin: 'hermes' }), /暂不支持纯文本调用/);
+});
+
+test('Codex brain：stdin 保留系统要求、图片作为附件，JSONL 只取已完成的回复', async () => {
+  const imageData = Buffer.from('fixture-image');
+  let imageFile;
+  const spawnFn = (cmd, args, opts) => {
+    imageFile = args[args.indexOf('--image') + 1];
+    assert.deepEqual(fs.readFileSync(imageFile), imageData);
+    assert.equal(args[args.indexOf('--sandbox') + 1], 'read-only');
+    assert.equal(args[args.indexOf('--model') + 1], 'configured-model');
+    for (const flag of ['--ignore-user-config', '--ephemeral', 'approval_policy="never"', 'shell_tool', 'apps']) assert.ok(args.includes(flag), flag);
+    assert.ok(!args.includes('--dangerously-bypass-approvals-and-sandbox'));
+    return spawn(process.execPath, [FAKE, ...args], opts);
+  };
+  process.env.FAKE_BRAIN_REPLY = '{"ok":true}';
+  try {
+    const r = await brain.agentChat({ agent: { runtime: 'codex', textModel: 'configured-model' } }, [
+      { role: 'system', content: '按场景母本落机位' },
+      { role: 'user', content: [{ type: 'text', text: '本镜说明' }, { type: 'image_url', image_url: { url: 'data:image/png;base64,' + imageData.toString('base64') } }] },
+    ], { json: true }, { resolvedBin: 'codex.exe', spawnFn });
+    assert.equal(r.via, 'agent:codex');
+    assert.deepEqual(JSON.parse(r.content), { ok: true });
+    assert.match(readCliLog().at(-1).input, /按场景母本落机位[\s\S]*合法 JSON[\s\S]*本镜说明/);
+    assert.equal(fs.existsSync(imageFile), false, '临时附件清理');
+  } finally { delete process.env.FAKE_BRAIN_REPLY; }
+});
+
+test('Codex 不把错误或未完成文本当成成功，也不把推理和日志送给调用方', () => {
+  const events = (...values) => values.map((x) => JSON.stringify(x)).join('\n');
+  const reply = { type: 'item.completed', item: { type: 'agent_message', text: 'answer' } };
+  assert.equal(brain.parseCodexOutput(events(reply)).isError, true);
+  assert.equal(brain.parseCodexOutput(events(reply, { type: 'turn.failed', error: { message: 'network failed' } })).isError, true);
+  const r = brain.parseCodexOutput(events({ type: 'error', message: 'retrying' }, reply, { type: 'turn.completed' }));
+  assert.equal(r.isError, false); assert.equal(r.content, 'answer');
+  assert.equal(brain.parseCodexOutput(events({ type: 'item.completed', item: { type: 'reasoning', text: 'private' } }, { type: 'turn.completed' })).content, '');
 });
 
 test('集成：write_shot_video_prompt（按技能写提示词）按合并设置走 —— 外部 CLI / 回落 / 不回落', async () => {
