@@ -105,6 +105,29 @@ test('native rig/set applies the same state completion', async () => {
   assertStates(body.camera_rig); assert.equal(body.validation.ok, true);
 });
 
+test('native set/get/run reject stale exchanged positions, premature sitting and wrong destination before rendering', async () => {
+  for (const kind of ['exchange', 'sit', 'target', 'explicit-last']) {
+    const { p, shot, ctx } = fixture();
+    const raw = structuredClone(R);
+    if (kind === 'exchange') {
+      blocking.saveBlocking(p.id, { chapter: shot.chapter, scenes: [{ no: 4, scene_id: M.scene_id, shots: [14, 14], people: [{ role: 'Zhou', at: [5, 5], yaw: 180, pose: 'stand' }, { role: 'Guest', at: [6, 5], yaw: 180, pose: 'stand' }], empty: [] }] });
+      raw.people = [{ ...raw.people[0], x: 6 }, { role: 'Guest', x: 5, y: 5, yaw: 180, pose: 'stand' }];
+    } else if (kind === 'sit') raw.people[0].pose = 'sit';
+    else if (kind === 'target') raw.people[0].x = 7;
+    else { raw.last = { ...raw.first }; raw.people = [{ ...raw.people[0], only: 'first' }, { ...raw.people[0], only: 'last' }]; }
+    const request = new Request('http://test/rig', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'set', rig: raw }) });
+    const response = await route.POST(request, { params: Promise.resolve({ id: p.id, sid: shot.id }) });
+    assert.equal(response.status, 400, kind); assert.match(JSON.stringify(await response.json()), /权威站位表/);
+    core.Shots.setRigFields(shot.id, { camera_rig: raw });
+    const saved = core.Shots.get(shot.id).camera_rig;
+    const read = await route.GET(null, { params: Promise.resolve({ id: p.id, sid: shot.id }) });
+    assert.equal((await read.json()).validation.ok, false, kind);
+    assert.equal(core.Shots.get(shot.id).camera_rig, saved, 'GET must not repair actor state');
+    await assert.rejects(keyframe.runKeyframeRig(ctx, shot.id, { deps: { renderRig: async () => { assert.fail('stale actors reached renderer'); } } }), /权威站位表/);
+    assert.equal(core.Shots.get(shot.id).camera_rig, saved, 'run must fail before state completion writes');
+  }
+});
+
 test('yaw-only state changes keep their endpoint while the real MOVE planner preserves the push-in camera', async () => {
   const { p, shot, ctx } = fixture({ camera: 'MOVE 中景缓推到近景；机位在人物正面，不越轴', visual: '人物原座慢慢转头。', sub_shots: '0-3s 放下叉子；3-7s 缓推近景，他慢慢转头；7-10s 近景定住' });
   blocking.saveBlocking(p.id, { chapter: shot.chapter, scenes: [{ no: 4, scene_id: M.scene_id, shots: [14, 14], people: [{ role: 'Zhou', seat: 'T1-S1', pose: 'sit', to: { seat: 'T1-S1', pose: 'sit', yaw: 89.5 } }], empty: [] }] });

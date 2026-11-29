@@ -19,7 +19,7 @@ import { Projects, withWriteContext } from '@/lib/core/index.js';
 import { loadWork, staleRows, threadsOf, rowsWithStatus, THREADS_KEY } from '@/lib/core/asset-image-work.js';
 import { h3Threads, amAlso } from '@/lib/core/h3-thread.js';
 import { getLocations } from '@/lib/core/locations.js';
-import { setRunning, ensureLoop, tick, summary, broadcast, revokeImage, setManualD, manualReturn, manualApprove, reReview, cancelInflight, relayoutPerson } from '@/lib/agent/asset-image.js';
+import { setRunning, ensureLoop, tick, summary, broadcast, revokeImage, setManualD, manualReturn, manualApprove, reReview, cancelInflight, relayoutPerson, configureUiMaster } from '@/lib/agent/asset-image.js';
 
 export const dynamic = 'force-dynamic';
 const LANES = ['person', 'scene', 'prop'];
@@ -40,6 +40,9 @@ export async function POST(req, { params }) {
   if (!Projects.get(id)) return NextResponse.json({ error: '项目不存在' }, { status: 404 });
   const body = await req.json().catch(() => ({}));
   const action = String(body.action || '');
+  if (action === 'configure_ui_master') {
+    try { return NextResponse.json(await withWriteContext('POST asset-images configure_ui_master', () => configureUiMaster(id, String(body.asset_id || ''), body.spec))); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
+  }
   if (action === 'plan') return NextResponse.json({ rows: staleRows(id) });
   if (action === 'threads') {
     const t = Array.isArray(body.threads) ? body.threads : null;
