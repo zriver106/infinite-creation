@@ -68,6 +68,11 @@ test('full source limits fixed-state completion; existing MOVE/CUT and unchanged
   assert(state.isLockedCameraShot({ ...source, camera: 'FIXED·正面中景，无切镜、不推镜' }));
   assert(state.isLockedCameraShot({ ...source, camera: 'FIXED·略俯双桌同框；无摇镜、无镜内CUT。' }));
   assert(state.isLockedCameraShot({ ...source, camera: 'FIXED·全镜无推近、无运镜、无切点。', visual: '人物原地反应。镜内没有切镜，旁人保持沉默。', sub_shots: '0–15s机位与构图不变，无镜内CUT。' }));
+  assert(state.isLockedCameraShot({ ...source, camera: 'FIXED·0–15秒首尾同机，不推拉、不平移、不变焦、不切镜。', sub_shots: '0–15s相机及焦距不变，无切镜、推近或变焦；仅本人发声。' }));
+  assert(state.isLockedCameraShot({ ...source, camera: 'FIXED·不推拉、不横移、不变焦、不切镜。', sub_shots: '0–15s相机及焦距不变，不横移巡拍、不切镜；仅本人发声。' }));
+  assert(!state.isLockedCameraShot({ ...source, sub_shots: '无切镜、推近或变焦，但末段镜头横移。' }));
+  assert(!state.isLockedCameraShot({ ...source, sub_shots: '不切镜，推近人物。' }));
+  assert(!state.isLockedCameraShot({ ...source, sub_shots: '不能不横移。' }));
   assert(!state.isLockedCameraShot({ ...source, camera: 'FIXED·无镜内CUT，但尾段镜头缓推' }));
   assert(!state.isLockedCameraShot({ ...source, camera: 'FIXED·不能不CUT' }));
   assert(!state.isLockedCameraShot({ ...source, camera: 'FIXED·禁止运镜，但尾段镜头缓推' }));
