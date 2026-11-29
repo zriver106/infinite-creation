@@ -24,3 +24,19 @@ test('native agent receives MCP TOML argv intact through paths with spaces and s
     fs.rmdirSync(dir);
   }
 });
+
+test('Windows batch launcher still starts through the shell', { skip: process.platform !== 'win32' }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ic-shim-'));
+  const script = path.join(dir, 'launch.cmd');
+  fs.writeFileSync(script, '@echo off\r\necho %1\r\n');
+  try {
+    const child = spawnExternalProcess(script, ['probe'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    child.stdout.on('data', s => { stdout += s; });
+    const code = await new Promise((resolve, reject) => { child.on('error', reject); child.on('close', resolve); });
+    assert.equal(code, 0);
+    assert.equal(stdout.trim(), 'probe');
+  } finally {
+    fs.unlinkSync(script); fs.rmdirSync(dir);
+  }
+});
