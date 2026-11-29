@@ -121,3 +121,85 @@ test('repair after early review failure releases only its own lane when review r
     assert.equal(C.Assets.get(a.id).image_path, '');
   }
 });
+
+function historical() {
+  const { p, a, file } = setup();
+  const candidate = path.join(W.roundsDir(p.id, a.id), 'main_r1_' + W.outPrefix(a.id, 'main', 1) + '_candidate.png');
+  fs.copyFileSync(file, candidate);
+  const checkpoint = { assetImageReview: true, asset_id: a.id, work_key: a.id, step: 'main', round: 1, file: candidate };
+  const job = C.Jobs.create({ projectId: p.id, type: A.REVIEW_JOB, checkpoint });
+  C.Jobs.update(job.id, { status: 'done', finishedAt: Date.now() });
+  const w = W.loadWork(p.id);
+  Object.assign(w.items[a.id], { round: 2, file: '', status: 'needs_human', history: [
+    { action: 'review', step: 'main', round: 1, verdict: 'return', job: job.id },
+    { action: 'cancel', step: 'main', round: 2, prefix: W.outPrefix(a.id, 'main', 2) },
+  ] });
+  w.voided_prefixes = [W.outPrefix(a.id, 'main', 2), W.outPrefix(a.id, 'main', 10)];
+  W.saveWork(p.id, w);
+  return { p, a, candidate, job, w, req: { source: { ...spec(candidate, 2), candidate_review_job: job.id }, panels, reason: '取消r2后仅重排已实看r1' } };
+}
+
+test('native history selector restores reviewed r1 after r2 cancellation, records provenance and still requires fresh full-board review', async () => {
+  const { p, a, candidate, job, req } = historical(); let finish;
+  const wait = new Promise((r) => { finish = r; });
+  const deps = { agentId: 'claude', send: async () => assert.fail('no generation'), runReview: async ({ jobId }) => {
+    await wait;
+    const cp = C.Jobs.get(jobId).checkpoint;
+    assert.equal(cp.layout_repair.candidate_review_job, job.id);
+    assert.equal(cp.layout_repair.source_round, 1);
+    assert.equal(cp.layout_repair.source.file, candidate);
+    fs.writeFileSync(R.reviewResultPath(p.id, cp), JSON.stringify({ verdict: 'return', return_note: '人工继续核版面' }));
+  } };
+  const result = await A.relayoutPerson(p.id, a.id, req, deps);
+  assert.equal(result.round, 3, 'new round follows current r2, not selected r1');
+  assert.equal(result.layout.candidate_review_job, job.id);
+  assert.equal(result.layout.source_round, 1);
+  assert.equal(C.Assets.get(a.id).image_path, '');
+  const entry = W.loadWork(p.id).items[a.id].history.find((h) => h.action === 'layout_repair');
+  assert.equal(entry.candidate_review_job, job.id); assert.equal(entry.source_round, 1);
+  assert.equal(imageFingerprint(candidate).sha256, req.source.sha256);
+  finish(); assert.ok(await waitFor(() => W.loadWork(p.id).items[a.id].status === 'needs_human'));
+  assert.equal(C.Assets.get(a.id).image_path, '');
+});
+
+test('history selector rejects broken ownership/terminal/round chains, voided sources, outside paths and stale fingerprints without changing work', async () => {
+  const { p, a, candidate, job, w, req } = historical();
+  const originalJob = C.Jobs.get(job.id);
+  const outside = path.join(tmp, 'not-this-asset.png'); fs.copyFileSync(candidate, outside);
+  const otherDir = path.join(tmp, 'foreign-rounds'); fs.mkdirSync(otherDir, { recursive: true });
+  fs.copyFileSync(candidate, path.join(otherDir, 'image.png'));
+  const linkedDir = path.join(W.roundsDir(p.id, a.id), 'external-link');
+  fs.symlinkSync(otherDir, linkedDir, process.platform === 'win32' ? 'junction' : 'dir');
+  const cases = [
+    ['wrong project', { job: { projectId: 'other-project' } }],
+    ['wrong job type', { job: { type: 'asset-image-dispatch' } }],
+    ['running', { job: { status: 'running', finishedAt: null } }],
+    ['failed', { job: { status: 'failed' } }],
+    ['wrong asset', { cp: { asset_id: 'other-asset' } }],
+    ['wrong work key', { cp: { work_key: a.id + '#A' } }],
+    ['wrong step', { cp: { step: 'A' } }],
+    ['wrong round', { cp: { round: 2 } }],
+    ['not native review', { cp: { assetImageReview: false } }],
+    ['no review receipt', { work: (x) => { x.items[a.id].history[0].action = 'review_start'; } }],
+    ['receipt round disagrees', { work: (x) => { x.items[a.id].history[0].round = 2; } }],
+    ['void prefix', { work: (x) => { x.voided_prefixes.push(W.outPrefix(a.id, 'main', 1)); } }],
+    ['cancel history', { work: (x) => { x.items[a.id].history.push({ action: 'cancel', step: 'main', round: 1 }); } }],
+    ['external file', { cp: { file: outside } }],
+    ['external realpath through own directory', { cp: { file: path.join(linkedDir, 'image.png') } }],
+    ['missing file', { cp: { file: path.join(W.roundsDir(p.id, a.id), 'missing.png') } }],
+    ['current round mismatch', { source: { round: 1 } }],
+    ['wrong SHA', { source: { sha256: '0'.repeat(64) } }],
+    ['wrong size', { source: { size: req.source.size + 1 } }],
+    ['wrong dimensions', { source: { width: 481 } }],
+  ];
+  for (const [name, change] of cases) {
+    const work = structuredClone(w); change.work?.(work); W.saveWork(p.id, work);
+    C.Jobs.update(job.id, { ...originalJob, ...change.job, checkpoint: { ...originalJob.checkpoint, ...change.cp } });
+    const before = W.loadWork(p.id);
+    await assert.rejects(A.relayoutPerson(p.id, a.id, { ...req, source: { ...req.source, ...change.source } }, {
+      send: async () => assert.fail('no generation'), runReview: async () => assert.fail('no review for invalid selection'),
+    }), undefined, name);
+    assert.deepEqual(W.loadWork(p.id), before, name);
+    assert.equal(C.Assets.get(a.id).image_path, '', name);
+  }
+});
