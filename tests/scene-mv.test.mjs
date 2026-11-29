@@ -171,3 +171,21 @@ test('空间段规范化后包含（空白、标点不同）也算带了', () =>
   const r = SM.ensureSpaceParagraph('detailed_description:\n__MINIMAX_H3_REF_9__ is the overview a b On the left x\nBody', core);
   assert.equal(r.added, false);
 });
+
+test('有过审总图的地点：阶段变体、_MV 由总图接管（自动绑定换成总图、缺件单不列），总图本身不算', async () => {
+  const core = await import('../lib/core/index.js');
+  const SMs = await import('../lib/core/scene-master.js');
+  const pid = core.Projects.create({ name: 'mv-variant' }).id;
+  const base = core.Assets.create(pid, { category: 'scene', name: '厅·空场' });
+  const variant = core.Assets.create(pid, { category: 'scene', name: '厅·傍晚零星住客' });
+  const dir = SMs.sceneMasterDir(pid); fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'X-厅.json'), JSON.stringify({ ...M, asset_ids: [base.id, variant.id] }));
+  const ov = core.Assets.create(pid, { category: 'scene', name: '厅·多视角总图' });
+  core.Assets.update(ov.id, { params: { kind: SM.MV_KIND.overview, scene_id: 'X-厅' } });
+  const all = () => core.Assets.list(pid); const get = (x) => core.Assets.get(x);
+  assert.equal(SM.mvOverviewAssetFor(pid, variant.id, { getAsset: get, listAssets: all }), '', '总图没过审前不接管');
+  fs.mkdirSync(SM.mvDir(pid, 'X-厅'), { recursive: true }); fs.writeFileSync(path.join(SM.mvDir(pid, 'X-厅'), '总图.png'), 'q'.repeat(20));
+  SM.saveAccepted(pid, 'X-厅', { overview: { file: SM.mvRel('X-厅', '总图.png'), size: 20 }, shots: {}, failed: {} });
+  assert.equal(SM.mvOverviewAssetFor(pid, variant.id, { getAsset: get, listAssets: all }), ov.id);
+  assert.equal(SM.mvOverviewAssetFor(pid, ov.id, { getAsset: get, listAssets: all }), '');
+});
