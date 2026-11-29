@@ -109,6 +109,18 @@ test('出片前预检：机位人物和站位表的差别（缺、多、位置�
   assert.equal(P.sideMismatches('Jiang Che sits on screen-left.', f, { 江澈: ['Jiang Che'] }).length, 0);
 });
 
+test('近邻错座、同点转身和坐立变化分别核对，合法首尾走位不报重复', async () => {
+  const { peopleDiff } = await import('../lib/agent/blocking-precheck.js');
+  const first = { role: 'A', x: 1, y: 2, seat: 'S1', pose: 'sit', yaw: 270, only: 'first' };
+  const last = { ...first, only: 'last', seat: 'S2' };
+  const wrong = { ...first, x: 1.2, seat: 'S2', pose: 'stand', yaw: 90 };
+  const diff = peopleDiff([wrong, last], [first, last]);
+  assert.equal(diff.length, 3);
+  for (const field of ['座位', '姿态', '朝向']) assert.ok(diff.some((s) => s.includes(field)));
+  assert.deepEqual(peopleDiff([{ ...first, yaw: -90 }, last], [first, last]), []);
+  assert.match(peopleDiff([first, first, last], [first, last]).join(' '), /重复/);
+});
+
 test('成片验收：四项（站位、地标、人数、重复）缺项算不过；有空间段的镜才做，抽三帧送视觉模型', async () => {
   const Q = await import('../lib/agent/clip-qa.js');
   assert.equal(Q.normalizeQa({ verdict: 'pass', items: [{ key: 'blocking', ok: true }] }).verdict, 'fail');
