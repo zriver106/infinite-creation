@@ -129,3 +129,27 @@ test('成片验收：四项（站位、地标、人数、重复）缺项算不�
   const r = await Q.qaClip({ projectId: pid, cfg: {} }, { id: 's1', chapter: '第17章', idx: 1 }, 'x.mp4', 'c1', []);
   assert.equal(r, null, '没有多视角参考（没空间段）的镜不做');
 });
+
+test('站位会话草案格式：座位 / 点位 / 方括号坐标、走位（同镜让位）、空座文本（除 / 全部 / 列举）、每桌总人数扣有名人物', () => {
+  const draft = [{ chapter: '第18章', scene: '第1场', scene_master: 'X-厅', shots: [1, 4],
+    entries: [{ role: '江澈', kind: 'seat', ref: 'T7-S4', shots: [1, 4] }, { role: '韩子骁', kind: 'point', ref: 'P10', pos: [7, 2.6], yaw: 270, pose: 'stand', shots: [1, 2] }, { role: '韩子骁', kind: 'seat', ref: 'T1-S4', shots: [3, 4] }],
+    moves: [{ role: '韩子骁', shot: 3, from_ref: 'P10', to_ref: 'T1-S4', path: [[7, 5], [8.6, 12.6]] }, { role: '许曼宁', shot: 2, from_ref: 'M1[7.0,1.2]', to_ref: 'P99', path: [[7, 3], [9, 9]] }],
+    empty_seats: [{ ref: 'T1 除 S4', shots: [1, 4] }, { ref: 'T7-S1、S2', shots: [1, 2] }, { ref: 'T7 全部 S1-S4', shots: [3, 3] }],
+    crowd: { seated_per_table: { T1: 1, T7: 3 }, total: 4 } }];
+  const conv = B.fromDraftFormat(pid, draft);
+  const { doc, errors } = B.normalizeBlocking(pid, conv);
+  assert.deepEqual(errors, []);
+  B.saveBlocking(pid, doc);
+  const b3 = B.blockingForShot(pid, { chapter: '第18章', idx: 3 });
+  const hz = b3.people.filter((p) => p.role === '韩子骁');
+  assert.equal(hz.length, 1, '走位那条为准，同镜坐 T1-S4 的那条让位'); assert.deepEqual([hz[0].x, hz[0].y], [7, 2.6]); assert.equal(hz[0].to.seat, 'T1-S4');
+  assert.deepEqual(b3.empty.map((e) => e.seat).sort(), ['T1-S1', 'T1-S2', 'T1-S3', 'T7-S1', 'T7-S2', 'T7-S3', 'T7-S4']);
+  const b2 = B.blockingForShot(pid, { chapter: '第18章', idx: 2 });
+  const xm = b2.people.find((p) => p.role === '许曼宁');
+  assert.deepEqual([xm.x, xm.y, xm.to.x, xm.to.y], [7, 1.2, 9, 9], '方括号坐标当起点、路线最后一点当终点');
+  assert.deepEqual(b2.empty.map((e) => e.seat).sort(), ['T1-S1', 'T1-S2', 'T1-S3', 'T7-S1', 'T7-S2']);
+  // 每桌总人数含有名人物：T7 坐了江澈，背景 3-1=2
+  const cam = { pos: [9, 1], eye: 1.6, yaw: 300, pitch: -8, lens_mm: 28 };
+  const r = SM.spaceParagraph(M, cam, { people: B.rigPeopleFromBlocking(b2, { first: cam }), blocking: b2 });
+  assert.match(r.zh, /背景约 2 人/);
+});
