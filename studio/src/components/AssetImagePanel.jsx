@@ -112,11 +112,12 @@ export default function AssetImagePanel({ projectId, canGenerate = true }) {
   const toggle = (id, v) => setSel((s) => { const n = new Set(s); if (v) n.add(id); else n.delete(id); return n; });
 
   if (!data) return null;
-  const noThreads = !(data.threads_config || []).length;
+  const h3 = (data.h3_threads || []).length > 0;   // 本机 H3-Image 线程（总导 11-28：默认出图，am 备用）
+  const noThreads = !h3 && !(data.threads_config || []).length;
   return (
     <section className="panel flex flex-col gap-3 p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="m-0 text-[13px] font-medium text-[var(--fg)]">资产出图（按缺图单派 am、IC 审图入库）</h2>
+        <h2 className="m-0 text-[13px] font-medium text-[var(--fg)]">{h3 ? '资产出图（按缺图单派本机 H3-Image 出图' + (data.am_also ? '，am 一起派' : '，am 备用') + '；IC 审图入库）' : '资产出图（按缺图单派 am、IC 审图入库）'}</h2>
         <Badge tone={data.running ? 'accent' : 'neutral'} dot={data.running}>{data.running ? '运行中' : '已暂停'}</Badge>
         {alerts.length ? <Badge tone="danger"><AlertTriangle size={11} /> {alerts.length} 行要人看</Badge> : null}
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
@@ -132,7 +133,7 @@ export default function AssetImagePanel({ projectId, canGenerate = true }) {
           ) : null}
         </div>
       </div>
-      {noThreads ? <p className="m-0 text-[11.5px] text-[var(--danger)]">还没设 am 线程：到「项目设置 → 图片参数 → am 线程」里填好再出图。</p> : null}
+      {noThreads ? <p className="m-0 text-[11.5px] text-[var(--danger)]">没有可用的出图线程：本机 H3 线程被关了（系统配置 assetImage.h3=false），也没设 am 线程；到「项目设置 → 图片参数 → am 线程」里填好再出图。</p> : null}
 
       <div className="max-h-[360px] overflow-auto rounded border border-[var(--line)]">
         <table className="w-full min-w-[760px] table-fixed text-[11.5px]">

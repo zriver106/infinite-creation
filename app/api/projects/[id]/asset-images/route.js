@@ -16,6 +16,7 @@
 import { NextResponse } from 'next/server';
 import { Projects, withWriteContext } from '@/lib/core/index.js';
 import { loadWork, staleRows, threadsOf, rowsWithStatus, THREADS_KEY } from '@/lib/core/asset-image-work.js';
+import { h3Threads, amAlso } from '@/lib/core/h3-thread.js';
 import { getLocations } from '@/lib/core/locations.js';
 import { setRunning, ensureLoop, tick, summary, broadcast, revokeImage, setManualD, manualReturn, manualApprove, reReview, cancelInflight } from '@/lib/agent/asset-image.js';
 
@@ -30,7 +31,7 @@ export async function GET(_req, { params }) {
   const items = Object.entries(w.items || {}).map(([aid, it]) => ({ asset_id: aid, name: it.name, lane: it.lane, thread: it.thread, step: it.step, round: it.round, status: it.status, note: it.note || '', approved: Object.keys(it.approved || {}), review_job: it.review_job || '' }));
   // 资产分析的存疑（没定的）也给界面显示（总导 11-26）
   const doubts = (getLocations(id).doubts || []).filter((d) => d && !String(d.decided || '').trim());
-  return NextResponse.json({ ...summary(w), threads_config: threadsOf(id), items, rows: rowsWithStatus(id, w), doubts });
+  return NextResponse.json({ ...summary(w), threads_config: threadsOf(id), h3_threads: h3Threads(), am_also: amAlso(), items, rows: rowsWithStatus(id, w), doubts });
 }
 
 export async function POST(req, { params }) {
