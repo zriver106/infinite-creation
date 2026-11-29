@@ -19,8 +19,9 @@ function view(id, shot) {
   let validation = null;
   if (rig && rig.scene_id) {
     const sm = getSceneMaster(id, rig.scene_id);
-    const li = leadInOf(id, shot, loadConfig());
-    validation = sm ? validateRig(sm.master, rig, { prevRig: li.on ? li.prevRig : null }) : { ok: false, errors: ['场景母本不存在：' + rig.scene_id], warnings: [] };
+    let li = { on: false, prevRig: null };
+    try { li = leadInOf(id, shot, loadConfig()); } catch { /* validateRig reports an invalid CUT declaration below. */ }
+    validation = sm ? validateRig(sm.master, rig, { prevRig: li.on ? li.prevRig : null, shot }) : { ok: false, errors: ['场景母本不存在：' + rig.scene_id], warnings: [] };
   }
   return { shot_id: shot.id, idx: shot.idx, camera_rig: rig, keyframe_review: keyframeReviewOf(shot), validation, running: running.get(shot.id) || null };
 }
@@ -50,7 +51,7 @@ export async function POST(req, { params }) {
         const sm = getSceneMaster(id, rig.scene_id);
         if (!sm) return NextResponse.json({ error: '场景母本不存在：' + rig.scene_id }, { status: 400 });
         const li = leadInOf(id, shot, cfg);
-        const v = validateRig(sm.master, rig, { prevRig: li.on ? li.prevRig : null });
+        const v = validateRig(sm.master, rig, { prevRig: li.on ? li.prevRig : null, shot });
         if (!v.ok) return NextResponse.json({ error: '机位校验没过', validation: v }, { status: 400 });
         Shots.setRigFields(sid, { camera_rig: { ...rig, set_at: Date.now(), validation: v } });
         return NextResponse.json(view(id, Shots.get(sid)));

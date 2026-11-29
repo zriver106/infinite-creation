@@ -10,7 +10,7 @@ test('native agent receives MCP TOML argv intact through paths with spaces and s
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ic argv 中文 '));
   const script = path.join(dir, 'read argv.mjs');
   fs.writeFileSync(script, 'process.stdout.write(JSON.stringify(process.argv.slice(2)))');
-  const args = codex.buildArgs({ nodeBin: 'C:\\Program Files\\nodejs\\node.exe', mcpServer: { args: ['C:\\项目 & 资料\\server.mjs', 'a"b', 'x|y', '%DO_NOT_EXPAND%'] } });
+  const args = codex.buildArgs({ nodeBin: 'C:\\Program Files\\nodejs\\node.exe', mcpServer: { args: ['C:\\项目 & 资料\\server.mjs', 'a"b', 'x|y', '%DO_NOT_EXPAND%'] }, mcpEnvVars: ['IC_MCP_PROJECT_ID', 'IC_MCP_TOOLSET', 'IC_CONFIG'] });
   try {
     const child = spawnExternalProcess(process.execPath, [script, ...args], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '', stderr = '';
