@@ -201,3 +201,30 @@ test('人物相对镜头的朝向写进空间段；提示词朝向和它不一�
   assert.equal(SM.facingMismatches('Jia sits, his face three-quarter to the camera.', r.facings, { 甲: ['Jia'] }).length, 1);
   assert.equal(SM.facingMismatches('Jia sits with his back to the camera.', r.facings, { 甲: ['Jia'] }).length, 0);
 });
+
+test('站位验收：送出片要验收过；退回的记意见', () => {
+  const pid = 'p-site'; const dir = SM.mvDir(pid, 'X-厅'); fs.mkdirSync(path.join(dir, '定稿'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '总图.png'), 'o'.repeat(30)); fs.writeFileSync(path.join(dir, '定稿', 'S_a.png'), 's'.repeat(40));
+  SM.saveAccepted(pid, 'X-厅', { overview: { file: SM.mvRel('X-厅', '总图.png'), size: 30, site_ok: false }, shots: { a1: { file: SM.mvRel('X-厅', '定稿', 'S_a.png'), size: 40, site_ok: false } }, failed: {} });
+  assert.ok(SM.mvOverviewFor(pid, 'X-厅'), '过审了，绑定 / 规则条件照认');
+  assert.equal(SM.mvOverviewFor(pid, 'X-厅', { site: true }), null, '没验收不送出片');
+  const r = SM.setSiteCheck(pid, 'X-厅', [{ id: 'overview', ok: true }, { id: 'a1', ok: false, note: '牡丹墙没画' }]);
+  assert.deepEqual(r.passed, ['overview']); assert.equal(r.rejected[0].note, '牡丹墙没画');
+  assert.ok(SM.mvOverviewFor(pid, 'X-厅', { site: true }));
+  assert.equal(SM.mvShotImageFor(pid, 'X-厅', 'a1', { site: true }), null);
+});
+
+test('美术提示词：画面里的标志陈设照母本说明写、桌数按座位分组算', () => {
+  const M2 = { ...M, items: [...M.items, { id: 'F09', name: '牡丹背景墙', detail: '整幅牡丹工笔画，胡桃木框' }, { id: 'F09a', name: '牡丹背景墙（宽 6）', box: [7, 15.8, 0.6, 13, 16, 3] }], seats: [{ id: 'T1-S1', table: 'T1', at: [10, 14], yaw: 180 }, { id: 'T7-S1', table: 'T7', at: [3, 3], yaw: 0 }] };
+  assert.match(SM.featureNote(M2, { pos: [10, 6], yaw: 0, lens_mm: 28 }), /牡丹背景墙（整幅牡丹工笔画，胡桃木框） straight ahead/);
+  assert.equal(SM.featureNote(M2, { pos: [10, 6], yaw: 180, lens_mm: 28 }), '');
+  assert.match(SM.countHint(M2), /tables: exactly 2 in the whole room/);
+});
+
+test('单镜空场图兜底：几次都没过时取毛病最少、取景没错的一张，标 fallback', async () => {
+  const h3Edit = async (cfg, i, o) => { fs.writeFileSync(o, 'x'); return o; };
+  const seq = [['structure', 'openings'], ['openings'], ['framing'], ['structure', 'material']];
+  const r = await AG.artOne({ cfg: {} }, M, { pos: [10, 2], yaw: 0, lens_mm: 18, pitch: -20, eye: 2.6 }, path.join(tmp, 'w.png'), path.join(tmp, 'art', 'FB'), { h3Edit, review: async () => { const f = seq.shift() || ['structure']; return { verdict: 'fail', failed: f, items: [] }; } }, '', { maxTries: 4, fallback: true });
+  assert.equal(r.ok, true); assert.equal(r.fallback, true);
+  assert.match(path.basename(r.file), /wallfix|s11/);
+});

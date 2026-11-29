@@ -7,7 +7,7 @@ import { NextResponse } from 'next/server';
 import { Jobs, withWriteContext } from '@/lib/core/index.js';
 import { loadConfig } from '@/lib/core/config.js';
 import { getSceneMaster } from '@/lib/core/scene-master.js';
-import { mvDir, loadAccepted } from '@/lib/core/scene-mv.js';
+import { mvDir, loadAccepted, setSiteCheck } from '@/lib/core/scene-mv.js';
 import { startSceneMvJob, SCENE_MV_JOB } from '@/lib/agent/scene-mv.js';
 
 export const dynamic = 'force-dynamic';
@@ -33,6 +33,24 @@ export async function POST(req, { params }) {
   const sceneId = String(body.scene_id || '');
   if (!getSceneMaster(id, sceneId)) return NextResponse.json({ error: '场景母本不存在：' + sceneId }, { status: 400 });
   const j = runningJob(id, sceneId);
+  // 站位验收（站位会话交结论）：{ action:'site_check', scene_id, items:[{ id:'overview'|<shot_id>, ok, note }] }。
+  // 过的标验收过（之后才送出片）；退回的带着意见、换一批种子自动重出（重出后又回到待验收）。
+  if (body.action === 'site_check') {
+    if (!Array.isArray(body.items) || !body.items.length) return NextResponse.json({ error: 'items 要列每张的结论' }, { status: 400 });
+    return withWriteContext('POST /api/projects/:id/scene-mv site_check', async () => {
+      const r = setSiteCheck(id, sceneId, body.items);
+      let rerun = null;
+      if (r.rejected.length) {
+        if (j) return NextResponse.json({ ...r, rerun: null, note: '这个地点的多视角正在跑，退回的等它跑完再重提' });
+        const shotIds = r.rejected.filter((x) => x.id !== 'overview').map((x) => x.id);
+        const notes = Object.fromEntries(r.rejected.map((x) => [x.id, x.note]));
+        const ov = r.rejected.some((x) => x.id === 'overview');
+        const { job_id, done } = startSceneMvJob(id, sceneId, loadConfig(), { shotIds, skipOverview: !ov, plan: false, notes, seedBase: 31 });
+        done.catch(() => {}); rerun = job_id;
+      }
+      return NextResponse.json({ ...r, rerun });
+    });
+  }
   if (j) return NextResponse.json({ error: '这个地点的多视角正在跑', job_id: j.id }, { status: 409 });
   const opts = {
     shotIds: Array.isArray(body.shot_ids) && body.shot_ids.length ? body.shot_ids.map(String) : null,
