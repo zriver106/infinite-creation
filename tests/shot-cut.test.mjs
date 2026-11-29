@@ -9,6 +9,15 @@ import { registerHooks } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { installGpuGuard, writeTempIcConfig } from './helpers/gpu-guard.mjs';
 import { transitionOfShot, transitionOfRig, cutSection, cutSectionText, scopedSpatialChecks, cutProductionPrompt } from '../lib/core/shot-transition.js';
+
+test('a bounded no-CUT instruction is not a legacy cut declaration', () => {
+  for (const camera of ['FIXED·略俯双桌同框；无镜内CUT。', 'FIXED·无摇镜、禁止CUT']) {
+    assert.deepEqual(transitionOfShot({ camera, duration: 15 }), { type: 'continuous' });
+  }
+  assert.equal(transitionOfShot({ camera: 'FIXED·不能不CUT' }).review_needed, true);
+  assert.throws(() => transitionOfShot({ camera: 'FIXED·禁止CUT@6s', duration: 15 }), /CUT/);
+  assert.throws(() => transitionOfShot({ camera: 'CUT@6s·前后固定；无镜内CUT', duration: 15 }), /CUT/);
+});
 import { validateRig } from '../lib/core/camera-rig.js';
 
 installGpuGuard();

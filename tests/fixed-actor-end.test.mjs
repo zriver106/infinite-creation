@@ -66,6 +66,9 @@ test('full source limits fixed-state completion; existing MOVE/CUT and unchanged
   assert(state.isLockedCameraShot(source));
   assert(state.isLockedCameraShot({ ...source, camera: 'FIXED·固定机位，禁止运镜/不切镜' }));
   assert(state.isLockedCameraShot({ ...source, camera: 'FIXED·正面中景，无切镜、不推镜' }));
+  assert(state.isLockedCameraShot({ ...source, camera: 'FIXED·略俯双桌同框；无摇镜、无镜内CUT。' }));
+  assert(!state.isLockedCameraShot({ ...source, camera: 'FIXED·无镜内CUT，但尾段镜头缓推' }));
+  assert(!state.isLockedCameraShot({ ...source, camera: 'FIXED·不能不CUT' }));
   assert(!state.isLockedCameraShot({ ...source, camera: 'FIXED·禁止运镜，但尾段镜头缓推' }));
   assert(!state.isLockedCameraShot({ ...source, camera: 'FIXED·不能不推镜' }));
   assert(!state.isLockedCameraShot({ ...source, camera: 'FIXED·不切镜', sub_shots: '0-7s 固定；7-12s 镜头缓推' }));
