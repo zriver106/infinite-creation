@@ -73,6 +73,9 @@ test('full source limits fixed-state completion; existing MOVE/CUT and unchanged
   assert(!state.isLockedCameraShot({ ...source, sub_shots: '无切镜、推近或变焦，但末段镜头横移。' }));
   assert(!state.isLockedCameraShot({ ...source, sub_shots: '不切镜，推近人物。' }));
   assert(!state.isLockedCameraShot({ ...source, sub_shots: '不能不横移。' }));
+  assert(state.isLockedCameraShot({ ...source, sub_shots: '12.5–13s 同一镜头继续，韩子骁仅移开目光，身体与双脚保持原位。' }));
+  assert(!state.isLockedCameraShot({ ...source, sub_shots: '12.5–13s 同一镜头继续，摄影机向东移。' }));
+  assert(!state.isLockedCameraShot({ ...source, sub_shots: '12.5–13s 镜头向东缓移。' }));
   assert(!state.isLockedCameraShot({ ...source, camera: 'FIXED·无镜内CUT，但尾段镜头缓推' }));
   assert(!state.isLockedCameraShot({ ...source, camera: 'FIXED·不能不CUT' }));
   assert(!state.isLockedCameraShot({ ...source, camera: 'FIXED·禁止运镜，但尾段镜头缓推' }));
