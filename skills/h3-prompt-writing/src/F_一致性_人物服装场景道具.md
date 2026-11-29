@@ -1,6 +1,10 @@
 <!-- rulebook: id=F tier=base when=always -->
 ## F 一致性（人物、服装、场景、道具、站位、人数）
 
+### 〔F-010〕 权威世界先于机位派生说明（2026-11-29）
+
+先核当前章镜的母本与 `scene_blocking`，再核完整 camera/visual/sub_shots、rig 和空间说明。母本定实体，站位表定人物及首尾世界状态；rig/space 是取景结果，不得反过来覆盖权威站位。冲突先修所属源并重读 brief，不靠删人、挪座或放宽校验通过；标为 stale 的纠错资料不供生成。核全背景、空座及遮挡后的嘴/手/道具可读性，不能只看人物中心入画。FIXED 的人物动作仍有首尾状态，同机尾锚不等于运镜；CUT 分段说明不跨段套用，末态指整镜结束。源文纠正同步上游剧本，保留已锁对白原文与归属；按同一版本实看图、听视频验收，规划通过不等于媒体通过。保留片先看实际衔接，不用旧 rig 代替审片。场景参考的详细范围见 F6V-001。
+
 ### 〔F-001〕 Same-scene presence and costume lock — 同场在场人物入画 + 服装锁
 
 H3 only draws people who have a reference and are named in the prompt, and it freely swaps faces and clothes between references. For every shot with two or more people:
