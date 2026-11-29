@@ -189,3 +189,15 @@ test('有过审总图的地点：阶段变体、_MV 由总图接管（自动绑�
   assert.equal(SM.mvOverviewAssetFor(pid, variant.id, { getAsset: get, listAssets: all }), ov.id);
   assert.equal(SM.mvOverviewAssetFor(pid, ov.id, { getAsset: get, listAssets: all }), '');
 });
+
+test('人物相对镜头的朝向写进空间段；提示词朝向和它不一致能比出来（只用来记 WARN）', () => {
+  const cam = { pos: [0, 0], yaw: 0, lens_mm: 28 };
+  assert.equal(SM.personFacing(cam, { x: 0, y: 3, yaw: 180 }).kind, 'front');
+  assert.equal(SM.personFacing(cam, { x: 0, y: 3, yaw: 0 }).kind, 'back');
+  assert.match(SM.personFacing(cam, { x: 1, y: 3, yaw: 90 }).zh, /侧身，脸朝画面右/);
+  const r = SM.spaceParagraph(M, { pos: [7, 1.5], eye: 1.6, yaw: 0, pitch: -12, lens_mm: 28 }, { refs: { overview: 'R1' }, people: [{ role: '甲', x: 7, y: 4, yaw: 0 }] });
+  assert.match(r.zh, /甲.*背对镜头，在画面中间/);
+  assert.equal(r.facings[0].kind, 'back');
+  assert.equal(SM.facingMismatches('Jia sits, his face three-quarter to the camera.', r.facings, { 甲: ['Jia'] }).length, 1);
+  assert.equal(SM.facingMismatches('Jia sits with his back to the camera.', r.facings, { 甲: ['Jia'] }).length, 0);
+});
