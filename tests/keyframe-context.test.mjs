@@ -62,7 +62,7 @@ function doubles(f) {
       return out;
     },
     generateKeyframe: async (_cfg, _pid, _sid, which, _views, opts) => {
-      generations.push({ which, ...opts }); const rel = 'mock-candidates/' + which + '-' + opts.tag + '.png'; put(f.p.id, rel); return { rel };
+      generations.push({ which, ...opts }); const rel = 'mock-candidates/' + which + '-' + opts.tag + '.png'; put(f.p.id, rel); return { rel, prompt: opts.prompt, prompt_id: 'mock-' + opts.tag, reference_roles: [{ slot: 'image1', role: opts.refAbs.length ? 'identity' : 'layout', source: 'mock-source', sha256: 'mock-hash' }] };
     },
     reviewKeyframe: async (_ctx, input) => { reviews.push(input); return normalizeReview({ items: REVIEW_KEYS.map((key) => ({ key, ok: true })) }); },
   } };
@@ -70,7 +70,7 @@ function doubles(f) {
 const run = (f, d) => runKeyframeRig({ projectId: f.p.id, cfg: { generation: { leadInAuto: false, chainFirstFrameAuto: false } } }, f.shot.id, { seeds: [7], apply: false, deps: d.deps });
 
 test('native keyframe chain shares exact moment, bound props, full narrative, materials and details with generation and review', async () => {
-  const f = fixture(), d = doubles(f); await run(f, d);
+  const f = fixture(), d = doubles(f); const result = await run(f, d);
   assert.equal(d.reviews.length, 2);
   for (const input of d.reviews) {
     assert.equal(input.props.length, 1, 'only bound unique props');
@@ -83,11 +83,27 @@ test('native keyframe chain shares exact moment, bound props, full narrative, ma
     assert.match(prompt, /不把后续道具提前放到首帧/);
     assert.match(prompt, /互斥选项，不可同时画出/);
     assert.match(input.sceneContext, input.which === 'first' ? /CURRENT STILL \/ 当前单张：first/ : /CURRENT STILL \/ 当前单张：last/);
+    assert.match(input.sceneContext, /WHITEBOX SPATIAL CONTRACT/);
+    assert.match(input.sceneContext, /own left\/right belongs to that person/);
+    assert.match(input.sceneContext, /CURRENT ENDPOINT SPATIAL EVIDENCE/);
+    assert.match(prompt, /本人哪只手接触谁的哪一侧/);
+    assert.match(prompt, /只是投影，不是可见性证明/);
     assert.ok(input.sceneContext.includes(f.rig[input.which].desc));
     for (const g of d.generations.filter((g) => g.which === input.which)) assert.ok(g.prompt.includes(input.sceneContext), 'both scene and person pass receive exact same scoped evidence');
     assert.doesNotMatch(prompt, /UNBOUND CAMERA|常规办公小物件.*一律放过/);
   }
   assert.ok(d.generations.every((g) => !/ordinary colleague|plain casual|young man|his outfit/.test(g.prompt)));
+  assert.ok(d.generations.every((g) => g.spatialReferences === true));
+  for (const g of d.generations.filter((g) => g.tag !== 'scene')) {
+    assert.match(g.prompt, /The only person to edit is Lin/);
+    assert.match(g.prompt, /Other people or limbs overlapping this rectangle remain unchanged/);
+    assert.doesNotMatch(g.prompt, /marked area there is exactly one person/);
+  }
+  for (const which of ['first', 'last']) {
+    const trace = result.review[which].candidates[0].generation_trace;
+    assert.deepEqual(trace.map((t) => t.pass), ['scene', 'person:Lin']);
+    assert.ok(trace.every((t) => t.prompt.includes('WHITEBOX SPATIAL CONTRACT') && t.reference_roles[0].sha256 === 'mock-hash'));
+  }
 });
 
 test('verified identical FIXED camera reuses approved empty-room bytes for both endpoints', async () => {

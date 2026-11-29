@@ -194,12 +194,85 @@ test('人物相对镜头的朝向写进空间段；提示词朝向和它不一�
   const cam = { pos: [0, 0], yaw: 0, lens_mm: 28 };
   assert.equal(SM.personFacing(cam, { x: 0, y: 3, yaw: 180 }).kind, 'front');
   assert.equal(SM.personFacing(cam, { x: 0, y: 3, yaw: 0 }).kind, 'back');
-  assert.match(SM.personFacing(cam, { x: 1, y: 3, yaw: 90 }).zh, /侧身，脸朝画面右/);
+  assert.match(SM.personFacing(cam, { x: 1, y: 3, yaw: 90 }).zh, /身体斜后侧对镜头，身体朝向平面投影偏画面右/);
   const r = SM.spaceParagraph(M, { pos: [7, 1.5], eye: 1.6, yaw: 0, pitch: -12, lens_mm: 28 }, { refs: { overview: 'R1' }, people: [{ role: '甲', x: 7, y: 4, yaw: 0 }] });
   assert.match(r.zh, /甲.*背对镜头，在画面中间/);
   assert.equal(r.facings[0].kind, 'back');
   assert.equal(SM.facingMismatches('Jia sits, his face three-quarter to the camera.', r.facings, { 甲: ['Jia'] }).length, 1);
   assert.equal(SM.facingMismatches('Jia sits with his back to the camera.', r.facings, { 甲: ['Jia'] }).length, 0);
+});
+
+test('身体朝向不从演员列表顺序猜眼神，斜前角不夸成正脸', () => {
+  const p = { role: '甲', x: 10, y: 14, yaw: 180, table: 'T1', pose: 'sit' };
+  const others = [{ role: '乙', x: 9, y: 10 }, { role: '丙', x: 11, y: 10 }];
+  const a = SM.personAnchor(M, p, others);
+  assert.deepEqual(a, SM.personAnchor(M, p, others.slice().reverse()));
+  assert.match(a.zh, /主桌的世界北侧.*身体朝向世界南/);
+  assert.doesNotMatch(a.zh, /乙|丙/);
+  const f = SM.personFacing({ pos: [0, 0], yaw: 0, lens_mm: 28 }, { x: 0, y: 3, yaw: 140 });
+  assert.equal(f.kind, 'side');
+  assert.match(f.zh, /斜前侧/);
+  assert.doesNotMatch(f.en, /facing the camera|face turned/);
+});
+
+test('偏轴人物的朝向左右以透视射线求解，旋转世界与反机位均保持正确', () => {
+  const project = (cam, p) => {
+    const r = cam.yaw * Math.PI / 180;
+    const x = p.x - cam.pos[0], y = p.y - cam.pos[1];
+    return (x * Math.cos(r) - y * Math.sin(r)) / (x * Math.sin(r) + y * Math.cos(r));
+  };
+  for (const rotate of [0, 90, 180, 270]) {
+    const r = rotate * Math.PI / 180;
+    const cam = { pos: [0, 0], yaw: rotate, lens_mm: 18 };
+    const p = { x: 3 * Math.cos(r) + 3 * Math.sin(r), y: -3 * Math.sin(r) + 3 * Math.cos(r), yaw: 25 + rotate };
+    const h = p.yaw * Math.PI / 180;
+    const next = { x: p.x + 0.1 * Math.sin(h), y: p.y + 0.1 * Math.cos(h) };
+    assert.ok(project(cam, next) < project(cam, p));
+    assert.match(SM.personFacing(cam, p).en, /projects toward frame left/);
+  }
+  const p = { x: 0, y: 0, yaw: 90 };
+  assert.match(SM.personFacing({ pos: [0, -3], yaw: 0 }, p).en, /frame right/);
+  assert.match(SM.personFacing({ pos: [0, 3], yaw: 180 }, p).en, /frame left/);
+});
+
+test('非零roll不猜人物投影左右，也不把未知位置误写为画外', () => {
+  const cam = { pos: [0, 0], yaw: 0, roll: 15, lens_mm: 18 };
+  const p = { role: '甲', x: 3, y: 3, yaw: 25 };
+  const f = SM.personFacing(cam, p);
+  assert.equal(f.placementUnknown, true);
+  assert.equal(f.whereEn, '');
+  assert.doesNotMatch(f.en, /frame (?:left|right)/);
+  const r = SM.spaceParagraph(M, cam, { people: [p] });
+  const actor = r.en.split(/(?<=\.)\s+/).find((s) => s.startsWith('甲 is'));
+  assert.match(actor, /actual rolled projection/);
+  assert.doesNotMatch(actor, /outside the frame/);
+});
+
+test('空间段分清世界座位、画面左右和整桌人数；不承诺全部宾客可见', () => {
+  const master = { ...M, seats: [{ table: 'T1', at: [10, 14] }, { table: 'T1', at: [10, 11.2] }] };
+  const p = { role: '甲', x: 10, y: 14, yaw: 180, pose: 'sit', table: 'T1' };
+  const blocking = { people: [p], crowd: { seated_per_table: { T1: 10 } }, empty: [] };
+  const south = SM.spaceParagraph(master, { pos: [10, 8], yaw: 0, lens_mm: 28 }, { people: [p], blocking });
+  const north = SM.spaceParagraph(master, { pos: [10, 15.5], yaw: 180, lens_mm: 28 }, { people: [p], blocking });
+  for (const r of [south, north]) {
+    assert.match(r.zh, /主桌的世界北侧/);
+    assert.match(r.en, /viewer-relative, never anatomical/);
+    assert.match(r.en, /Body heading does not specify head orientation or gaze/);
+    assert.match(r.en, /about 9 background people/);
+    assert.match(r.en, /world occupancy, not a visible head count/);
+    assert.doesNotMatch(r.en, /visible, with about/);
+    assert.equal(SM.facingMismatches(r.en, r.facings).length, 0);
+  }
+  assert.equal(south.facings[0].kind, 'front');
+  assert.equal(north.facings[0].kind, 'back');
+  assert.doesNotMatch(SM.depthOf({ pos: [0, 0] }, { x: 2, y: 0 }).zh, /近景|前景/);
+});
+
+test('正前近处家具的中央投影不能被误写成后景', () => {
+  const master = { exterior: true, room: { x0: -5, y0: -5, x1: 5, y1: 5 }, items: [{ name: '近处小桌', center: [0, 1] }] };
+  const r = SM.spaceParagraph(master, { pos: [0, 0], yaw: 0, lens_mm: 28 });
+  assert.match(r.zh, /画面中部方向是近处小桌/);
+  assert.doesNotMatch(r.zh, /背景是近处小桌/);
 });
 
 test('站位验收：送出片要验收过；退回的记意见', () => {

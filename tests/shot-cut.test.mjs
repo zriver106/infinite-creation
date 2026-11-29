@@ -216,6 +216,8 @@ test('real keyframe orchestration and prepare/attach keep reference audio, both 
   assert.deepEqual(prepared.references, references);
   assert.deepEqual(prepared.keyframes.map((f) => f.frame_idx), [0, -1]);
   assert.equal(prepared.leadIn, 0); assert.match(prepared.prompt, /At exactly 2 seconds, make ONE hard editorial cut/);
+  assert.match(prepared.prompt, /whole-shot final actor\/state anchor, not automatically the cut-entry state/);
+  assert.match(prepared.prompt, /actors perform the authored intermediate action/);
   assert.match(prepared.prompt, /Follow the authored speech windows within their own segment/);
   assert.doesNotMatch(prepared.prompt, /dialogue uninterrupted across the cut|continuing off-screen/);
   assert(prepared.prompt.includes('<d>' + line + '</d>'));

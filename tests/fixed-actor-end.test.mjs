@@ -271,6 +271,44 @@ test('prompt readers/precheck scope opening and final states even without an ove
   assert(state.actorStateChecks(sp.en.replace('Zhou is seated.', 'Zhou is standing.'), sp, state.actorPoseMismatches).some((s) => s.startsWith('last')));
 });
 
+test('continuous MOVE has distinct camera endpoint spaces and CUT end state is not its cut-entry state', async () => {
+  for (const camera of ['MOVE·沿原轴缓推', 'CUT@3s · 切到另一固定机位']) {
+    const { p, shot, bk, ctx } = fixture({ camera });
+    const rig = blocking.completeFixedActorRig({ ...shot, camera: 'FIXED·中景' }, R, bk);
+    rig.last = { ...rig.last, pos: [5, 2.5] };
+    rig.transition = camera.startsWith('CUT') ? { type: 'cut', at_seconds: 3 } : { type: 'continuous' };
+    core.Shots.setRigFields(shot.id, { camera_rig: rig });
+    const space = prompt.spaceOfShot(p.id, core.Shots.get(shot.id), []);
+    if (camera.startsWith('MOVE')) {
+      assert.equal(space.state_segments.length, 2);
+      assert.match(space.en, /continuous camera move, not a cut or a screen layout frozen throughout/);
+      assert.match(state.actorStateText(space.en, 'first'), /Zhou is standing/);
+      assert.match(state.actorStateText(space.en, 'last'), /Zhou is seated/);
+      const job = core.Jobs.create({ projectId: p.id, type: 'prompt_write', checkpoint: { chapter: shot.chapter } });
+      const brief = JSON.parse(await prompt.runPromptWriteExtraTool({ ...ctx, jobId: job.id }, 'get_shot_prompt_brief', { shot_id: shot.id }));
+      assert.match(brief.actor_state_rule, /连续运镜到尾机/);
+      assert.doesNotMatch(brief.actor_state_rule, /同一固定相机|全镜不变只指相机/);
+      const prepared = { shot: core.Shots.get(shot.id), prompt: space.en + '\n0-7s speaks; 7-12s bows and sits.\n<d>原话不改</d>', references: [], mode: 'reference' };
+      await tools.attachShotKeyframes(ctx, prepared);
+      assert.doesNotMatch(prepared.prompt, /\[\[\/?IC_STATE_|locked camera/);
+      assert.match(prepared.prompt, /continuous camera move/);
+      assert.match(prepared.prompt, /<d>原话不改<\/d>/);
+    } else {
+      assert.equal(space.segments.length, 2);
+      assert.match(space.segments[1].en, /whole-shot final anchor, not automatically the state at the cut entry/);
+    }
+  }
+  const fromSeat = { people: [{ role: 'A', x: 1, y: 1, pose: 'sit', seat: 'T1-S1', table: 'T1', to: { x: 4, y: 3, yaw: 90, pose: 'stand' } }] };
+  assert.equal(state.blockingAtEndpoint(fromSeat, 'first'), fromSeat);
+  const end = state.blockingAtEndpoint(fromSeat, 'last').people[0];
+  assert.equal(end.table, undefined); assert.equal(end.seat, undefined);
+  assert.equal(end.x, 4); assert.equal(end.pose, 'stand');
+  assert.equal(fromSeat.people[0].seat, 'T1-S1', 'resolving end state cannot mutate the authority');
+  assert.throws(() => state.stripActorStateMarkers('<d>[[IC_STATE_FIRST]]</d>'), /不得进入对白/);
+  const spoken = '<d>The whole shot is one continuous camera move from the opening frame to the final keyframe, with no cut and no dissolve.</d>';
+  assert(state.lockedCameraPrompt(spoken).includes(spoken), 'camera transforms cannot change dialogue');
+});
+
 test('run/prepare/attach keeps both actor-state anchors, voice references and locked-camera wording', async () => {
   const { p, shot, ctx } = fixture();
   for (const which of ['first', 'last']) put(p.id, 'frames/' + which + '.png');
