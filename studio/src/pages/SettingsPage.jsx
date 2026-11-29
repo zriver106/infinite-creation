@@ -585,14 +585,14 @@ export default function SettingsPage({ onBack, publicMode = false }) {
                   value={cfg.generation?.assetImageSource === 'ic' ? 'ic' : 'muse'}
                   onChange={(v) => setCfg({ ...cfg, generation: { ...(cfg.generation || {}), assetImageSource: v } })}
                   options={[
-                    { value: 'muse', label: 'Muse 出图（默认）' },
+                    { value: 'muse', label: '本机 H3-Image 出图（默认）' },   // 取值仍是 muse（缺件单 + 资产出图流程）；11-28 起该流程默认派本机 H3-Image 线程，am 只作备用
                     { value: 'ic', label: 'IC 自带生图' },
                   ]}
                 />
                 <p className="m-0 text-[11px] leading-relaxed text-[var(--fg-4)]">
                   {cfg.generation?.assetImageSource === 'ic'
                     ? 'IC 按资产提示词自己文生图 / 图生图、换装、年龄变体（上游原流程）。'
-                    : '人物、场景、道具、服装图由 Muse 在 IC 外制作入库，由我们的 Agent 绑定；IC 不生图、不改图、不换装，缺的图只记进缺件单。音色照常由 IC 生成。项目里单独设过「缺件单 / 自动」的，按项目设置。'}
+                    : '人物、场景、道具、服装图按缺图单由本机 MiniMax-H3-Image 出图（am 备用），IC 的审图 Agent 审过就入库、不过自动退回返修（素材库页「资产出图」）；绑定由我们的 Agent 做。音色照常由 IC 生成。项目里单独设过「缺件单 / 自动」的，按项目设置。'}
                 </p>
               </div>
               <div className="grid gap-1.5">

@@ -11,7 +11,7 @@ import { EXPRESSION_SWITCHES, expressionSwitchValues } from '@shared';
 // 出图方式（Andy 11-26）：项目级覆盖系统设置「资产出图方式」。存 projects.context.asset_mode（PUT /asset-settings）。
 const ASSET_MODE_ITEMS = [
   { value: 'inherit', label: '跟随系统设置' },
-  { value: 'gap-list', label: 'Muse 出图' },
+  { value: 'gap-list', label: '本机 H3-Image 出图' },
   { value: 'auto', label: '本地模型（IC 生图）' },
 ];
 // 资产绑定方式（总导 11-26：项目设置里能只改当前项目；系统设置是新建项目的缺省）。存 projects.context.asset_binding（PUT /asset-settings { binding }）。
@@ -193,7 +193,7 @@ export default function ProjectSettingsDialog({ open, onOpenChange, project, onS
             hint={assetMode === 'auto'
               ? '本地模型：IC 用本机 ComfyUI 自己文生图 / 图生图、换装、年龄变体，占显卡。'
               : assetMode === 'gap-list'
-                ? 'Muse 出图：IC 按缺图单派 am 出图，IC 的审图 Agent 审过就入库、不过自动退回返修（素材库页「资产出图」点按钮）；音色照常由 IC 生成。'
+                ? '本机 H3-Image 出图：IC 按缺图单派本机 MiniMax-H3-Image 出图（am 备用），IC 的审图 Agent 审过就入库、不过自动退回返修（素材库页「资产出图」点按钮）；音色照常由 IC 生成。'
                 : '跟随「系统设置 → ComfyUI 服务 → 资产出图方式」。'}
           >
             <Select value={assetMode} onChange={setAssetMode} items={ASSET_MODE_ITEMS} />
