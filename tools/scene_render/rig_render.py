@@ -78,8 +78,27 @@ def default_people(M):
     for s in M.get('seats') or []:
         at = s.get('at')
         if isinstance(at, (list, tuple)) and len(at) >= 2:
-            out.append({'x': float(at[0]), 'y': float(at[1]), 'yaw': float(s.get('yaw') or 0), 'pose': 'sit', 'role': 'bg'})
+            out.append({'x': float(at[0]), 'y': float(at[1]), 'yaw': float(s.get('yaw') or 0), 'pose': 'sit', 'role': 'bg', 'seat': s.get('id'), 'table': s.get('table')})
     return out
+
+
+def people_for_frame(M, R, which):
+    """Filter endpoints before resolving overlaps. Named conflicts remain visible for review."""
+    active = [p for p in (R.get('people') or []) if p.get('only') in (None, '', which)]
+    named = [p for p in active if (p.get('role') or 'bg') != 'bg']
+    bg = [p for p in active if (p.get('role') or 'bg') == 'bg']
+    if R.get('bg_from_master', True): bg += default_people(M)
+
+    def same_seat(a, b):
+        return bool(a.get('seat') and a.get('seat') == b.get('seat'))
+
+    kept = []
+    for p in bg:
+        # A standing actor at their chair must not overlap a seated background proxy.
+        if any(same_seat(p, q) or math.hypot(p['x'] - q['x'], p['y'] - q['y']) <= 0.45 for q in named): continue
+        if any(same_seat(p, q) or math.hypot(p['x'] - q['x'], p['y'] - q['y']) <= 0.01 for q in kept): continue
+        kept.append(p)
+    return kept + named
 
 
 def ref_colors(ref):
@@ -153,18 +172,11 @@ def render_one(M, cam_spec, people, W, H, out):
 def main(mp, rp, out):
     M = json.load(open(mp, encoding='utf-8-sig')); R = json.load(open(rp, encoding='utf-8-sig'))
     W, H = int(R.get('W', 1280)), int(R.get('H', 720))
-    # 背景同事永远按母本座位坐满；rig.people 只列剧中人物，叠上去，并把剧中人物坐着的那个座位让出来
-    named = [p for p in (R.get('people') or []) if (p.get('role') or 'bg') != 'bg']
-    bg = [p for p in (R.get('people') or []) if (p.get('role') or 'bg') == 'bg']
-    if R.get('bg_from_master', True): bg = default_people(M) + bg
-    taken = [p for p in named if p.get('pose') != 'stand']
-    bg = [b for b in bg if all(math.hypot(b['x'] - q['x'], b['y'] - q['y']) > 0.45 for q in taken)]
-    people = bg + named
     meta = {}
     for which in ('first', 'last'):
         spec = R.get(which)
         if not spec: continue
-        ppl = [p for p in people if p.get('only') in (None, '', which)]
+        ppl = people_for_frame(M, R, which)
         meta[which] = render_one(M, spec, ppl, W, H, os.path.join(out, which))
     json.dump(meta, open(os.path.join(out, 'meta.json'), 'w', encoding='utf8'), ensure_ascii=False, indent=1)
     print(json.dumps({'ok': True, 'views': list(meta.keys()), 'people': {k: len(v['people_in_frame']) for k, v in meta.items()}}, ensure_ascii=False))

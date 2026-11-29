@@ -202,7 +202,9 @@ test('real keyframe orchestration and prepare/attach keep reference audio, both 
   assert.deepEqual(prepared.references, references);
   assert.deepEqual(prepared.keyframes.map((f) => f.frame_idx), [0, -1]);
   assert.equal(prepared.leadIn, 0); assert.match(prepared.prompt, /At exactly 2 seconds, make ONE hard editorial cut/);
-  assert.match(prepared.prompt, /continuing off-screen/); assert(prepared.prompt.includes('<d>' + line + '</d>'));
+  assert.match(prepared.prompt, /Follow the authored speech windows within their own segment/);
+  assert.doesNotMatch(prepared.prompt, /dialogue uninterrupted across the cut|continuing off-screen/);
+  assert(prepared.prompt.includes('<d>' + line + '</d>'));
   assert.doesNotMatch(prepared.prompt, /no cut|one continuous camera move|\[\[\/?IC_CUT_/i);
   assert.equal(mode.resolveShotVideoMode({ ...declaration, mode: '', first_frame_path: 'first', last_frame_path: 'last' }), 'reference');
   frames.clearFrame(p.id, shot.id, 'last');

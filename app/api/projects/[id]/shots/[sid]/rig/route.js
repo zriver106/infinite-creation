@@ -8,6 +8,7 @@ import { Shots, withWriteContext } from '@/lib/core/index.js';
 import { loadConfig } from '@/lib/core/config.js';
 import { getSceneMaster } from '@/lib/core/scene-master.js';
 import { rigOf, keyframeReviewOf, validateRig } from '@/lib/core/camera-rig.js';
+import { blockingForShot, completeFixedActorRig } from '@/lib/core/blocking.js';
 import { planRig, runKeyframeRig, leadInOf } from '@/lib/agent/keyframe-rig.js';
 
 export const dynamic = 'force-dynamic';
@@ -46,10 +47,11 @@ export async function POST(req, { params }) {
   return withWriteContext('POST /api/projects/:id/shots/:sid/rig', async () => {
     try {
       if (action === 'set') {
-        const rig = body.rig;
+        let rig = body.rig;
         if (!rig || !rig.scene_id) return NextResponse.json({ error: '缺 rig 或 rig.scene_id' }, { status: 400 });
         const sm = getSceneMaster(id, rig.scene_id);
         if (!sm) return NextResponse.json({ error: '场景母本不存在：' + rig.scene_id }, { status: 400 });
+        rig = completeFixedActorRig(shot, rig, blockingForShot(id, shot, { sceneId: rig.scene_id }));
         const li = leadInOf(id, shot, cfg);
         const v = validateRig(sm.master, rig, { prevRig: li.on ? li.prevRig : null, shot });
         if (!v.ok) return NextResponse.json({ error: '机位校验没过', validation: v }, { status: 400 });
