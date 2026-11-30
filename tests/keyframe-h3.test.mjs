@@ -37,7 +37,9 @@ test('native H3 workflow uses exact scene/person slots, actual dimensions and fu
     const r = await run(f, { ...options, seed: 0, jobId: 'job-test', isAborted, visibleLiterals: ['添加好友'], size: [1920,1080] }, m.deps);
     const expected = options.refAbs ? ['current', 'identity', 'layout'] : options.init ? ['layout', 'current'] : ['layout'];
     assert.deepEqual(r.reference_roles.map((x) => x.role), expected);
-    assert.deepEqual(m.uploads.map((x) => x.file), expected.map((x) => f[x === 'layout' ? 'gray' : x]));
+    assert.deepEqual(r.reference_roles.map((x) => x.source), expected.map((x) => f[x === 'layout' ? 'gray' : x]));
+    assert.deepEqual(m.uploads.map((x) => x.file), r.reference_roles.map((x) => x.snapshot));
+    assert.ok(m.uploads.every((x) => x.file.includes('references')));
     const wf = m.workflows[0];
     assert.equal(wf['38'].inputs.seed, 0, 'explicit zero seed must not silently become seven');
     assert.equal(wf['45'].inputs.image, m.uploads[0].name, 'Picture 1 is the actual edit base');
@@ -58,7 +60,30 @@ test('native H3 workflow uses exact scene/person slots, actual dimensions and fu
     assert.doesNotMatch(m.requests[0][1].content, /人物 \/ 服装是横版设定板/);
     assert.match(m.requests[0][1].content, /不存在矩形硬遮罩/);
     assert.ok(r.reference_roles.every((x) => x.sha256 === sha(bytes)));
+    assert.equal(r.reference_integrity.ok, true);
   }
+});
+
+test('GPU queue endpoint reupload reads immutable snapshot after original replacement; candidate is stale evidence only', async () => {
+  const f = files(), registered = [];
+  const m = mocks({
+    uploadTaskInput: async (_cfg, file, name) => { registered.push(file); return name; },
+    generateTask: async () => {
+      // Represents waiting inside backend.generateTask, then ensureInputsOn
+      // reopening the path registered by uploadTaskInput on another endpoint.
+      await Promise.resolve(); fs.writeFileSync(f.gray, 'replaced while queued');
+      assert.notEqual(registered[0], f.gray);
+      assert.equal(fs.readFileSync(registered[0]).equals(bytes), true);
+      return { prompt_id: 'queued-snapshot', outputs: [{ filename: 'out.png' }] };
+    },
+  });
+  const result = await run(f, {}, m.deps);
+  assert.equal(result.reference_integrity.ok, false);
+  assert.equal(result.reference_integrity.changed[0].kind, 'source');
+  assert.equal(fs.readFileSync(resolveProjectPath('h3-project', result.rel)).equals(bytes), true);
+  const receipt = JSON.parse(fs.readFileSync(resolveProjectPath('h3-project', result.receipt), 'utf8'));
+  assert.deepEqual(receipt.reference_integrity, result.reference_integrity);
+  assert.equal(receipt.reference_roles[0].snapshot, registered[0]);
 });
 
 test('missing refs, upload drift and failed/truncated rewrite reject without generating', async () => {

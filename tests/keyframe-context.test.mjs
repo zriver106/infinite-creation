@@ -203,6 +203,50 @@ test('H3 error never falls back, failed scene stops every route, and stale H3 ou
   await assert.rejects(runKeyframeRig({}, 'missing', { engine: 'auto' }), /engine/);
 });
 
+test('cancellation during successful final review preserves candidate evidence but never applies any engine', async () => {
+  for (const engine of ['qwen', 'h3', 'h3-scene']) {
+    const f = fixture(), d = doubles(f); let aborted = false;
+    d.deps.generateH3Keyframe = d.deps.generateKeyframe;
+    d.deps.reviewKeyframe = async () => { await Promise.resolve(); aborted = true; return normalizeReview({ items: REVIEW_KEYS.map((key) => ({ key, ok: true })) }); };
+    const before = core.Shots.get(f.shot.id);
+    const result = await runKeyframeRig({ projectId: f.p.id, cfg: { generation: { leadInAuto: false } }, isAborted: () => aborted }, f.shot.id, { engine, apply: true, deps: d.deps });
+    assert.equal(result.applied, false); assert.equal(result.review.applied, false); assert.equal(result.review.verdict, 'fail');
+    assert.equal(result.review.cancelled, true); assert.equal(result.review.cancelled_stage, 'final-review');
+    assert.equal(result.review.first.chosen, ''); assert.equal(result.review.last, null);
+    assert.equal(result.review.first.candidates[0].review.verdict, 'pass', 'keep actual review result, do not falsify it');
+    assert.ok(fs.existsSync(core.resolveProjectPath(f.p.id, result.review.first.candidates[0].rel)));
+    assert.equal(d.generations.length, 2, 'cancel stops remaining endpoints/seeds');
+    const receipt = JSON.parse(fs.readFileSync(core.resolveProjectPath(f.p.id, result.rendered.dir + '/review.json'), 'utf8'));
+    assert.equal(receipt.cancelled, true); assert.equal(receipt.applied, false);
+    const after = core.Shots.get(f.shot.id);
+    for (const field of ['first_frame_path', 'last_frame_path', 'first_frame_source', 'last_frame_source']) assert.equal(after[field], before[field]);
+  }
+});
+
+test('scene-review cancellation stops identity editing; stale H3 reference receipt also forbids adoption', async () => {
+  for (const scenario of ['cancel-scene', 'stale-generation', 'stale-during-final-review']) {
+    const f = fixture(), d = doubles(f), baseGen = d.deps.generateKeyframe; let aborted = false;
+    const source = put(f.p.id, 'reference-source.png', Buffer.from('original ref'));
+    const snapshot = put(f.p.id, 'reference-snapshot.png', Buffer.from('original ref'));
+    d.deps.generateH3Keyframe = async (...args) => ({ ...await baseGen(...args),
+      reference_roles: [{ slot: 'image1', source, snapshot, sha256: sha(Buffer.from('original ref')), size: 12 }],
+      reference_integrity: scenario === 'stale-generation' ? { ok: false, changed: [{ kind: 'source' }] } : { ok: true, changed: [] },
+    });
+    d.deps.reviewSceneKeyframe = async () => { if (scenario === 'cancel-scene') aborted = true; return { verdict: 'pass', failed: [] }; };
+    if (scenario === 'stale-during-final-review') d.deps.reviewKeyframe = async () => {
+      fs.writeFileSync(source, 'changed after generation');
+      return normalizeReview({ items: REVIEW_KEYS.map((key) => ({ key, ok: true })) });
+    };
+    const result = await runKeyframeRig({ projectId: f.p.id, cfg: { generation: { leadInAuto: false } }, isAborted: () => aborted }, f.shot.id, { engine: 'h3', apply: true, deps: d.deps });
+    assert.equal(result.applied, false); assert.equal(result.review.verdict, 'fail');
+    assert.equal(result.review.last, null);
+    assert.equal(result.review.first.candidates.length, 1);
+    if (scenario === 'cancel-scene') assert.equal(result.review.cancelled_stage, 'scene-review');
+    else assert.equal(result.review.stale_references.ok, false);
+    if (scenario !== 'stale-during-final-review') assert.equal(d.generations.length, 1);
+  }
+});
+
 test('scene audit defers identity likeness without weakening anatomy, contact or posture', () => {
   const prompt = reviewPrompt({ stage: 'scene', which: 'first', people: [{role:'Lin',u:.5}], sceneContext: 'Lin holds Mei by the waist using Lin own left arm.' });
   assert.match(prompt, /不能仍是方块人/); assert.match(prompt, /不按具体身份长相退回/);
