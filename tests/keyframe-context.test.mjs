@@ -12,7 +12,8 @@ writeTempIcConfig(tmp);
 globalThis.fetch = async () => assert.fail('No network/model calls in keyframe context tests');
 const core = await import('../lib/core/index.js');
 const scene = await import('../lib/core/scene-mv.js');
-const { runKeyframeRig, keyframePrompt, personPrompt } = await import('../lib/agent/keyframe-rig.js');
+const { runKeyframeRig, keyframePrompt, personPrompt, castOfShot } = await import('../lib/agent/keyframe-rig.js');
+const { compileKeyframeBrief } = await import('../lib/agent/keyframe-brief.js');
 const { reviewKeyframe, reviewPrompt, normalizeReview, REVIEW_KEYS } = await import('../lib/agent/keyframe-review.js');
 const { acceptedKeyframeSceneBase } = await import('../lib/core/keyframe-scene-base.js');
 const { keyframeMomentContext } = await import('../lib/core/keyframe-context.js');
@@ -71,6 +72,52 @@ function doubles(f) {
   } };
 }
 const run = (f, d) => runKeyframeRig({ projectId: f.p.id, cfg: { generation: { leadInAuto: false, chainFirstFrameAuto: false } } }, f.shot.id, { seeds: [7], apply: false, deps: d.deps });
+
+test('visible cast identity and current wardrobe remain paired through native scene compilation and audit', async () => {
+  const f = fixture();
+  const lin = core.Assets.get(f.shot.character_ids[0]);
+  core.Assets.update(lin.id, { description: '青年男性，瘦高体型；身份旧照穿红外套' });
+  const mei = core.Assets.create(f.p.id, { category: 'character', name: 'Mei', description: '青年女性，纤细体型；身份旧照穿蓝衬衫', image_path: 'actor.png' });
+  const off = core.Assets.create(f.p.id, { category: 'character', name: 'Offscreen', description: '画外人物穿紫衣' });
+  const white = core.Assets.create(f.p.id, { category: 'costume', parent_id: lin.id, name: 'Lin current', description: '白色短袖与黑色短裤', image_path: 'actor.png' });
+  const dress = core.Assets.create(f.p.id, { category: 'costume', parent_id: mei.id, name: 'Mei current', description: '香槟色连衣裙', image_path: 'actor.png' });
+  f.shot = core.Shots.create(f.p.id, { camera: 'FIXED·中景', chapter: 'test', idx: 2, duration: 6,
+    visual: 'Lin坐着，Mei站在其后方。', sub_shots: '两人保持原位。',
+    character_ids: [lin.id, mei.id, off.id], costume_ids: [white.id, dress.id], prop_ids: [] });
+  f.rig = { ...f.rig, last: null, people: [{ role: 'Lin', x: 10, y: 8, yaw: 180, pose: 'sit' }, { role: 'Mei', x: 11, y: 8, yaw: 180, pose: 'stand' }] };
+  core.Shots.setRigFields(f.shot.id, { camera_rig: f.rig });
+  const cast = castOfShot(f.p.id, f.shot);
+  assert.equal(cast[0].identity_description, '青年男性，瘦高体型；身份旧照穿红外套');
+  assert.equal(cast[0].desc, white.description);
+  assert.equal(cast[1].identity_description, mei.description);
+  assert.equal(cast[1].desc, dress.description);
+  const d = doubles(f), baseRender = d.deps.renderRig;
+  d.deps.renderRig = async () => {
+    const result = await baseRender();
+    result.meta.first.people_in_frame = [{ role: 'Lin', u: .2, box: [.1,.2,.3,.9] }, { role: 'Mei', u: .8, box: [.7,.2,.9,.9] }];
+    return result;
+  };
+  let compilerInput, reviewInput;
+  d.deps.compileKeyframeBrief = (ctx, input) => compileKeyframeBrief(ctx, input, { brainChat: async (_cfg, messages) => {
+    assert.match(messages[0].content, /同一句绑定姓名、画面位置/);
+    assert.match(messages[0].content, /世界总在场人数不等于全部必须入画/);
+    compilerInput = JSON.parse(Array.isArray(messages[1].content) ? messages[1].content[0].text : messages[1].content);
+    return { content: JSON.stringify({ stage: 'scene', which: 'first', moment: '两人保持初态。', spatial: '保持原位和遮挡。',
+      appearance: 'Lin在画面左侧坐着，青年男性瘦高体型，穿白色短袖与黑色短裤；Mei在画面右侧站着，青年女性纤细体型，穿香槟色连衣裙。',
+      action: '两人保持源文静态表演。', props: '桌面物品保持原样。', visible_text: [] }) };
+  } });
+  d.deps.reviewSceneKeyframe = async (_ctx, input) => { reviewInput = input; return { verdict: 'fail', failed: ['end isolated test at scene gate'] }; };
+  await run(f, d);
+  const checkMapping = (text) => {
+    assert.match(text, /Lin: seated on the left of the frame;[^\n]*青年男性[^\n]*current wardrobe for this same person: 白色短袖与黑色短裤/);
+    assert.match(text, /Mei: standing on the right of the frame;[^\n]*青年女性[^\n]*current wardrobe for this same person: 香槟色连衣裙/);
+    assert.doesNotMatch(text, /Offscreen:|identity-neutral placeholder/);
+  };
+  checkMapping(compilerInput.sourcePrompt);
+  checkMapping(reviewInput.sceneContext);
+  assert.match(compilerInput.sourcePrompt, /Current wardrobe overrides any older clothing/);
+  assert.match(d.generations[0].prompt, /Lin在画面左侧坐着，青年男性瘦高体型，穿白色短袖与黑色短裤/);
+});
 
 test('failed scene stops before identity passes and the other endpoint; full evidence stays available to review', async () => {
   const f = fixture(), d = doubles(f); const compiled = [], baseReviews = [];
