@@ -31,6 +31,71 @@ function doubles(extra = {}) {
 }
 const run = (options = {}, deps) => generateH3Keyframe({}, 'isolated-local', 'shot', 'first', {}, { prompt: '去除本人右腕错误腕表，保留手与姿势。', init: source, localEdit: edit, ...options, deps });
 
+function poseGuideFixture() {
+  const file = path.join(tmp, 'pose-' + crypto.randomUUID() + '.png');
+  fs.copyFileSync(source, file);
+  return { file, sha256: crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'),
+    project_id: 'isolated-local', shot_id: 'shot', which: 'first', source_rig_sha256: 'a'.repeat(64),
+    basis: 'CPU same-camera endpoint proxy; author verified the unchanged seat and target body heading against the source rig.' };
+}
+
+test('explicit local pose guide reaches actual h3Render in its own frozen semantic slot without replacing current or identity', async () => {
+  for (const refs of [[], [identity]]) {
+    const guide = poseGuideFixture(), m = doubles(); let jobSeen;
+    const result = await run({ refAbs: refs, localPoseGuide: guide }, { ...m.deps,
+      h3Render: async (job, deps) => { jobSeen = job; return h3Render(job, deps); },
+    });
+    assert.deepEqual(result.reference_roles.map(r => r.role), refs.length ? ['current', 'identity', 'pose'] : ['current', 'pose']);
+    const role = result.reference_roles.at(-1), slot = refs.length + 2;
+    assert.equal(role.slot, 'image' + slot); assert.equal(role.source, guide.file); assert.notEqual(role.snapshot, guide.file);
+    assert.equal(role.sha256, guide.sha256); assert.deepEqual(fs.readFileSync(role.snapshot), bytes);
+    assert.equal(role.width, 64); assert.equal(role.height, 48);
+    assert.equal(role.provenance.source_rig_sha256, guide.source_rig_sha256);
+    assert.equal(role.provenance.basis, guide.basis);
+    assert.deepEqual(jobSeen.images, result.reference_roles.map(r => r.snapshot));
+    assert.match(jobSeen.text, new RegExp('<Picture ' + slot + '>：同镜同端点同机位'));
+    assert.match(jobSeen.text, /不是身份图、完整动作图或硬控制/);
+    assert.match(jobSeen.text, /人物原座、位置、占员和摄像机仍以Picture 1/);
+    assert.match(jobSeen.text, /不推断眼神、手指和接触/);
+    assert.doesNotMatch(jobSeen.text, /a{64}|CPU same-camera/, 'audit provenance is not visual prompt text');
+    assert.deepEqual(m.calls.uploads.map(r => r.file), jobSeen.images);
+    const wf = m.calls.workflows[0];
+    assert.deepEqual(wf['32'].inputs.images?.image_1 || wf['32'].inputs['images.image_1'], ['201', 0]);
+    assert.deepEqual(wf['32'].inputs['images.image_' + slot], [String(102 + (slot - 2) * 3), 0]);
+    assert.deepEqual(wf['206'].inputs, { destination: ['45', 0], source: ['203', 0], x: 18, y: 16, resize_source: false, mask: ['205', 0] });
+    assert.equal(result.controls.edge_strength, 0); assert.equal(result.controls.depth_strength, 0);
+    const receipt = JSON.parse(fs.readFileSync(resolveProjectPath('isolated-local', result.receipt), 'utf8'));
+    assert.deepEqual(receipt.reference_roles.at(-1), role);
+  }
+});
+
+test('local pose guide refuses missing, foreign, unversioned and nonlocal inputs before model calls', async () => {
+  const guide = poseGuideFixture(), noCall = doubles({ chat: async () => assert.fail('invalid guide must not reach brain') }).deps;
+  for (const invalid of [null, '', { ...guide, file: '' }, { ...guide, file: 'https://example.test/pose.png' },
+    { ...guide, file: path.join(tmp, 'missing-guide.png') }, { ...guide, file: tmp },
+    { ...guide, shot_id: 'another-shot' }, { ...guide, project_id: 'another-project' }, { ...guide, which: 'last' },
+    { ...guide, source_rig_sha256: '' }, { ...guide, basis: '' }, { ...guide, sha256: 'b'.repeat(64) }]) {
+    await assert.rejects(run({ localPoseGuide: invalid }, noCall), /localPoseGuide|参考图不存在/);
+  }
+  await assert.rejects(run({ localEdit: undefined, localPoseGuide: guide }, noCall), /localPoseGuide/);
+});
+
+test('queued local pose guide reads frozen bytes and records original drift as unusable reference evidence', async () => {
+  const guide = poseGuideFixture(), registered = [];
+  const result = await run({ localPoseGuide: guide }, doubles({
+    uploadTaskInput: async (_cfg, file, name) => { registered.push(file); return name; },
+    generateTask: async () => {
+      fs.writeFileSync(guide.file, 'changed while waiting for backend');
+      assert.notEqual(registered[1], guide.file);
+      assert.deepEqual(fs.readFileSync(registered[1]), bytes, 'backend reupload must consume snapshot, not mutable source');
+      return { prompt_id: 'guide-queue', outputs: [{ filename: 'out.png' }] };
+    },
+  }).deps);
+  assert.equal(result.reference_integrity.ok, false);
+  assert.equal(result.reference_integrity.changed[0].slot, 'image2');
+  assert.equal(result.reference_integrity.changed[0].kind, 'source');
+});
+
 test('strict pixel contract rejects invalid region/feather/resize before any external call', async () => {
   const proposal = validateH3LocalEdit({ context: { x: 140, y: 390, width: 160, height: 180 }, inner: { x: 182, y: 457, width: 53, height: 59 }, feather: { left: 6, top: 6, right: 6, bottom: 6 } }, { width: 1344, height: 768 });
   assert.deepEqual(proposal.workSize, { width: 960, height: 1088 });
