@@ -114,6 +114,9 @@ test('visible cast identity and current wardrobe remain paired through native sc
     assert.doesNotMatch(text, /Offscreen:|identity-neutral placeholder/);
   };
   checkMapping(compilerInput.sourcePrompt);
+  assert.deepEqual(compilerInput.bodyFrameEvidence.map((p) => p.role), ['Lin', 'Mei']);
+  assert.ok(compilerInput.bodyFrameEvidence.every((p) => p.placementUnknown), 'fixture camera roll must not invent frame heading');
+  assert.ok(d.generations[0].prompt.includes('横向投影未确定，不猜左右朝向'));
   checkMapping(reviewInput.sceneContext);
   assert.match(compilerInput.sourcePrompt, /Current wardrobe overrides any older clothing/);
   assert.match(d.generations[0].prompt, /Lin在画面左侧坐着，青年男性瘦高体型，穿白色短袖与黑色短裤/);
@@ -136,6 +139,24 @@ test('failed scene stops before identity passes and the other endpoint; full evi
   assert.equal(result.applied, false); assert.equal(result.review.verdict, 'fail');
   const after = core.Shots.get(f.shot.id);
   for (const key of ['first_frame_path','last_frame_path','first_frame_source','last_frame_source']) assert.equal(after[key], before[key]);
+});
+
+test('scene and person compilation use their own endpoint body state rather than repeating first heading', async () => {
+  const f = fixture(), d = doubles(f), inputs = [];
+  f.rig.first = { ...f.rig.first, roll: 0 };
+  f.rig.last = { ...f.rig.last, roll: 0 };
+  f.rig.people = [{ role: 'Lin', x: 10, y: 8, yaw: 90, pose: 'stand', only: 'first' },
+    { role: 'Lin', x: 10, y: 8, yaw: 270, pose: 'stand', only: 'last' }];
+  core.Shots.setRigFields(f.shot.id, { camera_rig: f.rig });
+  d.deps.compileKeyframeBrief = async (_ctx, input) => { inputs.push(input); return { prompt: input.sourcePrompt }; };
+  await run(f, d);
+  assert.deepEqual(inputs.map((x) => [x.which, x.stage]), [['first', 'scene'], ['first', 'person'], ['last', 'scene'], ['last', 'person']]);
+  for (const input of inputs) {
+    assert.equal(input.bodyFrameEvidence.length, 1);
+    assert.equal(input.bodyFrameEvidence[0].role, 'Lin');
+    assert.equal(input.bodyFrameEvidence[0].placementUnknown, false);
+    assert.match(input.bodyFrameEvidence[0].zh, input.which === 'first' ? /投影偏画面右/ : /投影偏画面左/);
+  }
 });
 
 test('scene audit defers identity likeness without weakening anatomy, contact or posture', () => {
