@@ -105,6 +105,40 @@ test('H3 actual workflow receives explicit portrait canvas and unchanged literal
   assert.ok(Object.values(workflow).some((n) => n.inputs?.width === 1344 && n.inputs?.height === 768));
   await assert.rejects(H.h3Render({ text: 'screen', kind: 'prop', outFile: 'tests/wrong.png', ui_master: spec }, { ...deps, chat: async () => ({ content: 'Add friend Han Zixiao' }) }), /韩子骁|缺少|画面文字/);
 });
+
+test('UI production dimensions stay in workflow parameters, not dispatch or final visual semantics', async () => {
+  const spec = U.uiMasterSpec({ kind: 'screen-ui', width: 768, height: 1536, literals: literalList,
+    state: 'add_contact_pending', basis: '审计来源：768×1536设计画布，设计比例1:2，并非手机实测', targets: [{ shot_id: 'test', which: 'last' }] });
+  const original = JSON.stringify(spec); let workflow;
+  assert.doesNotMatch(U.uiMasterNote(spec), /768|1536|1:2|审计来源/);
+  const deps = { cfg: {}, chat: async (messages) => {
+    const input = JSON.stringify(messages);
+    assert.doesNotMatch(input, /768|1536|1:2|审计来源/);
+    assert.match(input, /add_contact_pending/);
+    for (const literal of literalList) assert.ok(input.includes(literal));
+    // Simulate a rewrite that reintroduces the technical caption despite clean input.
+    return { content: 'Flat add-contact-pending screen on a 768 × 1536 design canvas, aspect ratio 1:2. 添加好友 韩子骁 添加到通讯录. No success state.' };
+  }, generateTask: async (_, wf) => { workflow = wf; return { outputs: [{ filename: 'mock-ui.png' }] }; },
+  downloadTaskOutput: async () => fs.readFileSync(png(path.join(temp, 'semantic-ui-download.png'), 32, 32)) };
+  const result = await H.h3Render({ text: '单一屏幕。\n文字/版式依据：审计来源 768×1536，设计比例1:2\n上一轮误画了768×1536，请去掉。', kind: 'prop', ui_master: spec, outFile: 'tests/ui-semantic.png' }, deps);
+  const prompt = workflow['23:5'].inputs.prompt;
+  assert.equal(prompt, result.prompt);
+  assert.doesNotMatch(prompt, /768|1536|1:2|design canvas|aspect ratio/);
+  assert.match(prompt, /add-contact-pending/);
+  for (const literal of literalList) assert.ok(prompt.includes(literal));
+  assert.ok(Object.values(workflow).some((n) => n.inputs?.width === 768 && n.inputs?.height === 1536));
+  assert.equal(JSON.stringify(spec), original, 'full audit basis and production canvas remain untouched');
+  assert.equal(fs.readFileSync(result.file + '.prompt.txt', 'utf8'), prompt);
+  assert.equal(U.uiSemanticText('Drawable 768×1536 and 1:2', { ...spec, literals: ['768×1536', '1:2'] }), 'Drawable 768×1536 and 1:2', 'an explicit visible literal is not technical metadata');
+  assert.equal(U.uiSemanticText('文字/版式依据：原文', { ...spec, literals: ['文字/版式依据：原文'] }), '文字/版式依据：原文');
+  assert.equal(U.uiSemanticText('ordinary 768×1536 design canvas', null), 'ordinary 768×1536 design canvas');
+  const editBase = png(path.join(temp, 'semantic-ui-edit-base.png'), 768, 1536);
+  await H.h3Render({ text: 'Edit screen; design ratio 0.5.', kind: 'prop', ui_master: spec, images: [editBase], outFile: 'tests/ui-semantic-edit.png' }, {
+    ...deps, uploadTaskInput: async (_cfg, file) => { assert.equal(file, editBase); return 'edit.png'; },
+  });
+  assert.equal(workflow['56'].inputs['resize_type.megapixels'], 768 * 1536 / 1048576);
+  assert.doesNotMatch(workflow['32'].inputs.prompt, /768|1536|1:2|design canvas|aspect ratio/);
+});
 test('native preview uses actual candidate, inverse homography and foreground mask; full review precedes apply, original pixels survive', async () => {
   const f = await candidate(await adopted(await fixture()));
   C.Shots.setFrameAnchor(f.shot.id, { first_frame_path: 'frames/gray.png', first_frame_source: 'upload' });
