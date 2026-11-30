@@ -379,3 +379,16 @@ test('story UI is preserved from exact source evidence; mutually exclusive table
   assert.doesNotMatch(fixedMaterials, /sealed case|opened case|桌面/);
   assert.match(context, /互斥选项，不可同时画出/);
 });
+
+
+test('text-only plan still accepts bound actors before identity images exist', async () => {
+  const f = fixture();
+  core.Assets.update(f.shot.character_ids[0], { image_path: '' });
+  const asset = core.Assets.create(f.p.id, { category: 'scene', name: 'planning room' });
+  put(f.p.id, 'scene_master/' + sceneId + '.json', JSON.stringify({ ...M, asset_ids: [asset.id] }));
+  core.Shots.update(f.shot.id, { scene_ids: [asset.id] });
+  const { planRig } = await import('../lib/agent/keyframe-rig.js');
+  let calls = 0;
+  await planRig({ projectId: f.p.id, cfg: { generation: { leadInAuto: false } } }, f.shot.id, { brainChat: async () => { calls++; return { content: JSON.stringify({ ...f.rig, last: null }) }; } });
+  assert.ok(calls > 0, 'planning must reach text reasoning without image dependencies');
+});
