@@ -14,7 +14,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ic-local-route-')); writeTemp
 process.env.IC_MEDIA_DIR = path.join(tmp, 'projects');
 const bridge = path.join(tmp, 'local-route.mjs');
 const real = new URL('../lib/agent/keyframe-local-edit.js', import.meta.url).href;
-fs.writeFileSync(bridge, `export {prepareKeyframeLocalEdit,localEditReviewOf,prepareKeyframeLocalReview,recordLocalTaskError} from ${JSON.stringify(real)};import {runKeyframeLocalEdit as run,reviewKeyframeLocalEdit as review} from ${JSON.stringify(real)};export function runKeyframeLocalEdit(ctx,p){return run(ctx,p,{generateH3Keyframe:globalThis.__localGenerate});}export function reviewKeyframeLocalEdit(ctx,p){return review({...ctx,isAborted:()=>!!globalThis.__reviewCancelled},p,{renderRig:globalThis.__localRender,reviewKeyframe:globalThis.__localReview});}`);
+fs.writeFileSync(bridge, `export {prepareKeyframeLocalEdit,localEditReviewOf,prepareKeyframeLocalReview,recordLocalTaskError} from ${JSON.stringify(real)};import {runKeyframeLocalEdit as run,reviewKeyframeLocalEdit as review} from ${JSON.stringify(real)};export function runKeyframeLocalEdit(ctx,p){return run({...ctx,isAborted:()=>!!globalThis.__poseCancelled},p,{generateH3Keyframe:globalThis.__localGenerate,renderRig:globalThis.__poseRender});}export function reviewKeyframeLocalEdit(ctx,p){return review({...ctx,isAborted:()=>!!globalThis.__reviewCancelled},p,{renderRig:globalThis.__localRender,reviewKeyframe:globalThis.__localReview});}`);
 registerHooks({ resolve(s, ctx, next) {
   if (s === '@/lib/agent/keyframe-local-edit.js') return next(pathToFileURL(bridge).href, ctx);
   return next(s.startsWith('@/') ? pathToFileURL(path.join(process.cwd(), s.slice(2))).href : s === 'next/server' ? 'next/server.js' : s, ctx);
@@ -61,6 +61,7 @@ test('API returns async local task, shares rig mutex, archives old pass and fini
   const state = await get(f); assert.equal(state.running.action, 'local_edit'); assert.equal(state.keyframe_review.status, 'running');
   assert.equal((await post(f)).status, 409); assert.equal((await post(f, { action: 'set', rig: {} })).status, 409);
   assert.equal(call[5].init, path.join(core.projectDir(f.p.id), f.source)); assert.deepEqual(call[5].refAbs, []);
+  assert.equal(Object.hasOwn(call[5], 'localPoseGuide'), false, 'default does not produce or pass a guide');
   const request = path.join(core.projectDir(f.p.id), 'frames/rig', f.shot.id, 'local_edits', started.run_id, 'request.json');
   assert.equal(JSON.parse(fs.readFileSync(request, 'utf8')).previous_keyframe_review.verdict, 'pass');
   release(); const done = await settle(f);
@@ -240,4 +241,120 @@ test('native local_edit passes SHA-bound protection unchanged and rejects wrong 
   assert.equal(bad.status,400);assert.equal(supplied,undefined);assert.equal((await get(f)).keyframe_review.verdict,'pass');
   assert.equal((await post(f,{...f.body,localEdit:{...edit,protection}})).status,200);await settle(f);
   assert.deepEqual(supplied,protection);
+});
+
+function withPose(f, which = 'first') {
+  const rig = core.Shots.get(f.shot.id).camera_rig;
+  const parsed = typeof rig === 'string' ? JSON.parse(rig) : structuredClone(rig);
+  parsed.last = structuredClone(parsed.first);
+  const p = parsed.people[0];
+  parsed.people = ['first', 'last'].map(end => ({ ...p, only: end,
+    orientation: { torso_yaw: end === 'first' ? 175 : 165, head_yaw: end === 'first' ? 115 : 105, basis: 'Explicit authored torso and head orientation, same feet.' } }));
+  core.Shots.setRigFields(f.shot.id, { camera_rig: parsed });
+  if (which === 'last') { f.source = put(f.p.id, 'frames/rig/' + f.shot.id + '/cand/last_h3_original.png', bytes); }
+  return { ...f.body, source: f.source, which, pose_guide_role: 'Actor' };
+}
+async function settleCpu(f) { for (let n = 0; n < 1500; n++) { const state = await get(f); if (!state.running) return state; await new Promise(r => setTimeout(r, 20)); } assert.fail('CPU task did not settle'); }
+
+test('native pose guide renders the requested endpoint on CPU, crops C, freezes a distinct H3 semantic slot and never adopts', async () => {
+  const { generateH3Keyframe } = await import('../lib/core/keyframe-h3.js');
+  const f = fixture(), body = withPose(f, 'last'); let actual, graph, rewriteInput;
+  const before = core.Shots.get(f.shot.id);
+  globalThis.__poseRender = undefined; globalThis.__poseCancelled = false;
+  globalThis.__localGenerate = async (...args) => {
+    actual = args[5];
+    return generateH3Keyframe(...args.slice(0, 5), { ...args[5], deps: {
+      chat: async messages => { rewriteInput = messages; return { content: 'Edit <Picture 1> using the coarse orientation in <Picture 2>. Preserve all other content.' }; },
+      uploadTaskInput: async (_cfg, _file, name) => name,
+      generateTask: async (_cfg, wf) => { graph = wf; return { prompt_id: 'mock-pose', outputs: [{ filename: 'mock.png' }] }; },
+      downloadTaskOutput: async () => bytes,
+    } });
+  };
+  assert.equal((await post(f, body)).status, 200);
+  const result = (await settleCpu(f)).keyframe_review;
+  assert.equal(result.status, 'needs_review', result.error); assert.equal(result.applied, false);
+  const receipt = JSON.parse(fs.readFileSync(path.join(core.projectDir(f.p.id), result.pose_guide_receipt), 'utf8'));
+  assert.equal(receipt.which, 'last'); assert.equal(receipt.rig.last, null); assert.equal(receipt.rig.bg_from_master, false);
+  assert.deepEqual(receipt.rig.first, JSON.parse(before.camera_rig).last);
+  assert.equal(receipt.rig.people.length, 1); assert.equal(receipt.rig.people[0].orientation.torso_yaw, 165);
+  assert.equal(receipt.rig.people[0].orientation.head_yaw, 105); assert.equal(receipt.rig.people[0].yaw, 180);
+  assert.equal(receipt.rig.W, 64); assert.equal(receipt.rig.H, 48);
+  assert.deepEqual(receipt.context, edit.context); assert.equal(receipt.cropped.width, 32); assert.equal(receipt.cropped.height, 32);
+  assert.equal(actual.localPoseGuide.sha256, receipt.cropped.sha256); assert.equal(actual.localPoseGuide.mode, undefined);
+  assert.match(actual.prompt, /TORSO FRONT箭头由.*实际相机投影/); assert.match(JSON.stringify(rewriteInput), /绝不能复制到照片/);
+  const torso = receipt.rendered.meta.first.orientations.find(o => o.role === 'Actor').screen.torso.uv;
+  assert.deepEqual(receipt.torso_arrow.context_pixels, torso.map(uv => [uv[0] * 64 - edit.context.x, uv[1] * 48 - edit.context.y]));
+  assert.equal(receipt.torso_arrow.annotation_only, true); assert.match(receipt.render_meta_sha256, /^[a-f0-9]{64}$/);
+  const arrowPixels = JSON.parse(execFileSync('python', ['-c', `from PIL import Image
+import json,sys,math
+im=Image.open(sys.argv[1]).convert('RGB'); full=Image.open(sys.argv[2]).convert('RGB'); a,b=json.loads(sys.argv[3]); x,y=map(math.floor,((a[0]+b[0])/2,(a[1]+b[1])/2))
+print(json.dumps({'near_arrow':any(im.getpixel((i,j))==(255,40,20) for i in range(max(0,x-2),min(im.width,x+3)) for j in range(max(0,y-2),min(im.height,y+3))),'unmodified_full_has_arrow':(255,40,20) in full.getdata()}))`, receipt.cropped.file, receipt.full.file, JSON.stringify(receipt.torso_arrow.context_pixels)], { encoding: 'utf8' }));
+  assert.equal(arrowPixels.near_arrow, true); assert.equal(arrowPixels.unmodified_full_has_arrow, false);
+  assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(core.projectDir(f.p.id), receipt.rendered.first.gray))).digest('hex'), receipt.full.sha256);
+  assert.deepEqual(result.candidate.reference_roles.map(r => r.role), ['current', 'pose']);
+  const pose = result.candidate.reference_roles[1]; assert.equal(pose.provenance.which, 'last');
+  assert.equal(pose.provenance.source_rig_sha256, receipt.source_rig_sha256);
+  assert.notEqual(pose.snapshot, pose.source); assert.equal(pose.sha256, receipt.cropped.sha256);
+  assert.deepEqual(graph['32'].inputs['images.image_1'], ['201', 0], 'no primary mode');
+  assert.deepEqual(graph['32'].inputs['images.image_2'], ['102', 0]);
+  assert.deepEqual(graph['206'].inputs.destination, ['45', 0]);
+  assert.equal(core.Shots.get(f.shot.id).camera_rig, before.camera_rig);
+});
+
+test('pose role rejects missing/ambiguous binding, absent endpoint actor, gaze-only and external guide without replacing pass', async () => {
+  globalThis.__localGenerate = async () => assert.fail('invalid pose must not generate');
+  const f = fixture();
+  for (const change of [{ pose_guide_role: 'Actor' }, { pose_guide_role: ' Actor' }, { pose_guide_role: 'Unknown' }, { localPoseGuide: { file: png } }]) {
+    assert.equal((await post(f, { ...f.body, ...change })).status, 400);
+    assert.equal((await get(f)).keyframe_review.verdict, 'pass');
+  }
+  const body = withPose(f);
+  const { prepareLocalPoseGuide } = await import('../lib/agent/keyframe-local-pose.js');
+  const { prepareKeyframeLocalEdit } = await import('../lib/agent/keyframe-local-edit.js');
+  const sc = prepareKeyframeLocalEdit({ projectId: f.p.id }, f.shot.id, body).source_context;
+  const args = [{ width: 64, height: 48 }];
+  assert.throws(() => prepareLocalPoseGuide(f.p.id, { ...sc, rig: { ...sc.rig, people: [] } }, 'first', 'Actor', ...args), /唯一人物/);
+  const gazeOnly = structuredClone(sc); gazeOnly.rig.people[0].orientation = { gaze: { role: 'B', part: 'face' }, basis: 'look at B' };
+  assert.throws(() => prepareLocalPoseGuide(f.p.id, gazeOnly, 'first', 'Actor', ...args), /不能从gaze/);
+  const withGaze = structuredClone(sc); withGaze.rig.people[0].orientation.gaze = { role: 'B', part: 'face' };
+  const isolated = prepareLocalPoseGuide(f.p.id, withGaze, 'first', 'Actor', ...args);
+  assert.equal(isolated.rig.people[0].orientation.gaze, undefined); assert.equal(isolated.source_actor.orientation.gaze.role, 'B');
+  const unrelated = structuredClone(sc); unrelated.rig.people.push({ role: 'B', arm_contacts: { left: { target: { role: 'C' } } } });
+  assert.equal(prepareLocalPoseGuide(f.p.id, unrelated, 'first', 'Actor', ...args).rig.people.length, 1);
+  unrelated.rig.people.at(-1).arm_contacts.left.target.role = 'Actor';
+  assert.throws(() => prepareLocalPoseGuide(f.p.id, unrelated, 'first', 'Actor', ...args), /接触主体或目标/);
+  const duplicate = core.Assets.create(f.p.id, { category: 'character', name: 'Actor' });
+  core.Shots.update(f.shot.id, { character_ids: [f.actor.id, duplicate.id] });
+  assert.equal((await post(f, body)).status, 400); assert.equal((await get(f)).keyframe_review.verdict, 'pass');
+});
+
+test('CPU preparation drift or cancellation stops before GPU and keeps evidence', async () => {
+  for (const kind of ['drift', 'cancel']) {
+    const f = fixture(), body = withPose(f); globalThis.__poseCancelled = false;
+    globalThis.__localGenerate = async () => assert.fail('CPU preparation changed; no GPU');
+    globalThis.__poseRender = async (pid, sid) => {
+      if (kind === 'drift') core.Shots.update(sid, { visual: 'changed during CPU preparation' });
+      else globalThis.__poseCancelled = true;
+      return { first: { gray: put(pid, 'frames/rig/' + sid + '/pose-gray.png', bytes) }, meta: { first: { orientations: [{ role: 'Actor', screen: { torso: { uv: [[.3,.3],[.35,.35]] } } }] } } };
+    };
+    assert.equal((await post(f, body)).status, 200);
+    const result = (await settleCpu(f)).keyframe_review;
+    assert.equal(result.status, kind === 'drift' ? 'error' : 'cancelled'); assert.equal(result.applied, false);
+    if (kind === 'drift') { assert.match(result.error, /源版本已变化/); assert.ok(fs.existsSync(path.join(core.projectDir(f.p.id), result.pose_guide_receipt))); }
+  }
+  globalThis.__poseCancelled = false; globalThis.__poseRender = undefined;
+});
+
+test('missing/ambiguous/outside torso projection rejects guide without guessing or generating', async () => {
+  for (const entries of [[], [{ role: 'Actor' }],
+    [{ role: 'Actor', screen: { torso: { uv: [[.9,.9],[.95,.95]] } } }],
+    [{ role: 'Actor', screen: { torso: { uv: [[.3,.3],[.3,.3]] } } }]]) {
+    const f = fixture(), body = withPose(f);
+    globalThis.__localGenerate = async () => assert.fail('ambiguous guide cannot submit');
+    globalThis.__poseRender = async pid => ({ first: { gray: put(pid, 'frames/guide.png', bytes) }, meta: { first: { orientations: entries } } });
+    assert.equal((await post(f, body)).status, 200);
+    const result = (await settleCpu(f)).keyframe_review;
+    assert.equal(result.status, 'error'); assert.equal(result.applied, false); assert.match(result.error, /投影/);
+  }
+  globalThis.__poseRender = undefined;
 });
