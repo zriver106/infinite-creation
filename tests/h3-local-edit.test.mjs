@@ -235,3 +235,16 @@ print('native protected and outside-inner pixels unchanged')`;
   assert.match(execFileSync(python,['-X','utf8','-c',script,comfy,maskFile,output,JSON.stringify(spec),source],{encoding:'utf8',timeout:30000,env:{...process.env,CUDA_VISIBLE_DEVICES:''}}),/unchanged/);
   assert.equal(verifyH3LocalPixels(spec,source,output).ok,true);
 });
+
+test('protection CPU tool resolves from configured repository ROOT, independent of cwd, and rejects missing runtime script',async()=>{
+  const {ROOT}=await import('../lib/core/config.js');
+  const spec=validateH3LocalEdit(protectedEdit(),{width:64,height:48,sha256:sourceSha()});
+  const cwd=process.cwd(),stat=fs.statSync,expected=path.join(ROOT,'tools','h3_local_mask.py');
+  try {
+    process.chdir(tmp);
+    const mask=createH3ProtectionMask(spec,path.join(tmp,'different-cwd-mask.png'));
+    assert.ok(mask.protected_pixels_in_inner>0);
+    fs.statSync=(file,...args)=>file===expected?{isFile:()=>false}:stat(file,...args);
+    assert.throws(()=>createH3ProtectionMask(spec,path.join(tmp,'missing-tool-mask.png')),/生产运行工具缺失/);
+  } finally {process.chdir(cwd);fs.statSync=stat;}
+});
