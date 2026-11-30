@@ -22,6 +22,35 @@ const valid = (extra = {}) => ({ stage: 'scene', which: 'first', moment: '何仍
   props: '桌上餐盘保持原位，不提前出现尚未分发的纸张。', visible_text: [], ...extra });
 const stub = (obj, extra = {}) => ({ brainChat: async () => ({ content: JSON.stringify(obj), via: 'test-brain', ...extra }) });
 
+const orientedArgs = (ownership) => ({ ...args, bodyFrameEvidence: [
+  { role:'A',zh:'下身基准不动；上身自然侧向；' + (ownership.head ? '头部偏画面左；' : '头部未另行核定；') + (ownership.gaze ? '目光目标为B的脸。' : '目光目标未指定。'),placementUnknown:false,orientationExplicit:true,orientationOwnership:ownership },
+  { role:'B',zh:'身体侧面对镜头',placementUnknown:false },
+] });
+
+test('explicit head and gaze cannot be redeclared in compiled prose, including the actual opposite-direction counterexample', async () => {
+  const input=orientedArgs({head:true,gaze:true});
+  for(const action of ['A把头转向画面右侧，目光看着镜头。','A头部朝向画面右。','A脸朝画面右侧。','A目光看着镜头。','A looks at the camera.','A turns his head right.','头部转向右侧。']) {
+    await assert.rejects(compileKeyframeBrief({},input,stub(valid({action}))),/头向|目光目标/);
+  }
+  const output=await compileKeyframeBrief({},input,{brainChat:async(_cfg,messages)=>{
+    assert.deepEqual(JSON.parse(messages[1].content).bodyFrameEvidence[0].orientationOwnership,{head:true,gaze:true});
+    assert.match(messages[0].content,/不能仅凭|不要仅凭orientationExplicit/);
+    return {content:JSON.stringify(valid({action:'A本人右手停在桌沿，B肩膀放松。'}))};
+  }});
+  assert.match(output.prompt,/头部偏画面左.*目光目标为B/);
+  assert.deepEqual(output.evidence.bodyFrameEvidence[0].orientationOwnership,{head:true,gaze:true});
+});
+
+test('head and gaze ownership are independent; unowned source actions and other actors remain legal', async () => {
+  await compileKeyframeBrief({},orientedArgs({head:true,gaze:false}),stub(valid({action:'A目光看着镜头。'})));
+  await compileKeyframeBrief({},orientedArgs({head:false,gaze:true}),stub(valid({action:'A把头转向画面右侧。'})));
+  await compileKeyframeBrief({},orientedArgs({head:false,gaze:false}),stub(valid({action:'A把头转向右侧，目光看着镜头。'})));
+  await compileKeyframeBrief({},orientedArgs({head:true,gaze:true}),stub(valid({action:'A本人右手停在桌沿，B把头转向画面右侧，目光看着镜头。'})));
+  const legacy={...args,bodyFrameEvidence:orientedArgs({head:false,gaze:false}).bodyFrameEvidence.map(({orientationOwnership,...p})=>p)};
+  await compileKeyframeBrief({},legacy,stub(valid({action:'A把头转向右侧，目光看着镜头。'})));
+  await assert.rejects(compileKeyframeBrief({},orientedArgs({head:'true',gaze:false}),stub(valid())),/所有权无效/);
+});
+
 test('native compiler sends full evidence to brain and assembles a bounded single still, not old prompt', async () => {
   const cfg = { agent: { runtime: 'test' } }; let calls = 0;
   const out = await compileKeyframeBrief({ cfg }, args, { brainChat: async (actualCfg, messages, options) => {

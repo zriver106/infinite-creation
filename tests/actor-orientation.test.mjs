@@ -175,6 +175,7 @@ test('native run delivers distinct orientation through actual compiler and full 
     compileKeyframeBrief:(ctx,input)=>compiler.compileKeyframeBrief(ctx,input,{brainChat:async(_cfg,messages)=>{
       compiled++;assert.match(input.sourceContext,/EXPLICIT ORIENTATION PROXIES/);assert.match(input.sourceContext,/不证明眼神/);
       assert.equal(input.bodyFrameEvidence.find(x=>x.role==='A').orientationExplicit,true);
+      assert.deepEqual(input.bodyFrameEvidence.find(x=>x.role==='A').orientationOwnership,{head:true,gaze:true});
       assert.match(input.bodyFrameEvidence.find(x=>x.role==='A').zh,/下身基准.*上身.*头部.*目光目标：B/);
       assert.match(messages[0].content,/不合并成全身面朝目标/);
       return {content:JSON.stringify({stage:'scene',which:'first',moment:'当前初态。',spatial:'A在原座，B在画外。',appearance:'保持当期服装。',action:'保持自然表演。',props:'无新增道具。',visible_text:[]})};
