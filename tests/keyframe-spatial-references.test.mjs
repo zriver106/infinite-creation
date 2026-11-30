@@ -37,25 +37,27 @@ async function run(options = {}, overrideViews = views) {
   assert.equal(fs.readFileSync(resolveProjectPath('spatial-test', result.rel), 'utf8'), 'isolated mock output');
   assert.equal(wf[12].inputs.steps, KEYFRAME_DEFAULTS.steps);
   assert.equal(wf[12].inputs.cfg, KEYFRAME_DEFAULTS.cfg);
-  assert.equal(wf[8].inputs.strength, KEYFRAME_DEFAULTS.edge_strength);
-  assert.equal(wf[23].inputs.strength, KEYFRAME_DEFAULTS.depth_strength);
+  assert.equal(wf[8].inputs.strength, options.spatialReferences ? 0 : KEYFRAME_DEFAULTS.edge_strength);
+  assert.equal(wf[23].inputs.strength, options.spatialReferences ? 0 : KEYFRAME_DEFAULTS.depth_strength);
   for (const r of result.reference_roles) {
     assert.deepEqual(slots.find((s) => s.slot === r.slot), { slot: r.slot, source: r.source });
     assert.equal(r.sha256, sha(r.source));
     assert.equal(r.size, fs.statSync(r.source).size);
-    assert.ok(result.prompt.includes(r.slot + ': ' + r.purpose));
+    assert.ok(result.prompt.includes(r.slot + '：'));
+    assert.ok(r.purpose.length > 40, 'full role contract remains in audit receipt');
   }
   return { result, slots, wf, uploads };
 }
 
-test('scene semantic pass actually encodes layout, while retaining existing latent and controls', async () => {
+test('scene semantic pass encodes layout and latent without cuboid hard controls', async () => {
   const { result, slots, wf, uploads } = await run({ spatialReferences: true });
   assert.deepEqual(slots, [{ slot: 'image1', source: files.gray }]);
   assert.deepEqual(result.reference_roles.map((r) => r.role), ['layout']);
   assert.equal(uploads.get(wf[15].inputs.image), files.gray);
   assert.equal(wf[12].inputs.denoise, KEYFRAME_DEFAULTS.denoise);
-  assert.match(result.prompt, /not final costume or material evidence/);
-  assert.match(result.prompt, /fine gestures, anatomical left\/right hands/);
+  assert.match(result.prompt, /^Native endpoint action\./);
+  assert.match(result.prompt, /不复制方块外形或颜色/);
+  assert.match(result.reference_roles[0].purpose, /fine gestures, anatomical left\/right hands/);
 });
 
 test('person pass uses identity/layout/current exact slots and preserves mask/denoise', async () => {
@@ -65,8 +67,8 @@ test('person pass uses identity/layout/current exact slots and preserves mask/de
   assert.equal(uploads.get(wf[15].inputs.image), files.current);
   assert.deepEqual(wf[12].inputs.latent_image, ['43', 0]);
   assert.equal(wf[12].inputs.denoise, 1.0);
-  assert.match(result.prompt, /Do not copy this reference pose/);
-  assert.match(result.prompt, /must not override the native current-endpoint/);
+  assert.match(result.prompt, /不复制参考姿势/);
+  assert.match(result.prompt, /当前动作与状态以正文为准/);
 });
 
 test('scene with accepted init gets layout/current, not an invented identity slot', async () => {

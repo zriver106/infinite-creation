@@ -186,6 +186,8 @@ test('整条编排（GPU / LLM 替身）：审过挂首尾帧槽位；承接 22 
   core.Shots.setRigFields(s1.id, { camera_rig: { ...RIG_OK, last: { ...RIG_OK.first } } });   // s1 不动的镜：尾机位 = 首机位，s2 承接后首机位接得上
   const made = [];
   const deps = {
+    compileKeyframeBrief: async (_ctx, input) => ({ prompt: input.sourcePrompt, source_hash: 'mock-brief-source' }),
+    reviewSceneKeyframe: async () => ({ verdict: 'pass', failed: [] }),
     renderRig: async (pid, sid, rig) => {
       const out = { dir: 'frames/rig/' + sid, meta: { first: { size: [1280, 720], people_in_frame: [] }, last: { size: [1280, 720], people_in_frame: [] } } };
       for (const k of ['first', 'last']) {

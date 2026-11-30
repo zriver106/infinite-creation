@@ -316,6 +316,8 @@ test('run/prepare/attach keeps both actor-state anchors, voice references and lo
   scene.saveAccepted(p.id, M.scene_id, { overview: null, shots: { [shot.id]: { file: unapproved, size: 4, site_ok: false } } });
   const generated = [];
   const result = await keyframe.runKeyframeRig(ctx, shot.id, { seeds: [7], deps: {
+    compileKeyframeBrief: async (_ctx, input) => ({ prompt: input.sourcePrompt }),
+    reviewSceneKeyframe: async () => ({ verdict: 'pass', failed: [] }),
     renderRig: async (_pid, _sid, rig) => {
       assertStates(rig);
       assert.equal(rig.bg_from_master, false, 'native orchestration must pass resolved blocking to the renderer');

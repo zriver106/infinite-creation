@@ -193,6 +193,8 @@ test('real keyframe orchestration and prepare/attach keep reference audio, both 
   sceneCore.saveAccepted(p.id, M.scene_id, { overview: null, shots: { [shot.id]: { id: sceneCamId, file: firstScene, size: Buffer.byteLength('test-file'), sha256: crypto.createHash('sha256').update('test-file').digest('hex'), cam: { ...R.first, roll: R.first.roll || 0 }, site_ok: true } } });
   const made = [];
   const r = await rigAgent.runKeyframeRig(ctx, shot.id, { seeds: [7], deps: {
+    compileKeyframeBrief: async (_ctx, input) => ({ prompt: input.sourcePrompt }),
+    reviewSceneKeyframe: async () => ({ verdict: 'pass', failed: [] }),
     renderRig: async () => ({ dir: 'frames', first: { gray: 'frames/first.png', depth: 'frames/first.png', edge: 'frames/first.png' }, last: { gray: 'frames/last.png', depth: 'frames/last.png', edge: 'frames/last.png' }, meta: { first: { people_in_frame: [] }, last: { people_in_frame: [] } } }),
     generateKeyframe: async (_, pid, sid, which, views, options) => {
       made.push(which);

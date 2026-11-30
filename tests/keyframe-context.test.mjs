@@ -13,10 +13,11 @@ globalThis.fetch = async () => assert.fail('No network/model calls in keyframe c
 const core = await import('../lib/core/index.js');
 const scene = await import('../lib/core/scene-mv.js');
 const { runKeyframeRig, keyframePrompt, personPrompt } = await import('../lib/agent/keyframe-rig.js');
-const { reviewPrompt, normalizeReview, REVIEW_KEYS } = await import('../lib/agent/keyframe-review.js');
+const { reviewKeyframe, reviewPrompt, normalizeReview, REVIEW_KEYS } = await import('../lib/agent/keyframe-review.js');
 const { acceptedKeyframeSceneBase } = await import('../lib/core/keyframe-scene-base.js');
 const { keyframeMomentContext } = await import('../lib/core/keyframe-context.js');
 const { transitionOfShot } = await import('../lib/core/shot-transition.js');
+const { renderRig } = await import('../lib/core/scene-render.js');
 
 const sceneId = 'keyframe-material';
 const cam = { pos: [10, 2], eye: 1.6, yaw: 0, pitch: -3, lens_mm: 35, roll: 4 };
@@ -52,6 +53,8 @@ function fixture({ camera = 'FIXED·中景', last = cam, approval = true } = {})
 function doubles(f) {
   const generations = [], reviews = [];
   return { generations, reviews, deps: {
+    compileKeyframeBrief: async (_ctx, input) => ({ prompt: input.sourcePrompt, source_hash: 'mock-brief-source' }),
+    reviewSceneKeyframe: async () => ({ verdict: 'pass', failed: [] }),
     renderRig: async () => {
       const out = { dir: 'mock-frames', meta: {} };
       for (const which of ['first', 'last']) if (f.rig[which]) {
@@ -68,6 +71,59 @@ function doubles(f) {
   } };
 }
 const run = (f, d) => runKeyframeRig({ projectId: f.p.id, cfg: { generation: { leadInAuto: false, chainFirstFrameAuto: false } } }, f.shot.id, { seeds: [7], apply: false, deps: d.deps });
+
+test('failed scene stops before identity passes and the other endpoint; full evidence stays available to review', async () => {
+  const f = fixture(), d = doubles(f); const compiled = [], baseReviews = [];
+  d.deps.compileKeyframeBrief = async (_ctx, input) => { compiled.push(input); return { prompt: '明确单帧视觉指令', source_hash: 'test-source-sha' }; };
+  d.deps.reviewSceneKeyframe = async (_ctx, input) => { baseReviews.push(input); return { verdict: 'fail', failed: ['接触主语反了'] }; };
+  const before = core.Shots.get(f.shot.id);
+  const result = await runKeyframeRig({ projectId: f.p.id, cfg: { generation: { leadInAuto: false, chainFirstFrameAuto: false } } }, f.shot.id, { seeds: [7, 11], apply: true, deps: d.deps });
+  assert.equal(d.generations.length, 1, 'no seed fishing, identity edits or last endpoint after bad scene');
+  assert.equal(d.generations[0].prompt, '明确单帧视觉指令');
+  assert.equal(compiled.length, 1); assert.equal(compiled[0].stage, 'scene');
+  assert.ok(compiled[0].sourceContext.includes(f.shot.visual));
+  assert.ok(baseReviews[0].sceneContext.includes(f.shot.visual));
+  assert.equal(baseReviews[0].stage, 'scene'); assert.deepEqual(baseReviews[0].costumes, []);
+  assert.equal(result.review.first.stopped_at, 'scene'); assert.equal(result.review.last, null);
+  assert.equal(result.review.first.candidates[0].generation_trace[0].brief.source_hash, 'test-source-sha');
+  assert.equal(result.applied, false); assert.equal(result.review.verdict, 'fail');
+  const after = core.Shots.get(f.shot.id);
+  for (const key of ['first_frame_path','last_frame_path','first_frame_source','last_frame_source']) assert.equal(after[key], before[key]);
+});
+
+test('scene audit defers identity likeness without weakening anatomy, contact or posture', () => {
+  const prompt = reviewPrompt({ stage: 'scene', which: 'first', people: [{role:'Lin',u:.5}], sceneContext: 'Lin holds Mei by the waist using Lin own left arm.' });
+  assert.match(prompt, /不能仍是方块人/); assert.match(prompt, /不按具体身份长相退回/);
+  assert.match(prompt, /座位、朝向、前后遮挡、谁的哪只手接触谁/);
+  assert.doesNotMatch(prompt, /无剧中人物/);
+});
+
+test('native audit never adopts parseable pass JSON from a failed or truncated response', async () => {
+  const f = fixture(); const abs = put(f.p.id, 'review-test.png', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jkwoAAAAASUVORK5CYII=', 'base64'));
+  const content = JSON.stringify({ items: REVIEW_KEYS.map(key => ({ key, ok: true })) });
+  for (const failure of [{isError:true},{finishReason:'length'}]) {
+    const rv = await reviewKeyframe({ cfg:{} }, { which:'first', stage:'scene', imageAbs:abs, grayAbs:abs }, { brainChat:async()=>({content,...failure}) });
+    assert.equal(rv.verdict,'fail'); assert.equal(rv.items.every(i=>!i.ok),true);
+  }
+});
+
+test('each native whitebox render preserves prior source images and rig receipt', async () => {
+  const f = fixture(); let iteration = 0;
+  const renderer = async (_py, args) => {
+    const dir = args[3]; iteration++;
+    for (const which of ['first','last']) {
+      fs.mkdirSync(path.join(dir, which), { recursive: true });
+      for (const file of ['灰模.png','深度.png','线稿.png']) fs.writeFileSync(path.join(dir,which,file), 'render-' + iteration);
+    }
+    fs.writeFileSync(path.join(dir,'meta.json'), '{}');
+  };
+  const a = await renderRig(f.p.id, f.shot.id, f.rig, { run: renderer });
+  const b = await renderRig(f.p.id, f.shot.id, f.rig, { run: renderer });
+  assert.notEqual(a.dir,b.dir); assert.notEqual(a.first.gray,b.first.gray);
+  assert.equal(fs.readFileSync(core.resolveProjectPath(f.p.id,a.first.gray),'utf8'),'render-1');
+  assert.equal(fs.readFileSync(core.resolveProjectPath(f.p.id,b.first.gray),'utf8'),'render-2');
+  assert.ok(fs.existsSync(core.resolveProjectPath(f.p.id,a.dir+'/rig.json')));
+});
 
 test('native keyframe chain shares exact moment, bound props, full narrative, materials and details with generation and review', async () => {
   const f = fixture(), d = doubles(f); const result = await run(f, d);
