@@ -159,6 +159,50 @@ test('scene and person compilation use their own endpoint body state rather than
   }
 });
 
+test('explicit H3 routes keep compile slots, per-pass engines, final review and apply:false intact', async () => {
+  for (const engine of [undefined, 'qwen', 'h3', 'h3-scene']) {
+    const f = fixture({ last: null }), d = doubles(f), compiled = [], calls = [];
+    const baseGen = d.deps.generateKeyframe;
+    for (const [key, name] of [['generateKeyframe', 'qwen'], ['generateH3Keyframe', 'h3']]) {
+      d.deps[key] = async (...args) => { calls.push({ engine: name, opts: args[5] }); return { ...await baseGen(...args), engine: name, edit_scope: name === 'h3' ? 'full-frame' : 'mask' }; };
+    }
+    d.deps.compileKeyframeBrief = async (_ctx, input) => { compiled.push(input); return { prompt: input.sourcePrompt }; };
+    const result = await runKeyframeRig({ projectId: f.p.id, cfg: { generation: { leadInAuto: false } } }, f.shot.id, { engine, seeds: [7], apply: false, deps: d.deps });
+    const expected = engine === 'h3' ? ['h3','h3'] : engine === 'h3-scene' ? ['h3','qwen'] : ['qwen','qwen'];
+    assert.deepEqual(calls.map((x) => x.engine), expected);
+    assert.deepEqual(result.review.first.candidates[0].generation_trace.map((x) => x.engine), expected);
+    assert.deepEqual(compiled[1].imageRoles, engine === 'h3' ? { image1: 'current', image2: 'identity', image3: 'layout' } : { image1: 'identity', image2: 'layout', image3: 'current' });
+    if (engine === 'h3') {
+      assert.equal(calls[1].opts.mask, undefined);
+      assert.match(compiled[1].sourcePrompt, /reference image 2/);
+      assert.match(compiled[1].sourcePrompt, /full-frame editing with no hard rectangle mask/);
+    } else assert.ok(Array.isArray(calls[1].opts.mask));
+    assert.equal(d.reviews.length, 1, 'final audit always runs');
+    assert.equal(result.review.verdict, 'pass'); assert.equal(result.applied, false);
+    assert.equal(core.Shots.get(f.shot.id).first_frame_path, f.shot.first_frame_path);
+  }
+});
+
+test('H3 error never falls back, failed scene stops every route, and stale H3 output cannot be adopted', async () => {
+  const ctx = (f) => ({ projectId: f.p.id, cfg: { generation: { leadInAuto: false } } });
+  const f = fixture({ last: null }), d = doubles(f);
+  d.deps.generateH3Keyframe = async () => { throw new Error('H3 unavailable'); };
+  d.deps.generateKeyframe = async () => assert.fail('no automatic Qwen fallback');
+  await assert.rejects(runKeyframeRig(ctx(f), f.shot.id, { engine: 'h3', deps: d.deps }), /H3 unavailable/);
+  for (const engine of ['h3', 'h3-scene']) {
+    const x = fixture(), mock = doubles(x); mock.deps.generateH3Keyframe = mock.deps.generateKeyframe;
+    mock.deps.generateKeyframe = async () => assert.fail('failed scene must not reach masked person pass');
+    mock.deps.reviewSceneKeyframe = async () => ({ verdict: 'fail', failed: ['wrong pose'] });
+    const result = await runKeyframeRig(ctx(x), x.shot.id, { engine, apply: true, deps: mock.deps });
+    assert.equal(mock.generations.length, 1); assert.equal(result.review.last, null); assert.equal(result.applied, false);
+  }
+  const x = fixture({ last: null }), mock = doubles(x), generate = mock.deps.generateKeyframe;
+  mock.deps.generateH3Keyframe = async (...args) => { core.Shots.update(x.shot.id, { visual: 'changed while generating' }); return generate(...args); };
+  const stale = await runKeyframeRig(ctx(x), x.shot.id, { engine: 'h3', apply: true, deps: mock.deps });
+  assert.equal(stale.review.verdict, 'fail'); assert.match(stale.review.stale_source, /变化/); assert.equal(stale.applied, false);
+  await assert.rejects(runKeyframeRig({}, 'missing', { engine: 'auto' }), /engine/);
+});
+
 test('scene audit defers identity likeness without weakening anatomy, contact or posture', () => {
   const prompt = reviewPrompt({ stage: 'scene', which: 'first', people: [{role:'Lin',u:.5}], sceneContext: 'Lin holds Mei by the waist using Lin own left arm.' });
   assert.match(prompt, /不能仍是方块人/); assert.match(prompt, /不按具体身份长相退回/);

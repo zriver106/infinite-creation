@@ -2,7 +2,7 @@
 //   GET                                               → { camera_rig, keyframe_review, validation, running }
 //   POST { action: 'set', rig }                        手工写机位（校验过才存）
 //   POST { action: 'plan' }                            LLM 落机位（读镜头说明 + 场景母本），校验不过重写一次
-//   POST { action: 'run', seeds?: [7,11], apply?: true } 后台：渲灰模 → 出首/尾帧 → 审图 → 审过挂槽位（承接 22 帧的镜只挂尾帧）
+//   POST { action: 'run', engine?: 'qwen'|'h3'|'h3-scene', seeds?: [7,11], apply?: true } 显式选引擎；默认 qwen，不自动回退
 import { NextResponse } from 'next/server';
 import { Shots, withWriteContext } from '@/lib/core/index.js';
 import { loadConfig } from '@/lib/core/config.js';
@@ -79,14 +79,16 @@ export async function POST(req, { params }) {
         return NextResponse.json(view(id, Shots.get(sid)));
       }
       if (action === 'run') {
+        const engine = body.engine === undefined ? 'qwen' : body.engine;
+        if (!['qwen', 'h3', 'h3-scene'].includes(engine)) return NextResponse.json({ error: 'engine 只能是 qwen / h3 / h3-scene' }, { status: 400 });
         const seeds = Array.isArray(body.seeds) && body.seeds.length ? body.seeds.map(Number).filter(Number.isFinite).slice(0, 4) : [7, 11];
         const log = [];
-        running.set(sid, { action: 'run', at: Date.now(), log });
+        running.set(sid, { action: 'run', engine, at: Date.now(), log });
         ctx.report = (r) => { log.push((r && r.detail) || String(r)); if (log.length > 50) log.shift(); };
-        runKeyframeRig(ctx, sid, { seeds, apply: body.apply !== false })
+        runKeyframeRig(ctx, sid, { seeds, apply: body.apply !== false, engine })
           .catch((e) => { Shots.setRigFields(sid, { keyframe_review: { verdict: 'error', error: e.message, at: Date.now() } }); })
           .finally(() => running.delete(sid));
-        return NextResponse.json({ started: true, seeds });
+        return NextResponse.json({ started: true, seeds, engine });
       }
       return NextResponse.json({ error: 'action 只能是 set / plan / run / ui_preview / ui_review / ui_apply' }, { status: 400 });
     } catch (e) {
