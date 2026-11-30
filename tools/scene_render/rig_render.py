@@ -1,5 +1,6 @@
 # 首尾帧控制（手册 13 号 / 临时规则「首尾帧控制审图」，总导 11-28）：按一镜的首尾机位，从场景母本渲染透视灰模 + 真深度 + 线稿。
-# 灰模给 ControlNet 当底图，深度/线稿当结构控制；人形占位（躯干＋头＋鼻子＋前伸小臂）把每个人朝哪边定死在结构里。
+# 灰模给 ControlNet 当底图，深度/线稿当结构控制；人形占位随身体 yaw 连续旋转，仅表达粗朝向，
+# 不单独表达头眼朝向或精细手势；可选背景前伸小臂不是剧情动作。
 #
 # 用法：python rig_render.py 母本.json 机位.json 输出目录
 # 机位.json（朝向一律用母本的罗盘角：0=北、90=东；坐标：米，X 东、Y 北、Z 上）：
@@ -26,43 +27,44 @@ def math_deg(compass):
     return 90.0 - float(compass)
 
 
-def _face_side(compass):
-    return {0: 'n', 90: 'e', 180: 's', 270: 'w'}[int(round(float(compass) / 90.0) * 90) % 360]
+def person_box(x, y, compass, x0, y0, z0, x1, y1, z1, colors):
+    """Person-local box: +X anatomical right, +Y forward, Z world height.
+
+    Rotate once about the unchanged floor/seat anchor. Keep furniture's shared
+    axis-aligned box untouched; face colors rotate with their geometry too.
+    """
+    a = math.radians(float(compass)); c, s = math.cos(a), math.sin(a)
+    return [([(x + c * px + s * py, y - s * px + c * py, pz)
+              for px, py, pz in vertices], color)
+            for vertices, color in box(x0, y0, z0, x1, y1, z1, colors)]
 
 
 def seated(x, y, compass, col, arms=True):
-    a = math.radians(math_deg(compass)); fx, fy = math.cos(a), math.sin(a)
-    f = box(x - 0.2, y - 0.2, 0.45, x + 0.2, y + 0.2, 0.62, {'side': (60, 60, 70)})
-    tx, ty = x - fx * 0.05, y - fy * 0.05
-    f += box(tx - 0.21, ty - 0.13, 0.62, tx + 0.21, ty + 0.13, 1.12, {'side': col})
-    face = _face_side(compass); back = {'n': 's', 's': 'n', 'e': 'w', 'w': 'e'}[face]
-    f += box(x - 0.1, y - 0.11, 1.14, x + 0.1, y + 0.11, 1.38, {'side': SKIN, face: SKIN, back: HAIR, 'top': HAIR})
+    def part(*args): return person_box(x, y, compass, *args)
+    f = part(-0.2, -0.2, 0.45, 0.2, 0.2, 0.62, {'side': (60, 60, 70)})
+    f += part(-0.21, -0.18, 0.62, 0.21, 0.08, 1.12, {'side': col})
+    f += part(-0.1, -0.11, 1.14, 0.1, 0.11, 1.38, {'side': SKIN, 's': HAIR, 'top': HAIR})
     # 朝向线索：方块头前后对称，深度/线稿看不出脸朝哪，所以要鼻子和前伸小臂
-    nx, ny = x + fx * 0.13, y + fy * 0.13
-    f += box(nx - 0.025, ny - 0.025, 1.2, nx + 0.025, ny + 0.025, 1.27, {'side': SKIN})
+    f += part(-0.025, 0.105, 1.2, 0.025, 0.155, 1.27, {'side': SKIN})
     if arms:   # 主角不加：躯干框＋小臂在线稿里像一台显示器
-        px, py = -fy, fx
         for sgn in (-1, 1):
-            sx, sy = tx + px * 0.17 * sgn, ty + py * 0.17 * sgn
-            ex, ey = sx + fx * 0.42, sy + fy * 0.42
-            f += box(min(sx, ex) - 0.05, min(sy, ey) - 0.05, 0.74, max(sx, ex) + 0.05, max(sy, ey) + 0.05, 0.84, {'side': col})
+            sx = -0.17 * sgn
+            f += part(sx - 0.05, -0.10, 0.74, sx + 0.05, 0.42, 0.84, {'side': col})
     return f
 
 
 def standing(x, y, compass, col):
-    a = math.radians(math_deg(compass)); fx, fy = math.cos(a), math.sin(a); px, py = -fy, fx
+    def part(*args): return person_box(x, y, compass, *args)
     f = []
     for sgn in (-1, 1):
-        lx, ly = x + px * 0.1 * sgn, y + py * 0.1 * sgn
-        f += box(lx - 0.08, ly - 0.08, 0, lx + 0.08, ly + 0.08, 0.92, {'side': PANTS})
-    f += box(x - 0.22, y - 0.14, 0.92, x + 0.22, y + 0.14, 1.5, {'side': col})
+        lx = -0.1 * sgn
+        f += part(lx - 0.08, -0.08, 0, lx + 0.08, 0.08, 0.92, {'side': PANTS})
+    f += part(-0.22, -0.14, 0.92, 0.22, 0.14, 1.5, {'side': col})
     for sgn in (-1, 1):
-        ax, ay = x + px * 0.27 * sgn, y + py * 0.27 * sgn
-        f += box(ax - 0.05, ay - 0.05, 0.85, ax + 0.05, ay + 0.05, 1.45, {'side': col})
-    face = _face_side(compass); back = {'n': 's', 's': 'n', 'e': 'w', 'w': 'e'}[face]
-    f += box(x - 0.1, y - 0.11, 1.52, x + 0.1, y + 0.11, 1.76, {'side': SKIN, face: SKIN, back: HAIR, 'top': HAIR})
-    nx, ny = x + fx * 0.13, y + fy * 0.13
-    f += box(nx - 0.025, ny - 0.025, 1.6, nx + 0.025, ny + 0.025, 1.67, {'side': SKIN})
+        ax = -0.27 * sgn
+        f += part(ax - 0.05, -0.05, 0.85, ax + 0.05, 0.05, 1.45, {'side': col})
+    f += part(-0.1, -0.11, 1.52, 0.1, 0.11, 1.76, {'side': SKIN, 's': HAIR, 'top': HAIR})
+    f += part(-0.025, 0.105, 1.6, 0.025, 0.155, 1.67, {'side': SKIN})
     return f
 
 
