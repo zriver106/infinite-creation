@@ -51,6 +51,17 @@ test('head and gaze ownership are independent; unowned source actions and other 
   await assert.rejects(compileKeyframeBrief({},orientedArgs({head:'true',gaze:false}),stub(valid())),/所有权无效/);
 });
 
+test('ambiguous listener/speaker context cannot transfer owned head or gaze to the last mentioned person', async () => {
+  const input=orientedArgs({head:true,gaze:true});
+  for (const action of ['A听着B说话，随后把头转向画面右侧，目光看着镜头。',
+    'A听着B说话，随后目光看着镜头。', '听着B说话，随后把头转向画面右侧。',
+    'A听着B说话随后把头转向画面右侧。']) {
+    await assert.rejects(compileKeyframeBrief({},input,stub(valid({action}))),/未明确归属|头向|目光目标/);
+  }
+  await compileKeyframeBrief({},input,stub(valid({action:'A听着B说话，B把头转向画面右侧，B目光看着镜头。'})));
+  await compileKeyframeBrief({},orientedArgs({head:false,gaze:false}),stub(valid({action:'A听着B说话，随后把头转向右侧，目光看着镜头。'})));
+});
+
 test('native compiler sends full evidence to brain and assembles a bounded single still, not old prompt', async () => {
   const cfg = { agent: { runtime: 'test' } }; let calls = 0;
   const out = await compileKeyframeBrief({ cfg }, args, { brainChat: async (actualCfg, messages, options) => {
