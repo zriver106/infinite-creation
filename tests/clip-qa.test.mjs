@@ -47,8 +47,14 @@ test('real upload:false assembly with adopted first and fixed identical pose has
 });
 
 test('unavailable evidence, missing video, probe/extract failure and brain error are recorded rather than passed or silently skipped',async()=>{
-  for(const kind of ['no-rig','missing','probe','partial','zero','chat','error-json','bad-json','disabled','stale-blocking']){
-    const f=fixture(),deps=baseDeps();let calls=0;deps.chat=async()=>{calls++;if(kind==='chat')throw Error('offline');if(kind==='error-json')return {...good(),isError:true};if(kind==='bad-json')return {content:'not json'};return good();};
+  const schemaCases = {
+    'valid-json-wrong-schema': {}, 'error-schema': {error:'cannot inspect'},
+    'partial-schema': {items:[{key:'blocking',ok:true}]},
+    'duplicate-schema': {items:[...QA_KEYS.map(key=>({key,ok:true})),{key:'blocking',ok:true}]},
+    'wrong-type-schema': {items:QA_KEYS.map(key=>({key,ok:key==='blocking'?'true':true}))},
+  };
+  for(const kind of ['no-rig','missing','probe','partial','zero','chat','error-json','bad-json','disabled','stale-blocking',...Object.keys(schemaCases)]){
+    const f=fixture(),deps=baseDeps();let calls=0;deps.chat=async()=>{calls++;if(kind==='chat')throw Error('offline');if(kind==='error-json')return {...good(),isError:true};if(kind==='bad-json')return {content:'not json'};if(Object.hasOwn(schemaCases,kind))return {content:JSON.stringify(schemaCases[kind])};return good();};
     if(kind==='no-rig')f.shot.camera_rig=null;
     if(kind==='missing')fs.unlinkSync(path.join(core.projectDir(f.project.id),f.video));
     if(kind==='probe')deps.probe=async()=>{throw Error('cannot probe');};
@@ -59,7 +65,8 @@ test('unavailable evidence, missing video, probe/extract failure and brain error
     assert.equal(result.verdict,'unavailable',kind);assert.equal(result.status,'unavailable');assert.ok(result.failed.length);
     assert.ok(fs.existsSync(path.join(core.projectDir(f.project.id),'frames/qa/qa-'+kind+'.json')));
     if(kind==='partial'){assert.equal(result.frames.length,2);assert.equal(result.frame_errors.length,1);assert.match(result.frame_errors[0].file,/_b.jpg$/);}
-    if(!['chat','error-json','bad-json'].includes(kind))assert.equal(calls,0,kind);
+    if(Object.hasOwn(schemaCases,kind)){assert.equal(calls,1);assert.match(result.failed.join(' '),/结构不完整/);}
+    else if(!['chat','error-json','bad-json'].includes(kind))assert.equal(calls,0,kind);
   }
 });
 
