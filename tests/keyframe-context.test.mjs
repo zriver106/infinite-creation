@@ -81,6 +81,7 @@ test('visible cast identity and current wardrobe remain paired through native sc
   const off = core.Assets.create(f.p.id, { category: 'character', name: 'Offscreen', description: '画外人物穿紫衣' });
   const white = core.Assets.create(f.p.id, { category: 'costume', parent_id: lin.id, name: 'Lin current', description: '白色短袖与黑色短裤', image_path: 'actor.png' });
   const dress = core.Assets.create(f.p.id, { category: 'costume', parent_id: mei.id, name: 'Mei current', description: '香槟色连衣裙', image_path: 'actor.png' });
+  for (const a of [mei, off, white, dress]) core.Assets.update(a.id, { image_path: 'actor.png' });
   f.shot = core.Shots.create(f.p.id, { camera: 'FIXED·中景', chapter: 'test', idx: 2, duration: 6,
     visual: 'Lin坐着，Mei站在其后方。', sub_shots: '两人保持原位。',
     character_ids: [lin.id, mei.id, off.id], costume_ids: [white.id, dress.id], prop_ids: [] });

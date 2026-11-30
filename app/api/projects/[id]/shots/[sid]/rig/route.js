@@ -4,6 +4,7 @@
 //   POST { action: 'plan' }                            LLM 落机位（读镜头说明 + 场景母本），校验不过重写一次
 //   POST { action: 'run', engine?: 'qwen'|'h3'|'h3-scene', seeds?: [7,11], apply?: true } 显式选引擎；默认 qwen，不自动回退
 //   POST { action:'local_edit', which, source, prompt, localEdit, seed, identity_role? } 单候选待审，拒绝采用
+//   POST { action:'review_local', run_id } 现有局部候选整帧场景+全部身份复核，不生成、不采用
 import { NextResponse } from 'next/server';
 import { Shots, withWriteContext } from '@/lib/core/index.js';
 import { loadConfig } from '@/lib/core/config.js';
@@ -12,7 +13,7 @@ import { rigOf, validateRig } from '@/lib/core/camera-rig.js';
 import { blockingForShot, completeFixedActorRig, rigBlockingErrorsBeforeCompletion, withBlockingValidation } from '@/lib/core/blocking.js';
 import { planRig, runKeyframeRig, leadInOf } from '@/lib/agent/keyframe-rig.js';
 import { previewUiProjection, reviewUiProjection, applyUiProjection } from '@/lib/agent/ui-projection.js';
-import { prepareKeyframeLocalEdit, runKeyframeLocalEdit, localEditReviewOf } from '@/lib/agent/keyframe-local-edit.js';
+import { prepareKeyframeLocalEdit, runKeyframeLocalEdit, localEditReviewOf, prepareKeyframeLocalReview, reviewKeyframeLocalEdit, recordLocalTaskError } from '@/lib/agent/keyframe-local-edit.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,14 +54,14 @@ export async function POST(req, { params }) {
   const ctx = { projectId: id, cfg, report: () => {} };
   return withWriteContext('POST /api/projects/:id/shots/:sid/rig', async () => {
     try {
-      if (action === 'local_edit') {
-        const prepared = prepareKeyframeLocalEdit(ctx, sid, body);
+      if (action === 'local_edit' || action === 'review_local') {
+        const prepared = action === 'local_edit' ? prepareKeyframeLocalEdit(ctx, sid, body) : prepareKeyframeLocalReview(ctx, sid, body);
         running.set(sid, { action, run_id: prepared.id, at: prepared.at });
         let task;
-        try { task = runKeyframeLocalEdit(ctx, prepared); }
+        try { task = action === 'local_edit' ? runKeyframeLocalEdit(ctx, prepared) : reviewKeyframeLocalEdit(ctx, prepared); }
         catch (e) { running.delete(sid); throw e; }
         task
-          .catch((e) => { Shots.setRigFields(sid, { keyframe_review: { action, run_id: prepared.id, verdict: 'error', status: 'error', applied: false, error: e.message, at: Date.now() } }); })
+          .catch((e) => { recordLocalTaskError(id, sid, e); })
           .finally(() => running.delete(sid));
         return NextResponse.json({ started: true, action, run_id: prepared.id, status: 'running', applied: false });
       }
@@ -103,7 +104,7 @@ export async function POST(req, { params }) {
           .finally(() => running.delete(sid));
         return NextResponse.json({ started: true, seeds, engine });
       }
-      return NextResponse.json({ error: 'action 只能是 set / plan / run / local_edit / ui_preview / ui_review / ui_apply' }, { status: 400 });
+      return NextResponse.json({ error: 'action 只能是 set / plan / run / local_edit / review_local / ui_preview / ui_review / ui_apply' }, { status: 400 });
     } catch (e) {
       return NextResponse.json({ error: e.message }, { status: 400 });
     }

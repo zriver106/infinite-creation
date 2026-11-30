@@ -14,13 +14,14 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ic-local-route-')); writeTemp
 process.env.IC_MEDIA_DIR = path.join(tmp, 'projects');
 const bridge = path.join(tmp, 'local-route.mjs');
 const real = new URL('../lib/agent/keyframe-local-edit.js', import.meta.url).href;
-fs.writeFileSync(bridge, `export {prepareKeyframeLocalEdit,localEditReviewOf} from ${JSON.stringify(real)};import {runKeyframeLocalEdit as run} from ${JSON.stringify(real)};export function runKeyframeLocalEdit(ctx,p){return run(ctx,p,{generateH3Keyframe:globalThis.__localGenerate});}`);
+fs.writeFileSync(bridge, `export {prepareKeyframeLocalEdit,localEditReviewOf,prepareKeyframeLocalReview,recordLocalTaskError} from ${JSON.stringify(real)};import {runKeyframeLocalEdit as run,reviewKeyframeLocalEdit as review} from ${JSON.stringify(real)};export function runKeyframeLocalEdit(ctx,p){return run(ctx,p,{generateH3Keyframe:globalThis.__localGenerate});}export function reviewKeyframeLocalEdit(ctx,p){return review({...ctx,isAborted:()=>!!globalThis.__reviewCancelled},p,{renderRig:globalThis.__localRender,reviewKeyframe:globalThis.__localReview});}`);
 registerHooks({ resolve(s, ctx, next) {
   if (s === '@/lib/agent/keyframe-local-edit.js') return next(pathToFileURL(bridge).href, ctx);
   return next(s.startsWith('@/') ? pathToFileURL(path.join(process.cwd(), s.slice(2))).href : s === 'next/server' ? 'next/server.js' : s, ctx);
 } });
 globalThis.fetch = async () => assert.fail('No network/GPU');
 const core = await import('../lib/core/index.js');
+const { getDb } = await import('../lib/core/db.js');
 const route = await import('../app/api/projects/[id]/shots/[sid]/rig/route.js');
 const png = path.join(tmp, 'fixture.png');
 execFileSync('python', ['-c', 'from PIL import Image;import sys;Image.new("RGB",(64,48),(50,80,100)).save(sys.argv[1])', png]);
@@ -134,4 +135,99 @@ test('GET rechecks completed local source/candidate versions, never resurrecting
     const saved = JSON.parse(fs.readFileSync(path.join(core.projectDir(f.p.id), done.keyframe_review.receipt), 'utf8'));
     assert.equal(saved.status, 'needs_review', 'original receipt remains historical evidence, not rewritten by GET');
   }
+});
+
+async function readyForReview({ edge = false } = {}) {
+  const f = fixture();
+  if (edge) {
+    const actor = core.Assets.create(f.p.id, { category: 'character', name: 'Partial edge actor', description: 'Visible shoulder and profile' });
+    core.Assets.update(actor.id, { image_path: put(f.p.id, 'assets/edge.png', bytes) });
+    core.Shots.update(f.shot.id, { character_ids: [f.actor.id, actor.id] });
+  }
+  globalThis.__reviewCancelled = false;
+  globalThis.__localGenerate = async (...a) => generated(a[1], a[2], a[3]);
+  await post(f); const state = await settle(f);
+  globalThis.__localRender = async (pid, sid) => ({ first: { gray: put(pid, 'frames/rig/' + sid + '/review-gray.png', bytes) }, meta: { first: { people_in_frame: [] } } });
+  return { ...f, reviewBody: { action: 'review_local', run_id: state.keyframe_review.run_id }, generation: state.keyframe_review };
+}
+
+test('review_local invokes real shared scene/final chain over frozen full image and ALL bound identities, never generates/adopts', async () => {
+  const f = await readyForReview({ edge: true }); const calls = []; let release;
+  globalThis.__localGenerate = async () => assert.fail('review must never generate');
+  globalThis.__localReview = async (ctx, input) => { calls.push(input); if (input.stage === 'scene') await new Promise(r => { release = r; }); return { verdict: 'pass', items: [], failed: [] }; };
+  const before = core.Shots.get(f.shot.id);
+  const start = await post(f, f.reviewBody); assert.equal(start.status, 200);
+  for (let n = 0; !release && n < 100; n++) await new Promise(r => setTimeout(r, 2));
+  assert.equal((await post(f, f.reviewBody)).status, 409);
+  assert.equal((await get(f)).keyframe_review.status, 'reviewing');
+  release(); const done = (await settle(f)).keyframe_review;
+  assert.equal(done.status, 'reviewed'); assert.equal(done.verdict, 'pass'); assert.equal(done.applied, false);
+  assert.equal(calls.length, 2); assert.deepEqual(calls[0].costumes, []);
+  // No projected head centre in metadata: identity must still be supplied.
+  assert.deepEqual(calls[1].costumes.map(c => c.name), ['Actor', 'Partial edge actor']);
+  for (const file of [calls[1].imageAbs, calls[1].grayAbs, calls[1].costumes[0].refAbs]) assert.match(file, /reviews.*references/);
+  assert.match(calls[1].sceneContext, /Actor静立/); assert.match(calls[1].sceneContext, /不是要求所有绑定者入画/);
+  assert.ok(done.review_references.length === 4 && done.reference_integrity.ok);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(core.projectDir(f.p.id), f.generation.receipt), 'utf8')).status, 'needs_review');
+  assert.equal((await post(f, f.reviewBody)).status, 400);
+  const after = core.Shots.get(f.shot.id);
+  for (const key of ['first_frame_path', 'last_frame_path', 'camera_rig']) assert.deepEqual(after[key], before[key]);
+});
+
+test('scene rejection stops final review; strict current costume and candidate version are preflight gates', async () => {
+  const f = await readyForReview(); let calls = 0;
+  globalThis.__localReview = async (ctx, input) => { calls++; assert.equal(input.stage, 'scene'); return { verdict: 'fail', failed: ['door wrong'] }; };
+  await post(f, f.reviewBody); const done = (await settle(f)).keyframe_review;
+  assert.equal(calls, 1); assert.equal(done.verdict, 'fail'); assert.equal(done.final_review, null);
+  for (const kind of ['missing', 'ambiguous', 'stale', 'apply', 'id']) {
+    const f = await readyForReview();
+    if (kind === 'missing') core.Assets.update(f.costume.id, { image_path: '' });
+    if (kind === 'ambiguous') { const c = core.Assets.create(f.p.id, { category: 'costume', parent_id: f.actor.id, name: 'ambiguous' }); getDb().prepare('UPDATE shots SET costume_ids=? WHERE id=?').run(JSON.stringify([f.costume.id, c.id]), f.shot.id); }
+    if (kind === 'stale') fs.appendFileSync(path.join(core.projectDir(f.p.id), f.generation.candidate.rel), 'changed');
+    const response = await post(f, { ...f.reviewBody, ...(kind === 'apply' ? { apply: true } : kind === 'id' ? { run_id: 'foreign' } : {}) });
+    assert.equal(response.status, 400, kind); assert.equal((await get(f)).running, null);
+  }
+});
+
+test('review cancellation and source/reference drift during actual review retain evidence but never pass/adopt', async () => {
+  for (const kind of ['cancel', 'shot', 'identity', 'snapshot']) {
+    const f = await readyForReview(); let calls = 0;
+    globalThis.__localReview = async (ctx, input) => {
+      calls++;
+      if (input.stage === 'final') {
+        if (kind === 'cancel') globalThis.__reviewCancelled = true;
+        if (kind === 'shot') core.Shots.update(f.shot.id, { visual: 'changed source' });
+        if (kind === 'identity') fs.appendFileSync(path.join(core.projectDir(f.p.id), f.costume.image_path), 'changed');
+        if (kind === 'snapshot') fs.appendFileSync(input.costumes[0].refAbs, 'changed');
+      }
+      return { verdict: 'pass', failed: [] };
+    };
+    await post(f, f.reviewBody); const done = (await settle(f)).keyframe_review;
+    assert.equal(calls, 2); assert.equal(done.status, kind === 'cancel' ? 'cancelled' : 'stale'); assert.equal(done.applied, false); assert.equal(done.final_review.verdict, 'pass');
+    assert.ok(fs.existsSync(path.join(core.projectDir(f.p.id), done.receipt)));
+  }
+});
+
+test('final DB failure leaves durable receipt discoverable by GET without unhandled rejection', async () => {
+  const f = await readyForReview(); const original = core.Shots.setRigFields;
+  globalThis.__localReview = async (ctx, input) => {
+    if (input.stage === 'final') core.Shots.setRigFields = () => { throw new Error('simulated repeated DB write failure'); };
+    return { verdict: 'pass', failed: [] };
+  };
+  try {
+    await post(f, f.reviewBody); const done = (await settle(f)).keyframe_review;
+    assert.equal(done.status, 'persistence_error'); assert.equal(done.applied, false); assert.equal(done.usable_for_review, false);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(core.projectDir(f.p.id), done.receipt), 'utf8')).verdict, 'pass');
+  } finally { core.Shots.setRigFields = original; }
+});
+
+test('local generation final DB failure and detached catch repeated failure remain handled', async () => {
+  const f = fixture(); const original = core.Shots.setRigFields;
+  globalThis.__localGenerate = async (...a) => { const out = generated(a[1], a[2], a[3]); core.Shots.setRigFields = () => { throw new Error('database unavailable'); }; return out; };
+  try { await post(f); const done = (await settle(f)).keyframe_review; assert.equal(done.status, 'persistence_error'); assert.equal(done.applied, false); }
+  finally { core.Shots.setRigFields = original; }
+  const { recordLocalTaskError } = await import('../lib/agent/keyframe-local-edit.js');
+  core.Shots.setRigFields = () => { throw new Error('still unavailable'); };
+  try { assert.doesNotThrow(() => recordLocalTaskError(f.p.id, f.shot.id, new Error('result write failed'))); }
+  finally { core.Shots.setRigFields = original; }
 });
