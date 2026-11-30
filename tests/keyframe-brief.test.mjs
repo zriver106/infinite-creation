@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { installGpuGuard, writeTempIcConfig } from './helpers/gpu-guard.mjs';
 installGpuGuard();
-writeTempIcConfig(fs.mkdtempSync(path.join(os.tmpdir(), 'ic-kf-brief-')));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ic-kf-brief-'));
+writeTempIcConfig(tmp);
 globalThis.fetch = async () => { throw new Error('Unexpected network in brief tests'); };
 const { compileKeyframeBrief } = await import('../lib/agent/keyframe-brief.js');
 
@@ -79,4 +81,50 @@ test('invalid inputs reject before brain; no guessed subject or endpoint', async
   for (const change of [{ stage: 'other' }, { which: 'cut-entry' }, { sourceContext: '' }, { sourcePrompt: '' }, { stage: 'person' }, { visibleLiterals: [123] }]) {
     await assert.rejects(compileKeyframeBrief({}, { ...args, ...change }, deps), /关键帧视觉指令编译失败/);
   }
+});
+
+test('compiler actually receives endpoint whitebox bytes, separate from downstream image roles', async () => {
+  const layoutAbs = path.join(tmp, 'layout.png');
+  const bytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aVuoAAAAASUVORK5CYII=', 'base64');
+  fs.writeFileSync(layoutAbs, bytes);
+  let input;
+  const options = { ...args, layoutAbs, imageRoles: { image1: 'identity', image2: 'layout', image3: 'current' } };
+  const out = await compileKeyframeBrief({}, options, {
+    brainChat: async (_cfg, messages) => {
+      assert.match(messages[0].content, /不是本次编译器附图序号/);
+      const blocks = messages[1].content;
+      assert.equal(blocks.length, 2);
+      input = JSON.parse(blocks[0].text);
+      assert.equal(input.imageRoles.image1, 'identity');
+      assert.equal(input.layout.role, 'compiler-layout');
+      assert.equal(blocks[1].image_url.url, 'data:image/png;base64,' + bytes.toString('base64'));
+      return { content: JSON.stringify(valid()) };
+    },
+  });
+  assert.deepEqual(out.evidence.layout, input.layout);
+  assert.equal(input.layout.file, path.resolve(layoutAbs));
+  assert.equal(input.layout.sha256, crypto.createHash('sha256').update(bytes).digest('hex'));
+  assert.equal(input.layout.size, bytes.length);
+  const textOnly = await compileKeyframeBrief({}, args, stub(valid()));
+  assert.notEqual(out.source_hash, textOnly.source_hash);
+  assert.deepEqual(textOnly.evidence, {});
+  fs.appendFileSync(layoutAbs, 'new image bytes');
+  const changed = await compileKeyframeBrief({}, options, stub(valid()));
+  assert.notEqual(out.evidence.layout.sha256, changed.evidence.layout.sha256);
+  assert.notEqual(out.source_hash, changed.source_hash);
+});
+
+test('unreadable or relative layout rejects before brain instead of silently switching to text', async () => {
+  const deps = { brainChat: async () => assert.fail('missing evidence must reject') };
+  for (const layoutAbs of ['layout.png', path.join(tmp, 'missing.png')]) {
+    await assert.rejects(compileKeyframeBrief({}, { ...args, layoutAbs }, deps), /白模证据/);
+  }
+});
+
+test('compiler error keeps bounded concrete evidence reason and cannot accompany a pass', async () => {
+  const error = '首帧机位描述西南角与人物北侧含义不明，需核白模门状态';
+  for (const response of [{ error }, valid({ error })]) {
+    await assert.rejects(compileKeyframeBrief({}, args, stub(response)), (e) => e.message.includes(error));
+  }
+  await assert.rejects(compileKeyframeBrief({}, args, stub({ error: '证'.repeat(3000) })), (e) => e.message.length < 1100);
 });
