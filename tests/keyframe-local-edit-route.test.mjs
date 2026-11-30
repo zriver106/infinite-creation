@@ -288,7 +288,7 @@ test('native pose guide renders the requested endpoint on CPU, crops C, freezes 
   const arrowPixels = JSON.parse(execFileSync('python', ['-c', `from PIL import Image
 import json,sys,math
 im=Image.open(sys.argv[1]).convert('RGB'); full=Image.open(sys.argv[2]).convert('RGB'); a,b=json.loads(sys.argv[3]); x,y=map(math.floor,((a[0]+b[0])/2,(a[1]+b[1])/2))
-print(json.dumps({'near_arrow':any(im.getpixel((i,j))==(255,40,20) for i in range(max(0,x-2),min(im.width,x+3)) for j in range(max(0,y-2),min(im.height,y+3))),'unmodified_full_has_arrow':(255,40,20) in full.getdata()}))`, receipt.cropped.file, receipt.full.file, JSON.stringify(receipt.torso_arrow.context_pixels)], { encoding: 'utf8' }));
+print(json.dumps({'near_arrow':any(im.getpixel((i,j))==(0,220,255) for i in range(max(0,x-2),min(im.width,x+3)) for j in range(max(0,y-2),min(im.height,y+3))),'unmodified_full_has_arrow':(0,220,255) in full.getdata()}))`, receipt.cropped.file, receipt.full.file, JSON.stringify(receipt.torso_arrow.context_pixels)], { encoding: 'utf8' }));
   assert.equal(arrowPixels.near_arrow, true); assert.equal(arrowPixels.unmodified_full_has_arrow, false);
   assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(core.projectDir(f.p.id), receipt.rendered.first.gray))).digest('hex'), receipt.full.sha256);
   assert.deepEqual(result.candidate.reference_roles.map(r => r.role), ['current', 'pose']);
@@ -357,4 +357,27 @@ test('missing/ambiguous/outside torso projection rejects guide without guessing 
     assert.equal(result.status, 'error'); assert.equal(result.applied, false); assert.match(result.error, /投影/);
   }
   globalThis.__poseRender = undefined;
+});
+
+test('pose annotation contrasts with a red chair using a cyan three-pixel line and black five-pixel outline', async () => {
+  const f = fixture(), body = withPose(f);
+  const red = path.join(tmp, 'red-chair.png');
+  execFileSync('python', ['-c', 'from PIL import Image;import sys;Image.new("RGB",(64,48),(255,40,20)).save(sys.argv[1])', red]);
+  const redBytes = fs.readFileSync(red);
+  globalThis.__poseRender = async pid => ({ first: { gray: put(pid, 'frames/red-chair.png', redBytes) },
+    meta: { first: { orientations: [{ role: 'Actor', screen: { torso: { uv: [[12/64,20/48],[28/64,20/48]] } } }] } } });
+  globalThis.__localGenerate = async (...args) => generated(args[1], args[2], args[3]);
+  try {
+    assert.equal((await post(f, body)).status, 200);
+    const result = (await settleCpu(f)).keyframe_review; assert.equal(result.status, 'needs_review', result.error);
+    const receipt = JSON.parse(fs.readFileSync(path.join(core.projectDir(f.p.id), result.pose_guide_receipt), 'utf8'));
+    assert.deepEqual(receipt.torso_arrow.context_pixels, [[8,16],[24,16]], 'projection endpoints stay unchanged');
+    const pixels = JSON.parse(execFileSync('python', ['-c', `from PIL import Image
+import sys,json
+im=Image.open(sys.argv[1]).convert('RGB'); full=Image.open(sys.argv[2]).convert('RGB')
+print(json.dumps({'stripe':[im.getpixel((14,y)) for y in range(13,20)],'tip':im.getpixel((24,16)),'label_white':(255,255,255) in im.crop((0,0,32,12)).getdata(),'original':full.getpixel((18,20))}))`, receipt.cropped.file, receipt.full.file], { encoding: 'utf8' }));
+    assert.deepEqual(pixels.stripe, [[255,40,20],[0,0,0],[0,220,255],[0,220,255],[0,220,255],[0,0,0],[255,40,20]]);
+    assert.deepEqual(pixels.tip, [0,0,0], 'arrowhead has a black outline'); assert.equal(pixels.label_white, true);
+    assert.deepEqual(pixels.original, [255,40,20], 'source chair pixels remain unchanged');
+  } finally { globalThis.__poseRender = undefined; }
 });
