@@ -57,7 +57,9 @@ test('scene semantic pass encodes layout and latent without cuboid hard controls
   assert.equal(wf[12].inputs.denoise, KEYFRAME_DEFAULTS.denoise);
   assert.match(result.prompt, /^Native endpoint action\./);
   assert.match(result.prompt, /不复制方块外形或颜色/);
-  assert.match(result.reference_roles[0].purpose, /fine gestures, anatomical left\/right hands/);
+  assert.match(result.reference_roles[0].purpose, /Neutral arms do not specify hands or contact/);
+  assert.match(result.reference_roles[0].purpose, /Only explicitly validated arm-contact proxies/);
+  assert.match(result.reference_roles[0].purpose, /not proof of fingers, garment quality, head turns or eye gaze/);
 });
 
 test('person pass uses identity/layout/current exact slots and preserves mask/denoise', async () => {
