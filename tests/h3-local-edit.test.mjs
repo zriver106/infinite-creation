@@ -248,3 +248,18 @@ test('protection CPU tool resolves from configured repository ROOT, independent 
     assert.throws(()=>createH3ProtectionMask(spec,path.join(tmp,'missing-tool-mask.png')),/生产运行工具缺失/);
   } finally {process.chdir(cwd);fs.statSync=stat;}
 });
+
+test('authored local pose edit reaches actual h3Render text without a blanket pose lock while preserving unaffected content and pixel scope',async()=>{
+  const instruction='只将指定人物的胸口转向画面右侧，保持座位、其他人物和场景。';
+  const m=doubles();let actualText;
+  const result=await run({prompt:instruction,localEdit:protectedEdit()}, {...m.deps,h3Render:async(job,deps)=>{actualText=job.text;return h3Render(job,deps);}});
+  assert.ok(actualText.startsWith(instruction));
+  assert.match(actualText,/包括指令明确要求的人物姿态改变/);
+  assert.match(actualText,/未明确要求改变的姿势和其他人物保持原样/);
+  assert.match(actualText,/机位、相对构图与场景不变/);
+  assert.doesNotMatch(actualText,/不改人物姿势|保持该视图的姿势/);
+  assert.ok(m.calls.chat[0][1].content.includes(actualText),'real render rewrite receives the same authored contract');
+  assert.deepEqual(result.localEdit.inner,edit.inner);
+  assert.deepEqual(m.calls.workflows[0]['206'].inputs.mask,['208',0]);
+  assert.equal(result.pixel_preservation.ok,true);
+});
