@@ -9,7 +9,6 @@ import { loadConfig } from '@/lib/core/config.js';
 import { getSceneMaster } from '@/lib/core/scene-master.js';
 import { mvDir, loadAccepted, setSiteCheck } from '@/lib/core/scene-mv.js';
 import { startSceneMvJob, SCENE_MV_JOB } from '@/lib/agent/scene-mv.js';
-import { validateMaterialLocalRepair } from '@/lib/core/scene-mv-repair.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,18 +34,9 @@ export async function POST(req, { params }) {
   if (!getSceneMaster(id, sceneId)) return NextResponse.json({ error: '场景母本不存在：' + sceneId }, { status: 400 });
   const j = runningJob(id, sceneId);
   // 站位验收（站位会话交结论）：{ action:'site_check', scene_id, items:[{ id:'overview'|<shot_id>, ok, note }] }。
-  // 单镜材质局部返修：该 item 加 repair:{mode:'material-local',geometry_checked:true,source:{file,size,sha256},cam:{pos,eye,yaw,pitch,lens_mm,roll}}。
   // 过的标验收过（之后才送出片）；退回的带着意见、换一批种子自动重出（重出后又回到待验收）。
   if (body.action === 'site_check') {
     if (!Array.isArray(body.items) || !body.items.length) return NextResponse.json({ error: 'items 要列每张的结论' }, { status: 400 });
-    // Local repair is explicit and single-shot only; ordinary rejection keeps its old behavior.
-    const local = body.items.filter((it) => it.repair != null);
-    if (local.length) {
-      if (body.items.length !== 1 || local[0].ok !== false || local[0].id === 'overview') return NextResponse.json({ error: 'material-local 仅支持一次退回一个单镜，ok 必须为 false' }, { status: 400 });
-      if (j) return NextResponse.json({ error: '这个地点的多视角正在跑，不能开始局部返修', job_id: j.id }, { status: 409 });
-      try { validateMaterialLocalRepair(id, sceneId, local[0].id, local[0].repair, local[0].note); }
-      catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
-    }
     return withWriteContext('POST /api/projects/:id/scene-mv site_check', async () => {
       const r = setSiteCheck(id, sceneId, body.items);
       let rerun = null;
@@ -55,8 +45,7 @@ export async function POST(req, { params }) {
         const shotIds = r.rejected.filter((x) => x.id !== 'overview').map((x) => x.id);
         const notes = Object.fromEntries(r.rejected.map((x) => [x.id, x.note]));
         const ov = r.rejected.some((x) => x.id === 'overview');
-        const repairs = local.length ? { [local[0].id]: local[0].repair } : undefined;
-        const { job_id, done } = startSceneMvJob(id, sceneId, loadConfig(), { shotIds, skipOverview: !ov, plan: false, notes, seedBase: 31, ...(repairs ? { repairs } : {}) });
+        const { job_id, done } = startSceneMvJob(id, sceneId, loadConfig(), { shotIds, skipOverview: !ov, plan: false, notes, seedBase: 31 });
         done.catch(() => {}); rerun = job_id;
       }
       return NextResponse.json({ ...r, rerun });

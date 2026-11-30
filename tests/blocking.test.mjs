@@ -19,30 +19,6 @@ before(async () => {
   SM = await import('../lib/core/scene-mv.js');
 });
 
-test('静态人物的首尾安全入画、画边和出画独立建模，覆盖九种组合', () => {
-  const p = { role: '测试人物', x: 0, y: 5, yaw: 180, pose: 'sit' };
-  const cams = [0, 25, 90].map((yaw) => ({ pos: [0, 0], yaw, lens_mm: 35 }));
-  const states = [0, 1, -1];
-  cams.forEach((c, i) => assert.equal(B.inView(c, p.x, p.y), states[i]));
-  for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
-    const people = B.rigPeopleFromBlocking({ people: [p] }, { first: cams[a], last: cams[b] });
-    for (const [frame, state] of [['first', states[a]], ['last', states[b]]]) {
-      const here = people.filter((x) => !x.only || x.only === frame);
-      assert.equal(here.length, state < 0 ? 0 : 1, `${a}/${b}/${frame}`);
-      if (here.length) {
-        assert.equal(!!here[0].edge, state === 1);
-        assert.equal(!!here[0].offscreen, state === 1);
-        assert.deepEqual([here[0].x, here[0].y, here[0].yaw], [p.x, p.y, p.yaw]);
-      }
-    }
-  }
-  for (let a = 0; a < 3; a++) {
-    const people = B.rigPeopleFromBlocking({ people: [p] }, { first: cams[a] });
-    assert.equal(people.length, states[a] < 0 ? 0 : 1);
-    if (people.length) { assert.equal(people[0].only, undefined); assert.equal(!!people[0].edge, states[a] === 1); }
-  }
-});
-
 // 宴会厅：两张桌 T1（北）、T7（西南），各 4 座
 const M = {
   scene_id: 'X-厅', name: '测试厅', room: { x0: 0, y0: 0, x1: 20, y1: 16, h: 4 },
@@ -145,15 +121,13 @@ test('近邻错座、同点转身和坐立变化分别核对，合法首尾走�
   assert.match(peopleDiff([first, first, last], [first, last]).join(' '), /重复/);
 });
 
-test('成片验收：四项缺项算不过；缺依据或视频明确记录无法执行', async () => {
+test('成片验收：四项（站位、地标、人数、重复）缺项算不过；有空间段的镜才做，抽三帧送视觉模型', async () => {
   const Q = await import('../lib/agent/clip-qa.js');
   assert.equal(Q.normalizeQa({ verdict: 'pass', items: [{ key: 'blocking', ok: true }] }).verdict, 'fail');
   assert.equal(Q.normalizeQa({ items: Q.QA_KEYS.map((k) => ({ key: k, ok: true })) }).verdict, 'pass');
   assert.match(Q.qaPrompt('江澈坐在门边桌，背对镜头'), /江澈坐在门边桌/);
-  const qaPid = core.Projects.create({ name: 'isolated missing QA evidence' }).id;
-  const r = await Q.qaClip({ projectId: qaPid, cfg: {} }, { id: 's1', chapter: '第17章', idx: 1 }, 'x.mp4', 'c1', []);
-  assert.equal(r.verdict, 'unavailable', '缺依据明确记录，不冒充验收通过');
-  assert.equal(r.status, 'unavailable');
+  const r = await Q.qaClip({ projectId: pid, cfg: {} }, { id: 's1', chapter: '第17章', idx: 1 }, 'x.mp4', 'c1', []);
+  assert.equal(r, null, '没有多视角参考（没空间段）的镜不做');
 });
 
 test('站位会话草案格式：座位 / 点位 / 方括号坐标、走位（同镜让位）、空座文本（除 / 全部 / 列举）、每桌总人数扣有名人物', () => {

@@ -150,7 +150,7 @@ test('prepareShotForRender：名字对上 → 正常准备，音色挂上', asyn
   const { p, ctx, mkChar } = mk();
   const a = mkChar('同学男', 'assets/voice/tx.flac');
   const shot = core.Shots.create(p.id, { chapter: '第17章', visual: '举杯', dialogue: '同学男：哈哈，恭喜韩总！' });
-  core.Shots.update(shot.id, { character_ids: [a.id], video_prompt: '__MINIMAX_H3_REF_2__同学男的声音。a man toasts and says <d>[Chinese] 哈哈，恭喜韩总！</d>' });
+  core.Shots.update(shot.id, { character_ids: [a.id], video_prompt: 'a man toasts and says <d>[Chinese] 哈哈，恭喜韩总！</d>' });
   const prepared = await tools.prepareShotForRender(ctx, shot.id, { render: true });
   assert.equal(prepared.references.filter((r) => r.type === 'audio').length, 1);
 });
@@ -159,7 +159,7 @@ test('prepareShotForRender：开口角色挂占位音色 → 不拦但上报告�
   const { p, ctx, reports, mkChar } = mk();
   const a = mkChar('纸袋青年', 'assets/voice/纸袋青年音色_a1占位1118_x.wav');
   const shot = core.Shots.create(p.id, { chapter: '第17章', visual: '递袋', dialogue: '纸袋青年：给。' });
-  core.Shots.update(shot.id, { character_ids: [a.id], video_prompt: '__MINIMAX_H3_REF_2__纸袋青年的声音。a young man hands a bag and says <d>[Chinese] 给。</d>' });
+  core.Shots.update(shot.id, { character_ids: [a.id], video_prompt: 'a young man hands a bag and says <d>[Chinese] 给。</d>' });
   const prepared = await tools.prepareShotForRender(ctx, shot.id, { render: true });
   assert.ok(prepared.prompt);
   assert.ok(reports.some((r) => /占位/.test(r.detail || '')), '必须上报占位音色告警');

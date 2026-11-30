@@ -105,27 +105,6 @@ test('普通提示词任务里 save_shot_visual 被拒；提示词重写存档�
   assert.doesNotMatch(prompt, /save_shot_visual\(shot_id/);
 });
 
-test('visual 保存先验新切点：非法声明不写不占名额，合法修复不被旧 rig 阻止', async () => {
-  const { Shots, Jobs } = core;
-  const { p, a, dir } = setup('vr-cut-save');
-  Shots.update(a.id, { duration: 8, mode: 'reference', camera: 'CUT@3s（旧错误格式）' });
-  Shots.setRigFields(a.id, { camera_rig: { transition: { type: 'continuous' } } });
-  const old = Shots.get(a.id);
-  const job = Jobs.create({ projectId: p.id, type: 'prompt_write', checkpoint: { chapter: '第8章', rewriteShotIds: [a.id], rewriteTarget: 'visual', lockedFieldsMd5: { [a.id]: pwm.lockedFieldsMd5(old) } } });
-  const ctx = ctxOf(p, job.id);
-  pwm._resetPromptWriteSession(); pwm.notePromptWriteToolCall('skill', { name: 'adapt-rules' });
-  for (const patch of [{ visual: '不能把旧错误带入新稿' }, ...['CUT@3s（坏格式）', 'CUT@8s · 尾端', 'CUT@3s CUT@4s', 'MOVE CUT@3s'].map(camera => ({ camera }))]) {
-    await assert.rejects(pwm.runPromptWriteExtraTool(ctx, 'save_shot_visual', { shot_id: a.id, ...patch }), /保存被拒.*CUT/);
-    assert.deepEqual(Shots.get(a.id), old);
-    assert.equal(fs.existsSync(path.join(dir, 'prompt_history.jsonl')), false, '拒绝在存档和写入之前');
-  }
-  const result = JSON.parse(await pwm.runPromptWriteExtraTool(ctx, 'save_shot_visual', { shot_id: a.id, camera: 'CUT@3s · 两段固定机位' }));
-  assert.equal(result.saved, true);
-  assert.equal(pwm.lockedFieldsMd5(Shots.get(a.id)), pwm.lockedFieldsMd5(old));
-  assert.deepEqual(Shots.get(a.id).camera_rig, old.camera_rig, '源文修复不代改旧机位');
-  assert.equal(fs.readFileSync(path.join(dir, 'prompt_history.jsonl'), 'utf8').trim().split('\n').length, 1);
-});
-
 test('refs：角色描述按本镜绑定的服装资产写（去掉登记字段）；没绑服装用人物主图描述', async () => {
   const { Assets, Shots } = core;
   const { p, a, chr } = setup('vr-refs');

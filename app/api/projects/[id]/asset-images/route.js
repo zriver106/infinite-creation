@@ -10,7 +10,6 @@
 // POST { action: 'approve', asset_id, reason, step? } → 人工审过：停住的这一格人工判过（记人工审核记录），接着下一格 / 拼板 / 写回
 // POST { action: 'set_d', ..., from_version }   → D 取本张旧版本（只改局部重出时）
 // POST { action: 'return', asset_id, note, step? } → 人工退回：在原线程出 rN+1（step 是 A/B/C/D 或空）
-// POST { action: 'relayout_person', asset_id, source, panels, reason } → 已停止人物候选仅重排版面，再整板复审
 // POST { action: 'set_d', asset_id, from_asset_id } → 人工指定 D：取同地点那张已定稿 _MV 的 D 格，A/B/C 都审过就拼板写回
 // POST { action: 'revoke', asset_id, reason }  → 撤图：恢复上一版（没有就清空），这一行标需人工
 // POST { action: 'broadcast', text }           → 口径变了，给每个线程发一句「之前的 X 作废，以本条为准」
@@ -19,7 +18,7 @@ import { Projects, withWriteContext } from '@/lib/core/index.js';
 import { loadWork, staleRows, threadsOf, rowsWithStatus, THREADS_KEY } from '@/lib/core/asset-image-work.js';
 import { h3Threads, amAlso } from '@/lib/core/h3-thread.js';
 import { getLocations } from '@/lib/core/locations.js';
-import { setRunning, ensureLoop, tick, summary, broadcast, revokeImage, setManualD, manualReturn, manualApprove, reReview, cancelInflight, relayoutPerson, configureUiMaster } from '@/lib/agent/asset-image.js';
+import { setRunning, ensureLoop, tick, summary, broadcast, revokeImage, setManualD, manualReturn, manualApprove, reReview, cancelInflight } from '@/lib/agent/asset-image.js';
 
 export const dynamic = 'force-dynamic';
 const LANES = ['person', 'scene', 'prop'];
@@ -40,9 +39,6 @@ export async function POST(req, { params }) {
   if (!Projects.get(id)) return NextResponse.json({ error: '项目不存在' }, { status: 404 });
   const body = await req.json().catch(() => ({}));
   const action = String(body.action || '');
-  if (action === 'configure_ui_master') {
-    try { return NextResponse.json(await withWriteContext('POST asset-images configure_ui_master', () => configureUiMaster(id, String(body.asset_id || ''), body.spec))); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
-  }
   if (action === 'plan') return NextResponse.json({ rows: staleRows(id) });
   if (action === 'threads') {
     const t = Array.isArray(body.threads) ? body.threads : null;
@@ -72,9 +68,6 @@ export async function POST(req, { params }) {
   if (action === 'return') {
     try { return NextResponse.json(await manualReturn(id, String(body.asset_id || ''), { note: String(body.note || ''), step: String(body.step || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
-  if (action === 'relayout_person') {
-    try { return NextResponse.json(await relayoutPerson(id, String(body.asset_id || ''), { source: body.source, panels: body.panels, reason: String(body.reason || ''), background: body.background || 'white' })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
-  }
   if (action === 'set_d') {
     try { return NextResponse.json(await setManualD(id, String(body.asset_id || ''), String(body.from_asset_id || ''), undefined, { fromVersion: String(body.from_version || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
@@ -88,5 +81,5 @@ export async function POST(req, { params }) {
     if (!text) return NextResponse.json({ error: 'broadcast 要给 text（例：之前的「国漫」段作废，以本条为准）' }, { status: 400 });
     return NextResponse.json({ sent: await broadcast(id, text) });
   }
-  return NextResponse.json({ error: 'action 只能是 plan / threads / start / pause / tick / broadcast / revoke / set_d / return / relayout_person / approve / rereview / cancel' }, { status: 400 });
+  return NextResponse.json({ error: 'action 只能是 plan / threads / start / pause / tick / broadcast / revoke / set_d / return / approve / rereview / cancel' }, { status: 400 });
 }

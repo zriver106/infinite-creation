@@ -39,61 +39,6 @@ const RIG_OK = {
   expect: [{ at: [7, 1], side: 'left', in: 'both', note: '经理室' }, { at: [4, 6], side: 'behind', in: 'both', note: '北窗' }],
 };
 
-test('人物头部视线遮挡按三维代理检测，换角/俯拍可解，提示不冒充图像验收', () => {
-  const people = [{ role: '近处人物', x: 4.78, y: 2.58, yaw: 288, pose: 'sit' }, { role: '远处人物', x: 4.78, y: 3.42, yaw: 252, pose: 'sit' }];
-  const cam = { pos: [4.65, .35], eye: 1.28, yaw: 349, pitch: -3, lens_mm: 35 };
-  assert.deepEqual(CR.personOcclusions(cam, people), [{ role: '远处人物', by: ['近处人物'] }]);
-  assert.deepEqual(CR.personOcclusions({ ...cam, pos: [6, 3], yaw: 270 }, people), []);
-  assert.deepEqual(CR.personOcclusions({ ...cam, eye: 2.5, pitch: -30 }, people), []);
-  assert.deepEqual(CR.personOcclusions(cam, [people[0], { ...people[1], offscreen: true }]), []);
-  const M = { room: { x0: 0, y0: 0, x1: 8, y1: 6, h: 3 } };
-  const v = CR.validateRig(M, { first: cam, people });
-  assert.equal(v.ok, true, '代理风险只提示，不增加硬拦');
-  assert.equal(v.occlusions.length, 1); assert.match(v.warnings.join(''), /远处人物.*近处人物.*遮挡/);
-  assert.deepEqual(CR.validateRig(M, { first: cam, people: people.map((p) => ({ ...p, only: 'last' })) }).occlusions, []);
-});
-
-test('规划把必要人物的遮挡反馈给模型，保留原站位重新选机位', async () => {
-  const project = core.Projects.create({ name: 'occlusion-feedback', auto_script: false });
-  const scene = core.Assets.create(project.id, { category: 'scene', name: '测试厅' });
-  const chars = ['近处人物', '远处人物'].map((name) => core.Assets.create(project.id, { category: 'character', name }));
-  const dir = SM.sceneMasterDir(project.id); fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'T-可见性.json'), JSON.stringify({ scene_id: 'T-可见性', room: { x0: 0, y0: 0, x1: 8, y1: 6, h: 3 }, asset_ids: [scene.id] }));
-  const shot = core.Shots.create(project.id, { chapter: '测试章', idx: 1, scene_ids: [scene.id], character_ids: chars.map((x) => x.id), visual: '两人同框交谈' });
-  const people = [{ role: '近处人物', x: 4.78, y: 2.58, yaw: 288, pose: 'sit' }, { role: '远处人物', x: 4.78, y: 3.42, yaw: 252, pose: 'sit' }];
-  let calls = 0;
-  const result = await RIG.planRig({ projectId: project.id, cfg: { generation: { leadInAuto: false } } }, shot.id, { brainChat: async (_, msgs) => {
-    calls++;
-    if (calls === 2) assert.match(msgs.at(-1).content, /远处人物.*近处人物.*遮挡/);
-    const first = calls === 1 ? { pos: [4.65, .35], eye: 1.28, yaw: 349, lens_mm: 35 } : { pos: [6, 3], eye: 1.28, yaw: 270, lens_mm: 35 };
-    return { content: JSON.stringify({ scene_id: 'T-可见性', first, last: null, people }) };
-  } });
-  assert.equal(calls, 2); assert.equal(result.validation.ok, true); assert.deepEqual(result.validation.occlusions, []);
-  assert.deepEqual(result.rig.people, people);
-  assert.equal(result.rig.planning_review_needed, false);
-  let repeats = 0;
-  const unresolved = await RIG.planRig({ projectId: project.id, cfg: { generation: { leadInAuto: false } } }, shot.id, { brainChat: async () => {
-    repeats++;
-    return { content: JSON.stringify({ scene_id: 'T-可见性', first: { pos: [4.65, .35], eye: 1.28, yaw: 349, lens_mm: 35 }, people }) };
-  } });
-  assert.equal(repeats, 3); assert.equal(unresolved.validation.ok, true, '不改变硬校验语义');
-  assert.equal(unresolved.rig.planning_review_needed, true); assert.match(unresolved.rig.planning_feedback.join(''), /遮挡/);
-});
-
-test('expect逐帧入画要求不因方向相同或另一帧安全而消失', () => {
-  const cam = { pos: [2, 0.5], eye: 1.4, yaw: 10, lens_mm: 35 };
-  const M = { room: { x0: 0, y0: 0, x1: 8, y1: 8, h: 3 } };
-  const rig = { first: cam, last: { ...cam, yaw: 25 }, people: [
-    { role: '对话人物', x: 2, y: 5.5, pose: 'sit', only: 'first' },
-    { role: '对话人物', x: 2, y: 5.5, pose: 'sit', only: 'last', edge: true, offscreen: true },
-  ], expect: [{ at: [2, 5.5], side: 'left', in: 'both', note: '对话人物' }] };
-  const v = CR.validateRig(M, rig);
-  assert.equal(v.ok, true, v.errors.join('；'));
-  assert.deepEqual(v.expect_visibility, [{ frame: 'last', at: [2, 5.5], note: '对话人物' }]);
-  assert.deepEqual(CR.validateRig(M, { ...rig, expect: [{ ...rig.expect[0], in: 'first' }] }).expect_visibility, []);
-  assert.deepEqual(CR.validateRig(M, { ...rig, expect: [{ at: [2, -1], side: 'behind', in: 'both', note: '身后墙' }] }).expect_visibility, []);
-});
-
 test('机位校验：合格机位过；卡在桌子里、首尾差太远、画左画右反了都拦', () => {
   const v = CR.validateRig(MASTER, RIG_OK);
   assert.equal(v.ok, true, v.errors.join('；'));
@@ -186,8 +131,6 @@ test('整条编排（GPU / LLM 替身）：审过挂首尾帧槽位；承接 22 
   core.Shots.setRigFields(s1.id, { camera_rig: { ...RIG_OK, last: { ...RIG_OK.first } } });   // s1 不动的镜：尾机位 = 首机位，s2 承接后首机位接得上
   const made = [];
   const deps = {
-    compileKeyframeBrief: async (_ctx, input) => ({ prompt: input.sourcePrompt, source_hash: 'mock-brief-source' }),
-    reviewSceneKeyframe: async () => ({ verdict: 'pass', failed: [] }),
     renderRig: async (pid, sid, rig) => {
       const out = { dir: 'frames/rig/' + sid, meta: { first: { size: [1280, 720], people_in_frame: [] }, last: { size: [1280, 720], people_in_frame: [] } } };
       for (const k of ['first', 'last']) {
