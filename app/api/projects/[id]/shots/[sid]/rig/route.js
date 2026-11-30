@@ -4,6 +4,7 @@
 //   POST { action: 'plan' }                            LLM 落机位（读镜头说明 + 场景母本），校验不过重写一次
 //   POST { action: 'run', engine?: 'qwen'|'h3'|'h3-scene', seeds?: [7,11], apply?: true } 显式选引擎；默认 qwen，不自动回退
 //   POST { action:'local_edit', which, source, prompt, localEdit, seed, identity_role?, pose_guide_role? } 单候选待审，拒绝采用；pose仅当前端点CPU粗模
+//     source_which:'first', which:'last' 仅从当前采用首帧按显式source_sha256派生完全同机尾帧；其余路径不变
 //   POST { action:'review_local', run_id } 现有局部候选整帧场景+全部身份复核，不生成、不采用
 import { NextResponse } from 'next/server';
 import { Shots, withWriteContext } from '@/lib/core/index.js';

@@ -381,3 +381,88 @@ print(json.dumps({'stripe':[im.getpixel((14,y)) for y in range(13,20)],'tip':im.
     assert.deepEqual(pixels.original, [255,40,20], 'source chair pixels remain unchanged');
   } finally { globalThis.__poseRender = undefined; }
 });
+
+function adoptedFirstToLast(f) {
+  const rig = JSON.parse(core.Shots.get(f.shot.id).camera_rig);
+  rig.first.desc = 'FIRST: right hand against cup';
+  rig.last = { ...rig.first, desc: 'LAST: right hand rests on table edge; cup stays on tabletop' };
+  core.Shots.setRigFields(f.shot.id, { camera_rig: rig });
+  core.Shots.setFrameAnchor(f.shot.id, { first_frame_path: f.source, first_frame_source: 'upload' });
+  return { ...f.body, source_which: 'first', which: 'last', source_sha256: crypto.createHash('sha256').update(bytes).digest('hex') };
+}
+
+test('adopted first derives a separate same-camera last candidate, then reviews the LAST state without inheriting first pass', async () => {
+  const f = fixture(), body = adoptedFirstToLast(f); let call; const reviews = [];
+  const before = core.Shots.get(f.shot.id);
+  globalThis.__localGenerate = async (...args) => { call = args; return generated(args[1], args[2], args[3]); };
+  assert.equal((await post(f, body)).status, 200);
+  const result = (await settle(f)).keyframe_review;
+  assert.equal(call[3], 'last'); assert.equal(call[5].init, path.join(core.projectDir(f.p.id), f.source));
+  assert.equal(result.status, 'needs_review'); assert.equal(result.source_which, 'first'); assert.equal(result.which, 'last');
+  assert.equal(result.derivation.adopted_first.file, f.source); assert.equal(result.derivation.adopted_first.sha256, body.source_sha256);
+  assert.equal(result.derivation.same_camera.exact, true); assert.deepEqual(result.derivation.same_camera.first, result.derivation.same_camera.last);
+  assert.equal(result.derivation.same_camera.desc_compared, false); assert.match(result.candidate.rel, /\/last_h3_new_/);
+  assert.equal(result.applied, false); assert.equal(result.legacy, undefined);
+  const stored = JSON.parse(fs.readFileSync(path.join(core.projectDir(f.p.id), result.receipt), 'utf8'));
+  assert.deepEqual(stored.derivation, result.derivation);
+  globalThis.__localRender = async (pid, sid) => ({ first: { gray: put(pid, 'frames/rig/' + sid + '/first-review.png', bytes) },
+    last: { gray: put(pid, 'frames/rig/' + sid + '/last-review.png', bytes) }, meta: { first: {}, last: {} } });
+  globalThis.__localReview = async (_ctx, input) => { reviews.push(input); return { verdict: 'pass', items: [], failed: [] }; };
+  globalThis.__reviewCancelled = false;
+  assert.equal((await post(f, { action: 'review_local', run_id: result.run_id })).status, 200);
+  const reviewed = (await settle(f)).keyframe_review;
+  assert.equal(reviewed.status, 'reviewed'); assert.equal(reviewed.applied, false);
+  assert.deepEqual(reviews.map(r => r.stage), ['scene', 'final']);
+  assert.ok(reviews.every(r => r.which === 'last' && r.sceneContext.includes('当前端点说明：LAST:')));
+  assert.equal(core.Shots.get(f.shot.id).first_frame_path, before.first_frame_path);
+  assert.equal(core.Shots.get(f.shot.id).last_frame_path, before.last_frame_path);
+  assert.ok(fs.existsSync(path.join(core.projectDir(f.p.id), f.source)), 'first source was neither renamed nor replaced');
+});
+
+test('first-to-last rejects unadopted/other adopted source, wrong source_which, missing SHA and camera mismatch', async () => {
+  globalThis.__localGenerate = async () => assert.fail('invalid derivation cannot generate');
+  for (const kind of ['unadopted', 'other', 'source-last', 'source-empty', 'reverse', 'no-sha', 'bad-sha', 'eye', 'yaw', 'pitch', 'roll', 'lens_mm', 'pos', 'missing-camera']) {
+    const f = fixture(), body = adoptedFirstToLast(f);
+    if (kind === 'unadopted') core.Shots.setFrameAnchor(f.shot.id, { first_frame_path: '' });
+    else if (kind === 'other') core.Shots.setFrameAnchor(f.shot.id, { first_frame_path: put(f.p.id, 'frames/rig/' + f.shot.id + '/cand/first_other.png', bytes) });
+    else if (kind === 'source-last') body.source_which = 'last';
+    else if (kind === 'source-empty') body.source_which = '';
+    else if (kind === 'reverse') body.which = 'first';
+    else if (kind === 'no-sha') delete body.source_sha256;
+    else if (kind === 'bad-sha') body.source_sha256 = '0'.repeat(64);
+    else {
+      // Use MOVE so this specifically exercises exact derived-camera checking,
+      // rather than merely the existing FIXED mismatch validator.
+      core.Shots.update(f.shot.id, { camera: 'MOVE' });
+      const rig = JSON.parse(core.Shots.get(f.shot.id).camera_rig);
+      if (kind === 'pos') rig.last.pos = [rig.first.pos[0] + .000001, rig.first.pos[1]];
+      else if (kind === 'missing-camera') delete rig.last.eye;
+      else rig.last[kind] = (rig.first[kind] || 0) + .000001;
+      core.Shots.setRigFields(f.shot.id, { camera_rig: rig });
+    }
+    const response = await post(f, body); assert.equal(response.status, 400, kind + ': ' + JSON.stringify(await response.json()));
+    assert.equal((await get(f)).keyframe_review.verdict, 'pass');
+  }
+});
+
+test('changing adopted first during generation or review makes a derived last stale; old same-end calls remain unchanged', async () => {
+  for (const stage of ['generation', 'review', 'get']) {
+    const f = fixture(), body = adoptedFirstToLast(f);
+    const change = () => core.Shots.setFrameAnchor(f.shot.id, { first_frame_path: put(f.p.id, 'frames/rig/' + f.shot.id + '/cand/first_reselected.png', bytes) });
+    globalThis.__localGenerate = async (...args) => { if (stage === 'generation') change(); return generated(args[1], args[2], args[3]); };
+    assert.equal((await post(f, body)).status, 200);
+    const result = (await settle(f)).keyframe_review;
+    if (stage === 'generation') { assert.equal(result.status, 'stale'); assert.equal(result.usable_for_review, false); continue; }
+    assert.equal(result.status, 'needs_review');
+    if (stage === 'get') { change(); assert.equal((await get(f)).keyframe_review.status, 'stale'); continue; }
+    globalThis.__localReview = async () => { change(); return { verdict: 'pass', items: [], failed: [] }; };
+    assert.equal((await post(f, { action: 'review_local', run_id: result.run_id })).status, 200);
+    const reviewed = (await settle(f)).keyframe_review;
+    assert.notEqual(reviewed.verdict, 'pass'); assert.equal(reviewed.applied, false); assert.equal(reviewed.usable_for_review, false);
+  }
+  const legacy = fixture();
+  globalThis.__localGenerate = async (...args) => generated(args[1], args[2], args[3]);
+  assert.equal((await post(legacy)).status, 200);
+  const done = (await settle(legacy)).keyframe_review;
+  assert.equal(done.status, 'needs_review'); assert.equal(Object.hasOwn(done, 'source_which'), false); assert.equal(Object.hasOwn(done, 'derivation'), false);
+});
