@@ -28,3 +28,16 @@ test('final review checks identity and cumulative degradation while scene remain
  const scene=reviewPrompt({which:'first',stage:'scene'});
  assert.match(scene,/不因未绑定脸退回/);assert.doesNotMatch(scene,/每名具名人物按上述姓名对应的定妆图核/);
 });
+
+test('scene and final review distinguish proxy head visibility from real foreground occlusion without excusing confirmed errors',()=>{
+ for(const stage of ['scene','final']) {
+  const prompt=reviewPrompt({which:'first',stage});
+  assert.match(prompt,/世界占员、座位和总人数不得增减/);
+  assert.match(prompt,/代理头盒露边或头中心入画不等于真人必露/);
+  assert.match(prompt,/前景真实头发、头姿及前后深度/);
+  assert.match(prompt,/源文要求可读而未读清/);
+  assert.match(prompt,/明确无遮挡的应在位置为空/);
+  assert.match(prompt,/无法判定的写不确定，不据此补头或移动人物/);
+  assert.match(prompt,/不豁免已确认的移位、数量错误或无依据新增人物/);
+ }
+});

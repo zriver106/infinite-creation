@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { installGpuGuard, writeTempIcConfig } from './helpers/gpu-guard.mjs';
-import { validateH3LocalEdit } from '../lib/core/h3-local-edit.js';
+import { validateH3LocalEdit, createH3ProtectionMask, verifyH3LocalPixels } from '../lib/core/h3-local-edit.js';
 installGpuGuard();
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ic-local-edit-'));
 writeTempIcConfig(tmp); process.env.IC_MEDIA_DIR = path.join(tmp, 'projects');
@@ -134,4 +135,103 @@ print('native CPU composite: zero changed pixels outside inner')
 `;
   const output = execFileSync(python, ['-X', 'utf8', '-c', script, comfy], { encoding: 'utf8', timeout: 30000, env: { ...process.env, CUDA_VISIBLE_DEVICES: '', PYTORCH_ENABLE_MPS_FALLBACK: '1' } });
   assert.match(output, /zero changed pixels outside inner/);
+});
+
+const sourceSha = () => crypto.createHash('sha256').update(fs.readFileSync(source)).digest('hex');
+const protectedEdit = () => ({ ...edit, protection: { source_sha256: sourceSha(), polygons: [[[19,17],[23,17],[23,22],[19,22]]] } });
+
+test('protected local workflow binds source SHA, freezes a red-channel composite-only mask after feather, preserves model slots', async () => {
+  const m = doubles(); const result = await run({ localEdit: protectedEdit(), refAbs: [identity] }, m.deps);
+  const wf = m.calls.workflows[0], mask = result.protection_mask;
+  assert.deepEqual(result.reference_roles.map(r => r.slot), ['image1','image2','composite_mask']);
+  assert.deepEqual(wf['32'].inputs['images.image_1'], ['201',0]); assert.deepEqual(wf['32'].inputs['images.image_2'], ['102',0]);
+  assert.equal(wf['32'].inputs['images.image_3'], undefined);
+  assert.deepEqual(wf['207'], { class_type:'LoadImageMask', inputs:{image:mask.uploaded_name,channel:'red'} });
+  assert.deepEqual(wf['208'], { class_type:'MaskComposite', inputs:{destination:['205',0],source:['207',0],x:0,y:0,operation:'subtract'} });
+  assert.deepEqual(wf['206'].inputs.mask,['208',0]);
+  assert.equal(m.calls.uploads[2].file,mask.snapshot); assert.notEqual(mask.source,mask.snapshot);
+  assert.equal(mask.width,edit.inner.width); assert.equal(mask.height,edit.inner.height); assert.ok(mask.protected_pixels_in_inner>0);
+  assert.equal(mask.sha256,crypto.createHash('sha256').update(fs.readFileSync(mask.snapshot)).digest('hex'));
+  assert.equal(result.pixel_preservation.ok,true); assert.equal(result.pixel_preservation.protected_changed_pixels,0);
+  assert.equal(result.pixel_preservation.outside_inner_changed_pixels,0);
+  assert.equal(result.reference_integrity.ok,true);
+});
+
+test('invalid polygon/SHA and entirely protected region fail before brain or GPU',async()=>{
+  const good=protectedEdit();
+  const bad=[{}, {...good.protection,source_sha256:'0'.repeat(64)}, {...good.protection,polygons:[]},
+    {...good.protection,polygons:[[[18,16],[20,16]]]}, {...good.protection,polygons:[[[18,16],[20.1,16],[20,20]]]},
+    {...good.protection,polygons:[[[18,16],[64,16],[20,20]]]}, {...good.protection,polygons:[[[18,16],[20,16],[22,16]]]},
+    {...good.protection,polygons:[[[18,16],[24,24],[18,24],[24,16],[25,20]]]},
+    {...good.protection,polygons:[[[18,16],[24,16],[24,24],[18,16]]]},
+    {...good.protection,polygons:[[[0,0],[3,0],[3,3],[0,3]]]},
+    {...good.protection,polygons:[[[18,16],[28,16],[28,28],[18,28]]]}];
+  for(const protection of bad) await assert.rejects(run({localEdit:{...edit,protection}},doubles({chat:async()=>assert.fail('invalid protection reached brain')}).deps));
+});
+
+test('frozen protection mask drift is rejected before submission or marked unusable after queued generation',async()=>{
+  const changedUpload=doubles({uploadTaskInput:async(_cfg,file,name)=>{if(name.endsWith('_protection.png'))fs.appendFileSync(file,'changed');return name;}});
+  await assert.rejects(run({localEdit:protectedEdit()},changedUpload.deps),/保护mask.*变化/);
+  let snapshotBytes;
+  const changedQueued=doubles({generateTask:async(_cfg,wf)=>{
+    const upload=changedQueued.calls.uploads.find(r=>r.name===wf['207'].inputs.image);
+    snapshotBytes=fs.readFileSync(upload.file);
+    fs.writeFileSync(upload.file.replace('.snapshot.png',''),bytes);
+    assert.deepEqual(fs.readFileSync(upload.file),snapshotBytes,'backend re-upload must read frozen snapshot');
+    return {outputs:[{filename:'out.png'}]};
+  }});
+  const result=await run({localEdit:protectedEdit()},changedQueued.deps);
+  assert.equal(result.reference_integrity.ok,false);assert.equal(result.pixel_preservation.ok,true);
+});
+
+test('runtime decoded-pixel verification rejects changed protected pixels and outside-inner pixels',async()=>{
+  for(const point of [[20,19],[0,0]]) {
+    const file=path.join(tmp,'changed-'+point.join('-')+'.png');
+    execFileSync('python',['-c','from PIL import Image;import sys;im=Image.open(sys.argv[1]);im.putpixel((int(sys.argv[3]),int(sys.argv[4])),(200,0,0));im.save(sys.argv[2])',source,file,...point.map(String)]);
+    await assert.rejects(run({localEdit:protectedEdit()},doubles({downloadTaskOutput:async()=>fs.readFileSync(file)}).deps),/保护区或inner外像素变化/);
+  }
+});
+
+test('native CPU red mask subtraction preserves polygon including feather edge plus every pixel outside inner', (t) => {
+  const comfy=process.env.IC_COMFY_ROOT||path.resolve('..','ComfyUI');
+  const python=path.join(comfy,'.venv','Scripts','python.exe');
+  if(!fs.existsSync(python))return t.skip('local Comfy CPU Python not installed');
+  const input={...protectedEdit(),protection:{source_sha256:sourceSha(),polygons:[[[18,16],[22,16],[22,20],[20,18],[18,20]],[[25,24],[29,24],[29,30],[25,30]]]}};
+  const spec=validateH3LocalEdit(input,{width:64,height:48,sha256:sourceSha()});
+  const maskFile=path.join(tmp,'cpu-protection.png'); createH3ProtectionMask(spec,maskFile);
+  const output=path.join(tmp,'cpu-composite.png');
+  const script=`import ast,sys,types,torch,numpy as np,json
+from pathlib import Path
+from PIL import Image,ImageDraw
+root=Path(sys.argv[1]);spec=json.loads(sys.argv[4])
+IO=types.SimpleNamespace(ComfyNode=object,NodeOutput=lambda x:(x,))
+comfy=types.SimpleNamespace(utils=types.SimpleNamespace(repeat_to_batch_size=lambda x,n:x),model_management=types.SimpleNamespace(intermediate_device=lambda:torch.device('cpu')))
+class LoadImage:
+ def load_image(self,file):
+  im=torch.from_numpy(np.array(Image.open(file).convert('RGB')).astype(np.float32)/255).unsqueeze(0)
+  return im,torch.zeros(im.shape[:3])
+scope={'torch':torch,'IO':IO,'comfy':comfy,'LoadImage':LoadImage}
+def load(file,names):
+ tree=ast.parse((root/file).read_text(encoding='utf-8-sig'));selected=[n for n in tree.body if isinstance(n,(ast.ClassDef,ast.FunctionDef)) and n.name in names];assert len(selected)==len(names)
+ exec(compile(ast.Module(body=selected,type_ignores=[]),str(file),'exec'),scope)
+load('node_helpers.py',['image_alpha_fix']);scope['node_helpers']=types.SimpleNamespace(image_alpha_fix=scope['image_alpha_fix'])
+load('nodes.py',['LoadImageMask'])
+load('comfy_extras/nodes_mask.py',['composite','ImageCompositeMasked','SolidMask','FeatherMask','MaskComposite'])
+original=torch.from_numpy(np.array(Image.open(sys.argv[5]).convert('RGB')).astype(np.float32)/255).unsqueeze(0);before=original.clone()
+mask=scope['SolidMask'].execute(1,10,12)[0];mask=scope['FeatherMask'].execute(mask,2,2,2,2)[0]
+protection=scope['LoadImageMask']().load_image_mask(sys.argv[2],'red')[0]
+mask=scope['MaskComposite'].execute(mask,protection,0,0,'subtract')[0]
+assert torch.count_nonzero(mask[protection==1])==0
+changed=torch.full((1,12,10,3),.93,device='cpu')
+result=scope['ImageCompositeMasked'].execute(original,changed,18,16,False,mask)[0]
+full=Image.new('L',(64,48),0);draw=ImageDraw.Draw(full)
+for p in spec['protection']['polygons']:draw.polygon([tuple(q) for q in p],fill=255)
+protected=torch.from_numpy(np.array(full)>0);outside=torch.ones((48,64),dtype=torch.bool);outside[16:28,18:28]=False
+assert torch.equal(original,before)
+assert torch.equal(result[:,protected,:],before[:,protected,:]);assert torch.equal(result[:,outside,:],before[:,outside,:])
+assert not torch.equal(result,before)
+Image.fromarray(np.clip(255*result[0].numpy(),0,255).astype(np.uint8)).save(sys.argv[3])
+print('native protected and outside-inner pixels unchanged')`;
+  assert.match(execFileSync(python,['-X','utf8','-c',script,comfy,maskFile,output,JSON.stringify(spec),source],{encoding:'utf8',timeout:30000,env:{...process.env,CUDA_VISIBLE_DEVICES:''}}),/unchanged/);
+  assert.equal(verifyH3LocalPixels(spec,source,output).ok,true);
 });

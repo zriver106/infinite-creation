@@ -231,3 +231,13 @@ test('local generation final DB failure and detached catch repeated failure rema
   try { assert.doesNotThrow(() => recordLocalTaskError(f.p.id, f.shot.id, new Error('result write failed'))); }
   finally { core.Shots.setRigFields = original; }
 });
+
+test('native local_edit passes SHA-bound protection unchanged and rejects wrong author source SHA before task', async()=>{
+  const f=fixture();const sha=crypto.createHash('sha256').update(bytes).digest('hex');
+  const protection={source_sha256:sha,polygons:[[[10,10],[15,10],[15,15],[10,15]]]};let supplied;
+  globalThis.__localGenerate=async(...args)=>{supplied=args[5].localEdit.protection;return generated(args[1],args[2],args[3]);};
+  const bad=await post(f,{...f.body,localEdit:{...edit,protection:{...protection,source_sha256:'0'.repeat(64)}}});
+  assert.equal(bad.status,400);assert.equal(supplied,undefined);assert.equal((await get(f)).keyframe_review.verdict,'pass');
+  assert.equal((await post(f,{...f.body,localEdit:{...edit,protection}})).status,200);await settle(f);
+  assert.deepEqual(supplied,protection);
+});
