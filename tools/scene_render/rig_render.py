@@ -39,7 +39,7 @@ def person_box(x, y, compass, x0, y0, z0, x1, y1, z1, colors):
             for vertices, color in box(x0, y0, z0, x1, y1, z1, colors)]
 
 
-def seated(x, y, compass, col, arms=True):
+def seated(x, y, compass, col, arms=True, posed_sides=()):
     def part(*args): return person_box(x, y, compass, *args)
     f = part(-0.2, -0.2, 0.45, 0.2, 0.2, 0.62, {'side': (60, 60, 70)})
     f += part(-0.21, -0.18, 0.62, 0.21, 0.08, 1.12, {'side': col})
@@ -49,11 +49,12 @@ def seated(x, y, compass, col, arms=True):
     if arms:   # 主角不加：躯干框＋小臂在线稿里像一台显示器
         for sgn in (-1, 1):
             sx = -0.17 * sgn
+            if ('left' if sx < 0 else 'right') in posed_sides: continue
             f += part(sx - 0.05, -0.10, 0.74, sx + 0.05, 0.42, 0.84, {'side': col})
     return f
 
 
-def standing(x, y, compass, col):
+def standing(x, y, compass, col, posed_sides=()):
     def part(*args): return person_box(x, y, compass, *args)
     f = []
     for sgn in (-1, 1):
@@ -62,6 +63,7 @@ def standing(x, y, compass, col):
     f += part(-0.22, -0.14, 0.92, 0.22, 0.14, 1.5, {'side': col})
     for sgn in (-1, 1):
         ax = -0.27 * sgn
+        if ('left' if ax < 0 else 'right') in posed_sides: continue
         f += part(ax - 0.05, -0.05, 0.85, ax + 0.05, 0.05, 1.45, {'side': col})
     f += part(-0.1, -0.11, 1.52, 0.1, 0.11, 1.76, {'side': SKIN, 's': HAIR, 'top': HAIR})
     f += part(-0.025, 0.105, 1.6, 0.025, 0.155, 1.67, {'side': SKIN})
@@ -116,7 +118,18 @@ def ref_colors(ref):
         return None, None
 
 
-def person_faces(p):
+def limb_segment(a, b, radius, color):
+    """Coarse oriented cuboid; no fingers or camera-dependent hand swap."""
+    a = np.asarray(a, float); b = np.asarray(b, float); axis = b - a
+    axis /= np.linalg.norm(axis)
+    cross = np.array([0., 0., 1.]) if abs(axis[2]) < .9 else np.array([1., 0., 0.])
+    u = np.cross(axis, cross); u = u / np.linalg.norm(u) * radius
+    v = np.cross(axis, u)
+    vertices = [tuple(p + su * u + sv * v) for p in (a, b) for su, sv in ((-1,-1), (1,-1), (1,1), (-1,1))]
+    return [([vertices[i] for i in face], color) for face in ((0,1,2,3), (4,7,6,5), (0,4,5,1), (1,5,6,2), (2,6,7,3), (3,7,4,0))]
+
+
+def person_faces(p, contacts=()):
     col = tuple(p.get('col') or SHIRT)
     pants = None
     if p.get('ref') and not p.get('col'):
@@ -127,16 +140,25 @@ def person_faces(p):
         global PANTS
         keep = PANTS
         if pants: PANTS = pants
-        try: return standing(p['x'], p['y'], p.get('yaw', 0), col)
+        try: faces = standing(p['x'], p['y'], p.get('yaw', 0), col, [a['side'] for a in contacts])
         finally: PANTS = keep
-    return seated(p['x'], p['y'], p.get('yaw', 0), col, arms=p.get('arms', (p.get('role') or 'bg') == 'bg'))   # 只有背景人加前伸小臂
+    else:
+        faces = seated(p['x'], p['y'], p.get('yaw', 0), col, arms=p.get('arms', (p.get('role') or 'bg') == 'bg'), posed_sides=[a['side'] for a in contacts])
+    for a in contacts:
+        j = a['world']
+        faces += limb_segment(j['shoulder'], j['elbow'], .045, col)
+        faces += limb_segment(j['elbow'], j['wrist'], .035, col)
+        # Small palm proxy at the declared surface, never a finger/skin model.
+        w = np.asarray(j['wrist']); d = w - np.asarray(j['elbow']); d /= np.linalg.norm(d)
+        faces += limb_segment(w - d * .035, w + d * .015, .025, SKIN)
+    return faces
 
 
-def render_one(M, cam_spec, people, W, H, out):
+def render_one(M, cam_spec, people, W, H, out, contacts=()):
     os.makedirs(out, exist_ok=True)
     GL = {SM.C['glass'], SM.C['office_glass'], SM.C['acrylic'], SM.C['glass_counter']}
     sh, fc = SM.build(M, skip_wall=None, ceiling=True)
-    for p in people: fc += person_faces(p)
+    for p in people: fc += person_faces(p, [a for a in contacts if a['role'] == p.get('role')])
     hfov = math.degrees(2 * math.atan(18.0 / float(cam_spec.get('lens_mm', 28))))
     pos = cam_spec['pos']
     cam = SS.Cam((pos[0], pos[1], cam_spec.get('eye', 1.45)), math_deg(cam_spec['yaw']), cam_spec.get('pitch', -6), W, H, hfov_deg=hfov, roll_deg=float(cam_spec.get('roll', 0) or 0))
@@ -168,7 +190,18 @@ def render_one(M, cam_spec, people, W, H, out):
             box = [max(0.0, min(us) / W), max(0.0, min(vs) / H), min(1.0, max(us) / W), min(1.0, max(vs) / H)] if us else None
             seen.append({'role': p.get('role', 'bg'), 'x': p['x'], 'y': p['y'], 'u': round(u / W, 3), 'v': round(v / H, 3), 'dist': round(c[2], 2),
                          'box': [round(t, 3) for t in box] if box else None})
-    return {'size': [W, H], 'people_in_frame': seen}
+    arm_evidence = []
+    for a in contacts:
+        projected = {}
+        for name, world in a['world'].items():
+            c = cam.to_cam(world)
+            uv = cam.proj(c) if c[2] > .05 else None
+            inside = bool(uv is not None and 0 <= uv[0] < W and 0 <= uv[1] < H)
+            visible = inside and float(c[2]) <= float(zb[int(uv[1]), int(uv[0])]) + .08
+            projected[name] = {'uv': [round(float(uv[0]) / W, 5), round(float(uv[1]) / H, 5)] if uv is not None else None,
+                               'depth': round(float(c[2]), 5), 'in_frame': inside, 'proxy_depth_visible': bool(visible)}
+        arm_evidence.append({**a, 'screen': projected})
+    return {'size': [W, H], 'people_in_frame': seen, 'arm_contacts': arm_evidence}
 
 
 def main(mp, rp, out):
@@ -179,7 +212,7 @@ def main(mp, rp, out):
         spec = R.get(which)
         if not spec: continue
         ppl = people_for_frame(M, R, which)
-        meta[which] = render_one(M, spec, ppl, W, H, os.path.join(out, which))
+        meta[which] = render_one(M, spec, ppl, W, H, os.path.join(out, which), R.get('resolved_arm_contacts', {}).get(which, []))
     json.dump(meta, open(os.path.join(out, 'meta.json'), 'w', encoding='utf8'), ensure_ascii=False, indent=1)
     print(json.dumps({'ok': True, 'views': list(meta.keys()), 'people': {k: len(v['people_in_frame']) for k, v in meta.items()}}, ensure_ascii=False))
 
