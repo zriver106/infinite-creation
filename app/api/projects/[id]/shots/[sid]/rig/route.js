@@ -3,14 +3,16 @@
 //   POST { action: 'set', rig }                        手工写机位（校验过才存）
 //   POST { action: 'plan' }                            LLM 落机位（读镜头说明 + 场景母本），校验不过重写一次
 //   POST { action: 'run', engine?: 'qwen'|'h3'|'h3-scene', seeds?: [7,11], apply?: true } 显式选引擎；默认 qwen，不自动回退
+//   POST { action:'local_edit', which, source, prompt, localEdit, seed, identity_role? } 单候选待审，拒绝采用
 import { NextResponse } from 'next/server';
 import { Shots, withWriteContext } from '@/lib/core/index.js';
 import { loadConfig } from '@/lib/core/config.js';
 import { getSceneMaster } from '@/lib/core/scene-master.js';
-import { rigOf, keyframeReviewOf, validateRig } from '@/lib/core/camera-rig.js';
+import { rigOf, validateRig } from '@/lib/core/camera-rig.js';
 import { blockingForShot, completeFixedActorRig, rigBlockingErrorsBeforeCompletion, withBlockingValidation } from '@/lib/core/blocking.js';
 import { planRig, runKeyframeRig, leadInOf } from '@/lib/agent/keyframe-rig.js';
 import { previewUiProjection, reviewUiProjection, applyUiProjection } from '@/lib/agent/ui-projection.js';
+import { prepareKeyframeLocalEdit, runKeyframeLocalEdit, localEditReviewOf } from '@/lib/agent/keyframe-local-edit.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +31,7 @@ function view(id, shot) {
     const existingErrors = rigBlockingErrorsBeforeCompletion(bk, rig, shot);
     if (existingErrors.length) validation = { ...validation, ok: false, errors: [...new Set([...validation.errors, ...existingErrors])] };
   }
-  return { shot_id: shot.id, idx: shot.idx, camera_rig: rig, keyframe_review: keyframeReviewOf(shot), validation, running: running.get(shot.id) || null };
+  return { shot_id: shot.id, idx: shot.idx, camera_rig: rig, keyframe_review: localEditReviewOf(id, shot), validation, running: running.get(shot.id) || null };
 }
 
 export async function GET(req, { params }) {
@@ -51,6 +53,17 @@ export async function POST(req, { params }) {
   const ctx = { projectId: id, cfg, report: () => {} };
   return withWriteContext('POST /api/projects/:id/shots/:sid/rig', async () => {
     try {
+      if (action === 'local_edit') {
+        const prepared = prepareKeyframeLocalEdit(ctx, sid, body);
+        running.set(sid, { action, run_id: prepared.id, at: prepared.at });
+        let task;
+        try { task = runKeyframeLocalEdit(ctx, prepared); }
+        catch (e) { running.delete(sid); throw e; }
+        task
+          .catch((e) => { Shots.setRigFields(sid, { keyframe_review: { action, run_id: prepared.id, verdict: 'error', status: 'error', applied: false, error: e.message, at: Date.now() } }); })
+          .finally(() => running.delete(sid));
+        return NextResponse.json({ started: true, action, run_id: prepared.id, status: 'running', applied: false });
+      }
       if (['ui_preview', 'ui_review', 'ui_apply'].includes(action)) {
         running.set(sid, { action, at: Date.now() });
         try {
@@ -90,7 +103,7 @@ export async function POST(req, { params }) {
           .finally(() => running.delete(sid));
         return NextResponse.json({ started: true, seeds, engine });
       }
-      return NextResponse.json({ error: 'action 只能是 set / plan / run / ui_preview / ui_review / ui_apply' }, { status: 400 });
+      return NextResponse.json({ error: 'action 只能是 set / plan / run / local_edit / ui_preview / ui_review / ui_apply' }, { status: 400 });
     } catch (e) {
       return NextResponse.json({ error: e.message }, { status: 400 });
     }
