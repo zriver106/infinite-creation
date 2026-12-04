@@ -271,13 +271,38 @@ test('跨镜参考：同地点过了站位验收、机位最近朝向相近的�
   assert.equal(SM.siteRefsFor(pid, sid, { pos: [5, 5], yaw: 200 }).near, null);
 });
 
-test('近似机位复用（站位 12-04）：相距 ≤0.4 米、转角 ≤10°、本镜焦段不短于参考镜才自动复用；站位指定的不看距离', () => {
-  const near = { shot_id: 's1', dist: 0.3, turn: 6, cam: { pos: [5, 5], yaw: 0, lens_mm: 28 } };
-  assert.deepEqual(SM.reusePlan({ pos: [5.3, 5], yaw: 6, lens_mm: 28 }, near), { from: 's1', crop: 1 });
-  assert.deepEqual(SM.reusePlan({ pos: [5.3, 5], yaw: 6, lens_mm: 50 }, near), { from: 's1', crop: 0.56 });
-  assert.equal(SM.reusePlan({ lens_mm: 24 }, near), null);                       // 更广，裁不出来
-  assert.equal(SM.reusePlan({ lens_mm: 35 }, { ...near, dist: 1.2 }), null);       // 太远
-  assert.deepEqual(SM.reusePlan({ lens_mm: 35 }, { ...near, dist: 1.2, turn: 30 }, { manual: true }), { from: 's1', crop: 0.8 });
+test('近似机位复用（站位 12-04 实测放宽）：沿视线前移 ≤2.5 米、横移 ≤0.3 米、转角 ≤10° 就复用；后退、更广焦段不复用', () => {
+  // 大堂参照第11镜 (16,3.3) 朝北 30mm；房间北墙 y=20
+  const room = { x0: 0, y0: 0, x1: 30, y1: 20 };
+  const near = { shot_id: 's11', turn: 0, cam: { pos: [16, 3.3], yaw: 0, lens_mm: 30 } };
+  const p3 = SM.reusePlan({ pos: [16, 4.5], yaw: 0, lens_mm: 30 }, near, { room });
+  assert.equal(p3.from, 's11'); assert.equal(p3.forward, 1.2); assert.equal(p3.lateral, 0);
+  assert.ok(Math.abs(p3.crop - (16.7 - 1.2) / 16.7) < 0.002, String(p3.crop));      // 到北墙 16.7 米，前移 1.2 米
+  const p5 = SM.reusePlan({ pos: [16, 5.5], yaw: 0, lens_mm: 35 }, near, { room });
+  assert.ok(p5 && p5.crop < p3.crop);                                                // 前移 2.2 米＋焦段 35：推得更近
+  assert.ok(SM.reusePlan({ pos: [16.1, 5.0], yaw: 0, lens_mm: 30 }, near, { room }));  // 横移 0.1
+  assert.equal(SM.reusePlan({ pos: [16, 2.5], yaw: 0, lens_mm: 32 }, near, { room }), null);   // 后退 0.8：裁不出
+  assert.equal(SM.reusePlan({ pos: [16.6, 4.5], yaw: 0, lens_mm: 30 }, near, { room }), null); // 横移 0.6
+  assert.equal(SM.reusePlan({ pos: [16, 7], yaw: 0, lens_mm: 30 }, near, { room }), null);     // 前移 3.7
+  assert.equal(SM.reusePlan({ pos: [16, 4.5], yaw: 0, lens_mm: 24 }, near, { room }), null);   // 更广
+  assert.equal(SM.reusePlan({ pos: [16, 4.5], yaw: 15, lens_mm: 30 }, { ...near, turn: 15 }, { room }), null);
+  // 站位指定的不看位移（后退也照用，只要焦段裁得出）
+  assert.ok(SM.reusePlan({ pos: [16, 2.5], yaw: 0, lens_mm: 32 }, near, { room, manual: true }));
+  assert.equal(SM.distToWall(room, [16, 3.3], 0), 16.7); assert.equal(SM.distToWall(room, [16, 3.3], 90), 14);
+});
+
+test('复用候选：所有过了站位验收的镜里找，取横移最小的；复用图本身不再当来源', async () => {
+  const pid = 'p-reuse'; const sid = 'L-堂';
+  const dir = SM.mvDir(pid, sid); fs.mkdirSync(path.join(dir, '定稿'), { recursive: true });
+  const mk = (n) => { const f = path.join(dir, '定稿', n + '.png'); fs.writeFileSync(f, 'png-' + n); return { file: SM.mvRel(sid, '定稿', n + '.png'), size: fs.statSync(f).size }; };
+  SM.saveAccepted(pid, sid, { shots: {
+    s11: { ...mk('s11'), site_ok: true, cam: { pos: [16, 3.3], yaw: 0, lens_mm: 30 } },
+    s2: { ...mk('s2'), site_ok: true, cam: { pos: [16.2, 3.3], yaw: 0, lens_mm: 30 } },
+    s9: { ...mk('s9'), site_ok: true, reused_from: 's11', cam: { pos: [16, 4.4], yaw: 0, lens_mm: 30 } },
+  } });
+  const r = SM.findReuse(pid, sid, { pos: [16, 4.5], yaw: 0, lens_mm: 30 }, { room: { x0: 0, y0: 0, x1: 30, y1: 20 } });
+  assert.equal(r.near.shot_id, 's11'); assert.equal(r.plan.forward, 1.2);
+  assert.equal(SM.findReuse(pid, sid, { pos: [20, 4.5], yaw: 0, lens_mm: 30 }, {}), null);
 });
 
 test('美术输入：有材质光照图就用它、按配置降噪；退回白模时全量重画；提示词正面写无字装饰墙', async () => {
