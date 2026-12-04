@@ -162,3 +162,18 @@ test('整条编排（GPU / LLM 替身）：审过挂首尾帧槽位；承接 22 
   const g2 = core.Shots.get(s2.id);
   assert.equal(g2.first_frame_source, ''); assert.equal(g2.last_frame_source, 'upload');
 });
+
+test('尾帧硬切插入近特写：首帧在画里、尾帧出画的人由程序拆成 only:first ＋ only:last offscreen（站位 12-04 报）', () => {
+  const base = { scene_id: 'T-办公区', first: RIG_OK.first, last: { pos: [3.6, 4.2], eye: 1.3, yaw: 90, pitch: -20, lens_mm: 60, desc: '硬切到桌上钥匙的近特写' },
+    people: [{ x: 2.5, y: 2.2, yaw: 0, pose: 'sit', role: '主角' }], expect: [] };
+  assert.match(CR.validateRig(MASTER, base).errors.join(''), /尾帧机位：主角 不在画里/);
+  const sp = CR.splitInsertOffscreen(MASTER, base, '中景 → 硬切手和钥匙的近特写');
+  assert.deepEqual(sp.split, ['主角']);
+  assert.deepEqual(sp.rig.people.map((p) => [p.only, !!p.offscreen]), [['first', false], ['last', true]]);
+  assert.equal(CR.validateRig(MASTER, sp.rig).errors.filter((e) => /不在画里/.test(e)).length, 0);
+  // 比对站位表时还原成一条
+  assert.deepEqual(CR.mergeInsertOffscreen(sp.rig.people), [base.people[0]]);
+  // 尾帧不是插入（广角、没写特写）：不拆，照样报错让 LLM 转机位
+  const wide = { ...base, last: { ...base.last, lens_mm: 28, desc: '主角起身' } };
+  assert.deepEqual(CR.splitInsertOffscreen(MASTER, wide, '中景跟拍').split, []);
+});
