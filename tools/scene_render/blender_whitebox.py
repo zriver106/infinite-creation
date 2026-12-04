@@ -76,6 +76,40 @@ scene.render.film_transparent = False
 scene.world = bpy.data.worlds.new('w'); scene.world.color = (1, 1, 1)
 scene.render.filepath = os.path.join(out, '白模.png'); bpy.ops.render.render(write_still=True)
 
+# —— ①b 基础材质＋灯光（SM_LIT=1，站位 12-04：先上基础材质和灯光再送美术加工，让模型少发挥）：
+#    EEVEE，每种母本颜色一个 Principled BSDF（玻璃半透），吊顶下按约 4 米一格放面光，环境光补暗部。输出 材质光照.png。
+#    白模.png 不变（审图仍以它为结构基准）；材质光照.png 只作美术加工的输入图。
+if os.environ.get('SM_LIT') == '1' and not cam_spec.get('ortho'):
+    eng('BLENDER_EEVEE', 'BLENDER_EEVEE_NEXT')
+    for m in list(bpy.data.materials):
+        if not m.name.startswith('c'): continue
+        r_, g_, b_, a_ = m.diffuse_color
+        m.use_nodes = True; nt0 = m.node_tree; nt0.nodes.clear()
+        bs = nt0.nodes.new('ShaderNodeBsdfPrincipled'); on = nt0.nodes.new('ShaderNodeOutputMaterial')
+        bs.inputs['Base Color'].default_value = (r_, g_, b_, 1.0); bs.inputs['Roughness'].default_value = 0.55
+        if a_ < 1.0:
+            try: bs.inputs['Transmission Weight'].default_value = 0.9
+            except Exception: pass
+            bs.inputs['Roughness'].default_value = 0.05
+        nt0.links.new(bs.outputs['BSDF'], on.inputs['Surface'])
+    R = geo.get('room') or {}
+    if R and not geo.get('exterior'):
+        x0, x1, y0, y1 = float(R.get('x0', 0)), float(R.get('x1', 10)), float(R.get('y0', 0)), float(R.get('y1', 10)); hh = float(R.get('h', 3)) - 0.05
+        nx = max(1, round((x1 - x0) / 4)); ny = max(1, round((y1 - y0) / 4))
+        for i in range(nx):
+            for j in range(ny):
+                ld = bpy.data.lights.new('ceil', 'AREA'); ld.size = 1.5; ld.energy = 220; ld.color = (1.0, 0.95, 0.86)
+                lo = bpy.data.objects.new('ceil', ld); lo.location = (x0 + (i + 0.5) * (x1 - x0) / nx, y0 + (j + 0.5) * (y1 - y0) / ny, hh)
+                scene.collection.objects.link(lo)
+    else:
+        sd_ = bpy.data.lights.new('sun', 'SUN'); sd_.energy = 3.0; so = bpy.data.objects.new('sun', sd_); so.rotation_euler = (math.radians(50), 0, math.radians(30)); scene.collection.objects.link(so)
+    scene.world.color = (0.55, 0.55, 0.57)
+    try: scene.view_settings.view_transform = 'AgX'
+    except Exception: pass
+    scene.render.filepath = os.path.join(out, '材质光照.png'); bpy.ops.render.render(write_still=True)
+    try: scene.view_settings.view_transform = 'Standard'
+    except Exception: pass
+
 # —— ② 深度：EEVEE + 覆盖材质（相机 Z 深度 → 近白远黑，按场景包围盒到相机的距离归一）——
 cp = Vector((pos[0], pos[1], eye)); fwd = (rot @ Vector((0, 0, -1))).normalized()
 ds = [max(0.0, (Vector(p) - cp).dot(fwd)) for p in all_pts[::3]] or [1.0, 10.0]

@@ -270,3 +270,27 @@ test('跨镜参考：同地点过了站位验收、机位最近朝向相近的�
   assert.equal(SM.siteRefsFor(pid, sid, { pos: [5.5, 5], yaw: 5 }, { exclude: 'a' }).near.shot_id, 'b');
   assert.equal(SM.siteRefsFor(pid, sid, { pos: [5, 5], yaw: 200 }).near, null);
 });
+
+test('近似机位复用（站位 12-04）：相距 ≤0.4 米、转角 ≤10°、本镜焦段不短于参考镜才自动复用；站位指定的不看距离', () => {
+  const near = { shot_id: 's1', dist: 0.3, turn: 6, cam: { pos: [5, 5], yaw: 0, lens_mm: 28 } };
+  assert.deepEqual(SM.reusePlan({ pos: [5.3, 5], yaw: 6, lens_mm: 28 }, near), { from: 's1', crop: 1 });
+  assert.deepEqual(SM.reusePlan({ pos: [5.3, 5], yaw: 6, lens_mm: 50 }, near), { from: 's1', crop: 0.56 });
+  assert.equal(SM.reusePlan({ lens_mm: 24 }, near), null);                       // 更广，裁不出来
+  assert.equal(SM.reusePlan({ lens_mm: 35 }, { ...near, dist: 1.2 }), null);       // 太远
+  assert.deepEqual(SM.reusePlan({ lens_mm: 35 }, { ...near, dist: 1.2, turn: 30 }, { manual: true }), { from: 's1', crop: 0.8 });
+});
+
+test('美术输入：有材质光照图就用它、按配置降噪；退回白模时全量重画；提示词正面写无字装饰墙', async () => {
+  const wdir = path.join(tmp, 'litw', 'S7'); fs.mkdirSync(wdir, { recursive: true });
+  for (const f of ['白模.png', '材质光照.png']) fs.writeFileSync(path.join(wdir, f), 'x');
+  const calls = [];
+  const h3Edit = async (cfg, inAbs, outAbs, prompt, o) => { calls.push([path.basename(inAbs), o.denoise, /base materials and lighting/.test(prompt)]); fs.writeFileSync(outAbs, 'img'); return outAbs; };
+  const cam = { pos: [10, 2], yaw: 0, lens_mm: 28, pitch: -5, eye: 1.5 };
+  await AG.artOne({ cfg: { sceneMv: { artDenoise: 0.6 } } }, M, cam, path.join(wdir, '白模.png'), path.join(tmp, 'litw', 'a'), { h3Edit, review: async () => ({ verdict: 'pass', failed: [], items: [] }) });
+  assert.deepEqual(calls, [['材质光照.png', 0.6, true]]);
+  calls.length = 0;
+  await AG.artOne({ cfg: { sceneMv: { artInput: 'white' } } }, M, cam, path.join(wdir, '白模.png'), path.join(tmp, 'litw', 'b'), { h3Edit, review: async () => ({ verdict: 'pass', failed: [], items: [] }) });
+  assert.deepEqual(calls, [['白模.png', 1, false]]);
+  const ap = SM.artPrompt(M, {});
+  assert.doesNotMatch(ap, /no text|no logos/); assert.match(ap, /plain decorative surfaces/);
+});

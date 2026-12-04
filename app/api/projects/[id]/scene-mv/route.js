@@ -35,7 +35,7 @@ export async function POST(req, { params }) {
   const sceneId = String(body.scene_id || '');
   if (!getSceneMaster(id, sceneId)) return NextResponse.json({ error: '场景母本不存在：' + sceneId }, { status: 400 });
   const j = runningJob(id, sceneId);
-  // 站位验收（站位会话交结论）：{ action:'site_check', scene_id, items:[{ id:'overview'|<shot_id>, ok, note }] }。
+  // 站位验收（站位会话交结论）：{ action:'site_check', scene_id, items:[{ id:'overview'|<shot_id>, ok, note, reuse_from? }] }。
   // 过的标验收过（之后才送出片）；退回的带着意见、换一批种子自动重出（重出后又回到待验收）。
   if (body.action === 'site_check') {
     if (!Array.isArray(body.items) || !body.items.length) return NextResponse.json({ error: 'items 要列每张的结论' }, { status: 400 });
@@ -46,8 +46,10 @@ export async function POST(req, { params }) {
         if (j) return NextResponse.json({ ...r, rerun: null, note: '这个地点的多视角正在跑，退回的等它跑完再重提' });
         const shotIds = r.rejected.filter((x) => x.id !== 'overview').map((x) => x.id);
         const notes = Object.fromEntries(r.rejected.map((x) => [x.id, x.note]));
+        // 「沿用某镜」：{ id, ok:false, reuse_from:<已验收的镜 id> } → 重出时直接复用那张（按焦段推进裁切），不重画（站位 12-04）
+        const reuse = Object.fromEntries(body.items.filter((x) => x && x.reuse_from && x.id !== 'overview').map((x) => [String(x.id), String(x.reuse_from)]));
         const ov = r.rejected.some((x) => x.id === 'overview');
-        const { job_id, done } = startSceneMvJob(id, sceneId, loadConfig(), { shotIds, skipOverview: !ov, plan: false, notes, seedBase: 31, engine: ENGINE(body) });
+        const { job_id, done } = startSceneMvJob(id, sceneId, loadConfig(), { shotIds, skipOverview: !ov, plan: false, notes, seedBase: 31, engine: ENGINE(body), reuse });
         done.catch(() => {}); rerun = job_id;
       }
       return NextResponse.json({ ...r, rerun });
