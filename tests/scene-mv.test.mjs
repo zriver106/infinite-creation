@@ -294,3 +294,18 @@ test('美术输入：有材质光照图就用它、按配置降噪；退回白�
   const ap = SM.artPrompt(M, {});
   assert.doesNotMatch(ap, /no text|no logos/); assert.match(ap, /plain decorative surfaces/);
 });
+
+test('标志陈设固定英文（站位 12-04 牡丹墙）：一次译定写进 names_en、各镜逐字复用；参考镜优先看得到同一件陈设的', async () => {
+  const MF = { ...M, items: [...M.items, { id: 'F20', name: '牡丹背景墙', center: [10, 15.9], detail: '北墙通幅牡丹画' }] };
+  const cam = { pos: [10, 6], yaw: 0, lens_mm: 28 };
+  assert.match(SM.featureNote(MF, cam), /牡丹背景墙（北墙通幅牡丹画）/);
+  const fixed = 'a framed colorful Chinese gongbi painting of pink and rose-red peonies';
+  assert.match(SM.featureNote(MF, cam, { 'feature:牡丹背景墙': fixed }), new RegExp(fixed));
+  let asked = null;
+  const got = await SM.ensureFeaturesEn('p-feat', 'X-厅', MF, async (msgs) => { asked = msgs[1].content; return { content: JSON.stringify({ 牡丹背景墙: fixed + '.' }) }; });
+  assert.equal(got['feature:牡丹背景墙'], fixed); assert.match(asked, /gongbi/);
+  const again = await SM.ensureFeaturesEn('p-feat', 'X-厅', MF, async () => { throw new Error('不该再译'); });
+  assert.equal(again['feature:牡丹背景墙'], fixed);
+  assert.deepEqual(SM.featuresInView(MF, cam), ['牡丹背景墙']);
+  assert.deepEqual(SM.featuresInView(MF, { pos: [10, 6], yaw: 180, lens_mm: 28 }), []);
+});
