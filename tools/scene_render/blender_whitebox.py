@@ -102,6 +102,10 @@ if os.environ.get('SM_LIT') == '1' and not cam_spec.get('ortho'):
                 ld = bpy.data.lights.new('ceil', 'AREA'); ld.size = 1.5; ld.energy = 220; ld.color = (1.0, 0.95, 0.86)
                 lo = bpy.data.objects.new('ceil', ld); lo.location = (x0 + (i + 0.5) * (x1 - x0) / nx, y0 + (j + 0.5) * (y1 - y0) / ny, hh)
                 scene.collection.objects.link(lo)
+                # 吊顶补光（站位 12-04：灯只朝下照，吊顶在材质光照层里是黑色平板，美术加工照着画成黑顶）：同位置再放一盏朝上的弱面光
+                ud = bpy.data.lights.new('ceil_up', 'AREA'); ud.size = 2.0; ud.energy = 60; ud.color = (1.0, 0.95, 0.86)
+                uo = bpy.data.objects.new('ceil_up', ud); uo.location = (lo.location[0], lo.location[1], hh - 0.6); uo.rotation_euler = (math.pi, 0, 0)
+                scene.collection.objects.link(uo)
     else:
         sd_ = bpy.data.lights.new('sun', 'SUN'); sd_.energy = 3.0; so = bpy.data.objects.new('sun', sd_); so.rotation_euler = (math.radians(50), 0, math.radians(30)); scene.collection.objects.link(so)
     scene.world.color = (0.55, 0.55, 0.57)
