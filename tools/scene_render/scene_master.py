@@ -28,6 +28,33 @@ if MATERIAL:
     REAR = None
 
 
+def door_relief(o, X0, Y0, X1, Y1):
+    """实门做出凹凸（站位 12-04：门洞在白模里只是一块平的棕色板，美术加工读不出是门，画成门框里套房间或一排墙板）：
+    门框（两侧立框＋上框，凸出墙面 8 厘米）、门扇（宽 ≥1.4 米或名字带双开 / 宾客门时两扇，中缝凹进）、把手（凸出 6 厘米）。
+    深度图和线稿上都分得出这是一扇关着的门。"""
+    a, b, lo, hi = o['from'], o['to'], o.get('sill', 0), o.get('head', 2.1)
+    frame = {'side': (120, 85, 55)}; leaf = {'side': C['door']}; metal = {'side': (190, 185, 170)}
+    def on_wall(u0, u1, z0, z1, d0, d1, col):
+        if o['side'] == 'north': return box(u0, Y1 - d1, z0, u1, Y1 - d0, z1, col)
+        if o['side'] == 'south': return box(u0, Y0 + d0, z0, u1, Y0 + d1, z1, col)
+        if o['side'] == 'east': return box(X1 - d1, u0, z0, X1 - d0, u1, z1, col)
+        return box(X0 + d0, u0, z0, X0 + d1, u1, z1, col)
+    fw = 0.08
+    out = on_wall(a - fw, a, lo, hi + fw, 0, 0.08, frame) + on_wall(b, b + fw, lo, hi + fw, 0, 0.08, frame) + on_wall(a - fw, b + fw, hi, hi + fw, 0, 0.08, frame)
+    double = (b - a) >= 1.4 or any(k in str(o.get('name', '')) for k in ('双开', '对开', '宾客门', '大门'))
+    mid = (a + b) / 2; gap = 0.015
+    leaves = [(a, mid - gap), (mid + gap, b)] if double else [(a, b)]
+    for (u0, u1) in leaves:
+        out += on_wall(u0, u1, lo, hi, 0.01, 0.04, leaf)
+        out += on_wall(u0 + 0.12, u1 - 0.12, lo + 0.25, hi - 0.25, 0.04, 0.055, leaf)   # 门芯板凸起一圈，线稿上看得出门扇
+    hz = lo + 1.0
+    if double:
+        out += on_wall(mid - gap - 0.06, mid - gap - 0.03, hz - 0.15, hz + 0.15, 0.04, 0.1, metal) + on_wall(mid + gap + 0.03, mid + gap + 0.06, hz - 0.15, hz + 0.15, 0.04, 0.1, metal)
+    else:
+        out += on_wall(b - 0.12, b - 0.09, hz - 0.1, hz + 0.1, 0.04, 0.1, metal)
+    return out
+
+
 def build(M, skip_wall=None, ceiling=False):
     R = M['room']; X0, Y0, X1, Y1, HH = R['x0'], R['y0'], R['x1'], R['y1'], R['h']
     shell, f = [], []
@@ -47,6 +74,7 @@ def build(M, skip_wall=None, ceiling=False):
         q = {'north': [(a, Y1 - e, lo), (b, Y1 - e, lo), (b, Y1 - e, hi), (a, Y1 - e, hi)], 'south': [(a, Y0 + e, lo), (b, Y0 + e, lo), (b, Y0 + e, hi), (a, Y0 + e, hi)],
              'east': [(X1 - e, a, lo), (X1 - e, b, lo), (X1 - e, b, hi), (X1 - e, a, hi)], 'west': [(X0 + e, a, lo), (X0 + e, b, lo), (X0 + e, b, hi), (X0 + e, a, hi)]}[o['side']]
         shell.append((q, col))
+        if o['kind'] == 'door': f += door_relief(o, X0, Y0, X1, Y1)
     # 主管办公室：西侧、北侧玻璃隔断（南、东是外墙），北侧留门洞
     of = M.get('office'); t = 0.06; g = {'side': C['office_glass'], 'top': C['office_glass']}
     if of:
