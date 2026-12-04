@@ -177,3 +177,19 @@ test('尾帧硬切插入近特写：首帧在画里、尾帧出画的人由程�
   const wide = { ...base, last: { ...base.last, lens_mm: 28, desc: '主角起身' } };
   assert.deepEqual(CR.splitInsertOffscreen(MASTER, wide, '中景跟拍').split, []);
 });
+
+test('角落机位斜看：墙按画面角度认侧；视场外的门不写、可见墙段写明无门', async () => {
+  const { wallSlots } = await import('../lib/core/camera-rig.js');
+  const { viewNote } = await import('../lib/agent/keyframe-rig.js');
+  const M = { room: { x0: 0, y0: 0, x1: 20, y1: 16, h: 4 }, openings: [
+    { id: 'M1', name: '宾客门', side: 'south', kind: 'door', from: 6, to: 8 },
+    { id: 'M2', name: '传菜门', side: 'east', kind: 'door', from: 13.5, to: 14.5 },
+    { id: 'W1', name: '落地窗', side: 'west', kind: 'window', from: 2, to: 14 }] };
+  const cam = { pos: [1.3, 3], yaw: 100, lens_mm: 30 };
+  const s = wallSlots(M, cam);
+  assert.equal(s.south, 'right'); assert.equal(s.east, 'left'); assert.equal(s.west, 'behind');
+  const v = viewNote(M, cam);
+  assert.match(v, /south wall, on the right of the frame, .*double door/);
+  assert.match(v, /east wall, on the left of the frame, .*has no door and no opening/);
+  assert.doesNotMatch(v, /single door/);
+});
