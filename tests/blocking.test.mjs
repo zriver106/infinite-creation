@@ -153,3 +153,13 @@ test('站位会话草案格式：座位 / 点位 / 方括号坐标、走位（�
   const r = SM.spaceParagraph(M, cam, { people: B.rigPeopleFromBlocking(b2, { first: cam }), blocking: b2 });
   assert.match(r.zh, /背景约 2 人/);
 });
+
+test('机位运动让人只在一头的画里：拆成首尾两条，出画那头标 offscreen', () => {
+  const bk = { people: [{ role: '甲', x: 5, y: 10, yaw: 180, pose: 'stand' }] };
+  const rig = { first: { pos: [5, 2], yaw: 0, lens_mm: 35 }, last: { pos: [5, 2], yaw: 90, lens_mm: 35 } };   // 首帧朝北看到甲，尾帧摇到东，甲出画
+  const pp = B.rigPeopleFromBlocking(bk, rig);
+  assert.equal(pp.length, 2);
+  const f = pp.find((p) => p.only === 'first'); const l = pp.find((p) => p.only === 'last');
+  assert.ok(f && !f.offscreen);
+  assert.ok(l && l.offscreen === true);
+});
