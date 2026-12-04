@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-38a3c23072 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-dffc61940d 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -18,32 +18,32 @@ compatibility: Portable to any agent that can read local files — no external A
 |---|---|---|---|---|
 | A | A 铁律与流程 | 基础（已在上面，必读） | L48–L101 | 每次 |
 | B | B 提示词格式与标签 | 基础（已在上面，必读） | L103–L159 | 每次 |
-| F | F 一致性（人物、服装、场景、道具、站位、人数） | 基础（已在上面，必读） | L161–L207 | 每次 |
-| C | C 心声 | 分册 | L212–L263 | 有心声 |
-| C2 | C2 心声闭嘴嘴形表 | 分册 | L265–L287 | 有心声 |
-| D | D 系统声与光幕 | 分册 | L289–L306 | 每次 |
-| E0 | E0 静默与人声背景（E-009、E-013） | 分册 | L308–L321 | 每次 |
-| E | E 人声与台词 | 分册 | L323–L407 | 有台词 |
-| E2 | E2 多人同镜（开口、视线） | 分册 | L409–L423 | 两人及以上、call |
-| FX | F9 一致性细则（待测：前景半截头肩、机位景别、座位姿态、桌面道具、背景人群、视线、开场状态句、关键道具） | 分册 | L425–L515 | 两人及以上、有道具、桌面、车、绑了场景 |
-| P | P 手机（FX-011、FX-012） | 分册 | L517–L538 | phone |
-| PC | PC 通话声音（E-002、E-005） | 分册 | L540–L548 | call |
-| F5V | F5 多人同场多视角定义图（_MV） | 分册 | L550–L571 | 两人及以上 |
-| F6V | F6 场景多视角总图与机位场景图 | 分册 | L573–L586 | 本镜地点有过审的场景多视角总图 |
-| H1 | H1 镜头、运镜与打戏节奏 | 分册 | L588–L637 | 有运镜、动作、打戏 |
-| H1W | H1W 行进中的戏与静态对话（H1-005） | 分册 | L639–L655 | walk |
-| H2C | H2C 表现通用 | 分册 | L657–L666 | 有【表现】行 |
-| H2 | H2 Q版与特效 | 分册 | L668–L730 | 【表现】Q版/特效 |
-| H2L | H2L 流行语与谐音 | 分册 | L732–L744 | 【表现】流行语/谐音/段子 |
-| H2G | H2G 开场画面与光幕位置（每镜必读） | 分册 | L746–L758 | 每次 |
-| J | J 资产与绑定 | 分册 | L760–L804 | 绑定、参考图有疑问、绑了场景 |
-| L | L 现实逻辑与剧情 | 分册 | L806–L835 | 有交易、冲突、回忆 |
-| B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L837–L878 | 用到时再查 |
-| Q | Q 审片 | 分册 | L880–L1006 | 用到时再查 |
-| X | X 导出、合成与交付 | 分册 | L1008–L1192 | 用到时再查 |
+| F | F 一致性（人物、服装、场景、道具、站位、人数） | 基础（已在上面，必读） | L161–L217 | 每次 |
+| C | C 心声 | 分册 | L222–L273 | 有心声 |
+| C2 | C2 心声闭嘴嘴形表 | 分册 | L275–L297 | 有心声 |
+| D | D 系统声与光幕 | 分册 | L299–L316 | 每次 |
+| E0 | E0 静默与人声背景（E-009、E-013） | 分册 | L318–L331 | 每次 |
+| E | E 人声与台词 | 分册 | L333–L417 | 有台词 |
+| E2 | E2 多人同镜（开口、视线） | 分册 | L419–L433 | 两人及以上、call |
+| FX | F9 一致性细则（待测：前景半截头肩、机位景别、座位姿态、桌面道具、背景人群、视线、开场状态句、关键道具） | 分册 | L435–L525 | 两人及以上、有道具、桌面、车、绑了场景 |
+| P | P 手机（FX-011、FX-012） | 分册 | L527–L548 | phone |
+| PC | PC 通话声音（E-002、E-005） | 分册 | L550–L558 | call |
+| F5V | F5 多人同场多视角定义图（_MV） | 分册 | L560–L581 | 两人及以上 |
+| F6V | F6 场景多视角总图与机位场景图 | 分册 | L583–L596 | 本镜地点有过审的场景多视角总图 |
+| H1 | H1 镜头、运镜与打戏节奏 | 分册 | L598–L647 | 有运镜、动作、打戏 |
+| H1W | H1W 行进中的戏与静态对话（H1-005） | 分册 | L649–L665 | walk |
+| H2C | H2C 表现通用 | 分册 | L667–L676 | 有【表现】行 |
+| H2 | H2 Q版与特效 | 分册 | L678–L740 | 【表现】Q版/特效 |
+| H2L | H2L 流行语与谐音 | 分册 | L742–L754 | 【表现】流行语/谐音/段子 |
+| H2G | H2G 开场画面与光幕位置（每镜必读） | 分册 | L756–L768 | 每次 |
+| J | J 资产与绑定 | 分册 | L770–L814 | 绑定、参考图有疑问、绑了场景 |
+| L | L 现实逻辑与剧情 | 分册 | L816–L845 | 有交易、冲突、回忆 |
+| B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L847–L888 | 用到时再查 |
+| Q | Q 审片 | 分册 | L890–L1017 | 用到时再查 |
+| X | X 导出、合成与交付 | 分册 | L1019–L1203 | 用到时再查 |
 
 地图结束。下面是基础规则。
-本段校验码：BFC504BF
+本段校验码：8D41D454
 
 ## A 铁律与流程
 
@@ -51,7 +51,7 @@ compatibility: Portable to any agent that can read local files — no external A
 
 由来：Andy 11-23 20:20–20:27 原话：「要同步好才开工」「要走ic工作流.改东西也一样」「没走ic工作流出来的片子一律作废」「质量就算没问题可能风格也不对」「这个是铁律要写进手册」（会话做管理见第4条）。手册第0章 0.0 同文。本条优先于其他技能正文和任何会话派单。
 
-1. **先同步、再开工。** 规则改了，先同步进 IC 技能并核对已经生效（在 IC 里拼出一条提示词，看得到新规则原文），才写稿、出片。
+1. **先同步、再开工。** 规则改了，先同步进 IC 技能并核对已经生效（在 IC 里拼出一条提示词，看得到新规则原文），才写稿、出片。重出旧镜也一样：库里的提示词是按旧规则书写的（出片前检查报「按旧规则书写的，落后 N 版」），先按现行规则书重写再出片，不拿旧提示词直接重出。
 2. **写稿、改稿、返修只走 IC 工作流。** 剧本、分镜、视频提示词的新写和修改都由 IC 工作流完成（`write_shot_video_prompt`、提示词撰写任务、阶段任务等）。外部会话不得手写稿后直接写库（PATCH、SQL、脚本批量写回都算）。改一句也走 IC。
 3. **没走 IC 工作流出来的片子一律作废。** 作废看来源，不看单镜质量（质量没问题，风格也可能不对）。先归档，不删除；对应的镜回到 IC 工作流重写、重出。导出前由导出环节或管理会话按 X-011 核写入来源（写稿不做）。
 4. **会话做管理，IC 做生产。** 指挥系统各会话负责查缺补漏、给 IC 补规则和技能、保证 IC 持续运转、资产生成和绑定；写稿、改稿、出片由 IC 工作流完成。
@@ -98,7 +98,7 @@ compatibility: Portable to any agent that can read local files — no external A
 - 要求：只有剧情明确交代的特殊能力或系统效果才可不同；能力提升不改日常行为。
 - 校验：自问现实里有人这样做吗。
 - 正例：升级后照常低头看手机、开门上车。反例：手机举到脸前屏幕朝外；车无故倒着进来。
-本段校验码：51FBD233
+本段校验码：1F96BEBC
 
 ## B 提示词格式与标签
 
@@ -164,45 +164,55 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 
 H3 only draws people who have a reference and are named in the prompt, and it freely swaps faces and clothes between references. For every shot with two or more people:
 
-1. **Everyone the storyboard places in frame is a reference and is named.** If the scene's blocking map / whiteboard puts a present character inside this framing (edge of frame, soft-focus foreground, back view included), that character must be in the shot's references and must be written into the 0s opening with screen side, facing and state (`lips closed` if silent; in a shot that overlaps an inner-voice window keep their lips closed as in C-001 rule 7, never other mouth words). Never drop a present character just because he has no line. If the framing really excludes him, say where he is (`off screen-left`).
-2. **Write a clothing ID for each person (R22 (2))** in `subject_definitions` and again in the 0s opening: colour + garment + hair, copied from the bound costume asset (`__MINIMAX_H3_REF_2__ is <A>: dark green long-sleeve shirt, slicked-back black hair`). A story state that the bound image does not show is added as words after the ID, see item 11. `fully_preserved` alone is not enough. Only the clothing ID: no faces, ages, materials or accessories. **Asset match (Andy 2026-11-24, 待测):** top, bottom, outerwear and shoes keep the asset's garment type and main colour (asset knee-length shorts → `knee-length shorts`, never `trousers`, `pants` or `jeans`; any garment told apart by its length or absence — shorts, short sleeves, sleeveless, short skirt, barefoot — also names the bare body part whenever it is in frame, e.g. `bare lower legs visible`, `bare forearms`, so it does not drift into the longer version); never add a garment the asset lacks. If the storyboard `visual` disagrees with the asset, write the asset and report the mismatch so `visual` is fixed too; gate COSTUME_ASSET_MISMATCH_PROMPT. **Colour words (待测):** copy them from the bound costume asset text (R22 (3)), not from the asset name or a loose label; a muted colour keeps a muted word with its tone (`muted dusty-rose red, matte`, `greyish olive`), never a stronger or more saturated word (`wine-red`, `crimson`, `bright red`) — close shots follow the words and drift to the stronger colour. If you can see the bound image and its colour clearly disagrees with the asset text, the image wins: write the image's colour and report the mismatch so the asset text is fixed (adapt-rules J-005). Same colour words, word for word, in every shot of the scene.
-3. **Add the lock sentence** whenever two people could be confused (same sex, similar age, strongly contrasting clothes): `Each person's face and clothing come only from his or her own reference; never move one person's clothing onto another person. Exactly one person in the frame wears <garment>.`
-4. **Costume inheritance.** Inside one scene and continuous time, a character keeps the costume reference he wore in the previous shots of that scene (same `costume_ids`) until the story shows a costume change (item 11). Write the same clothing ID, word for word, in every shot; a story state (injury, dirt) is added to it as words and does not by itself change `costume_ids`.
-5. **The speaker is already in place at 0s.** Do not make the speaking character "enter / squeeze in / push to the centre" to take his speaking position; put him there from the first frame and state `only <clothing ID> moves his mouth; <others> keep their lips closed` (in a shot that also has an inner-voice window, the silent people stay silent with a closed mouth as in C-001 rule 7).
-6. **Wide and crowd shots:** the named leads are at least medium size or in the foreground, with their clothing IDs; extras are described as "other guests" and must not wear a lead's colour.
-7. **Who does the action comes from the novel/script, not from a similar-looking extra.** If the visual line names a character (e.g. "支架青年 deletes the clip"), the reference bound for that action must be that character; flag the shot if the binding names someone else.
-8. **Headcount lock in every multi-person shot:** besides the count in the first sentence, write once in the body: `Exactly <N> people are in this shot and each of them appears only once: <A> (__MINIMAX_H3_REF_a__) in <clothing ID>; <B> (__MINIMAX_H3_REF_b__), a different man with a different face, <clothing ID>, never in <A's garment>. There is never a second <A> or any look-alike of him in the frame.` N counts only the named, referenced people on screen (voice-only and off-screen people are named as off screen); unnamed extras present in the place stay in the background (F5V-002).
-9. **No limb without an owner, no second copy of anyone:** every body part at the frame edge or in the foreground belongs to a named, bound person on screen (name the owner, e.g. `<A>'s half-cropped head and right shoulder at the screen-left edge`; never as an over-the-shoulder or foreground-shoulder phrase, which the no-over-the-shoulder rule (E2 volume, E-001 item 3) and the gate r71 OFF_OTS_BANNED reject; never use the lead as that half-cropped edge figure while he is also elsewhere in the frame, see ic-lessons TR-B09). Never write a shoulder, arm, hand or back of a head that has no owner in the story, and never a second copy of anyone: `No stray shoulder, hand or arm without an owner enters the frame, and nobody appears twice.` This item does not decide whether an over-the-shoulder framing is allowed; that is section E "Faceless speaker" item 3 and the gate's own OFF_OTS_BANNED.
-10. **Per-shot lock inside a scene:** items 2, 8 and 9 apply to every shot of the scene that binds the character, including solo shots, reaction shots and the last shots of the scene, not only the first ones. Solo shots too, in a scene where any shot has two or more people (R22 (2)(b)): a missing clothing ID is to be a gate ERROR (COSTUME_LOCK_MISSING_SOLO, pending).
-11. **Costume change vs. story state:** inside a scene the costume reference and clothing ID stay the same. A **costume change** (changes clothes, puts on or takes off a coat) switches `costume_ids` only from the first shot where the novel or script shows it (or where the costume track logs an activity change as 常识推断, adapt S-023), and from that shot uses the new clothing ID. A **story state** (injured, dirty, wet, exhausted) is an overlay on the same costume: keep the current `costume_ids` and write the state as words after the clothing ID; bind a state image only when an approved one that matches the novel exists (listed in the trajectory table), and never bind a state image that does not match — words are better than a wrong image. How bad an injury or tiredness looks follows the novel's degree; a user ruling wins (the management session writes it into the task input or the asset's state description). A prop-holding variant (e.g. "holding the bouquet") is not a costume change: keep the costume and bind the prop. Read the costume-state trajectory table when one exists.
-12. **Gaze lock when three or more people are on screen and someone speaks to a person who is not the lead:** `Gaze lock: whenever <A> speaks to <B> or listens to him, her eyes stay on <B>'s face and her head, shoulders and upper body are turned toward him; she never looks at <C> and never looks into the camera lens.` Add where B is on screen (screen side, standing or sitting) from the blocking. Missing: gate warning only; two people: FX-006.
-13. **Voice references:** every voice IC attaches gets its own reference line, `__MINIMAX_H3_REF_k__ is <name>'s voice (Sx)`, with Sx in speaking order inside this shot (see Output Rules). A voice reference with no definition line is a duplicate-person risk.
-14. **Scene lock:** the first body sentence names the location and two or more visible landmarks. A close-up with a blurred background still names one or two landmarks that remain recognisable in the blur. Use one negation only: `never a plain grey wall or a photo-studio backdrop`. IC always orders references as characters, then scenes, then props. Keep the scene reference early: do not bind background extras who are not needed (or bind a cropped single image, not a grey multi-view board), crop prop images, and never replace a detailed scene image with a rougher one.
+1. **Everyone the storyboard places in frame is a reference and is named** (edge of frame, soft-focus foreground, back view, the seat beside the subject included), written into the 0s opening with screen side, facing and state (`lips closed` if silent; in an inner-voice window keep their lips closed as in C-001 rule 7). Never drop a present character because he has no line. **Off screen is real only when the framing excludes him** (a single close-up, or he is behind the camera). Never write an unbound named person as just off screen beside the subject (`<B> stands just off screen-right`, `the seat where <B> sits off screen`): H3 draws someone on that side, usually a copy of a bound person (案-F-F001-OFF-01). If he would be in frame, bind him; otherwise leave him out of the prompt and say what fills that side (`behind her right shoulder only the blurred wall panelling`). For a gaze, write the direction (`looks toward screen-right`), not where he sits. Pre-render check flags both cases.
+2. **Clothing ID for each person (R22 (2))**, also for minor parts, back views and blurred figures, with a gender word (`a man` / `a woman`), in `subject_definitions` and again in the 0s opening: colour + garment + hair, copied from the bound costume asset (`__MINIMAX_H3_REF_2__ is <A>, a man: dark green long-sleeve shirt, slicked-back black hair`). No faces, ages, materials or accessories; `fully_preserved` alone is not enough. **Asset match (待测):** keep the asset's garment type and main colour (asset knee-length shorts → `knee-length shorts`, never `trousers`; a garment told apart by length or absence also names the bare body part in frame, e.g. `bare lower legs visible`); never add a garment the asset lacks. If `visual` disagrees with the asset, write the asset and report it; gate COSTUME_ASSET_MISMATCH_PROMPT. **Colour words (待测):** copy them from the costume asset text, keep a muted colour muted with its tone (`greyish olive`, never `wine-red`); if the bound image clearly disagrees with the text, the image wins and the mismatch is reported (adapt-rules J-005). Same colour words, word for word, in every shot of the scene.
+3. **Lock sentence** whenever two people could be confused: `Each person's face and clothing come only from his or her own reference; never move one person's clothing onto another person. Exactly one person in the frame wears <garment>.`
+4. **Costume inheritance:** inside one scene and continuous time a character keeps the same `costume_ids` and the same clothing ID, word for word, until the story shows a change (item 11).
+5. **The speaker is already in place at 0s**, never "enters / squeezes in" to his speaking spot: `only <clothing ID> moves his mouth; <others> keep their lips closed`.
+6. **Wide and crowd shots:** named leads are at least medium size or in the foreground with their clothing IDs; extras are "other guests" and never wear a lead's colour. **Negations for the extras name only garments of people on screen in this shot** (`none of them wears a white T-shirt`); never list colours of characters who are absent — listed colours leak onto the people on screen (待测, 案-F-F001-NEG-01).
+7. **Who does the action comes from the novel/script**, not from a similar-looking extra; flag a binding that names someone else.
+8. **Headcount lock in every multi-person shot:** `Exactly <N> people are in this shot and each of them appears only once: <A> (__MINIMAX_H3_REF_a__) in <clothing ID>; <B> (__MINIMAX_H3_REF_b__), a different man with a different face, <clothing ID>, never in <A's garment>. There is never a second <A> or any look-alike of him in the frame.` N counts only named, bound people on screen; unnamed extras stay in the background (F5V-002). Leads and recurring characters also get `the same face in every shot, same hair, no glasses` unless designed otherwise.
+9. **No limb without an owner, no second copy of anyone:** every body part at the frame edge belongs to a named, bound person on screen (`<A>'s half-cropped head and right shoulder at the screen-left edge`; never an over-the-shoulder phrase, which E-001 item 3 and gate OFF_OTS_BANNED reject; never the lead as that edge figure while he is also elsewhere in frame). Add `No stray shoulder, hand or arm without an owner enters the frame, and nobody appears twice.`
+10. **Per-shot lock inside a scene:** items 2, 8 and 9 apply to every shot that binds the character, solo, reaction and closing shots included (gate COSTUME_LOCK_MISSING_SOLO, pending).
+11. **Costume change vs. story state:** a costume change switches `costume_ids` only from the first shot where the novel or script shows it (or the costume track logs it, adapt S-023). A story state (injured, dirty, wet, exhausted) keeps the current `costume_ids` and is written as words after the clothing ID in **every** shot until the story ends it, wide shots included (F-002); bind a state image only when an approved one matching the novel exists. A prop-holding variant is not a costume change: bind the prop. Read the costume-state trajectory table when one exists.
+12. **Gaze lock when three or more people are on screen and someone speaks to a person who is not the lead:** `Gaze lock: whenever <A> speaks to <B> or listens to him, her eyes stay on <B>'s face and her upper body is turned toward him; she never looks at <C> and never looks into the camera lens.` Two people: FX-006.
+13. **Voice references:** every voice IC attaches gets its own line, `__MINIMAX_H3_REF_k__ is <name>'s voice (Sx)`, Sx in speaking order.
+14. **Scene lock:** the first body sentence names the location and two or more visible landmarks; a close-up still names one or two that stay recognisable in the blur. One negation only: `never a plain grey wall or a photo-studio backdrop`. References go characters, scenes, props; do not bind unneeded extras, crop prop images, never swap a detailed scene image for a rougher one. **Same place, same wall, same words:** every shot of one location whose camera faces the same wall copies the same landmark sentence word for word (from the scene-master facing, or the first approved shot there); an effect shot does not rewrite the wall (案-F-F001-WALL-01).
+15. **One depth band for bound people.** H3 pulls every bound face toward the foreground group. A named person who must stay at a far table while others are in the foreground ends up at their table. Give him his own shot (cut to him), or bring him into the same plane; a far figure with no line may stay unbound as a costume description only (`a man in a dark green shirt at the far table, his face too small to read`) (案-F-F001-DEPTH-01).
 - 案例（项目规则案例库，待建）：案-F-F001-E19S24-01、案-F-F001-E22S12-01、案-F-F001-E17S01-01
 
-#### 〔F-002〕 第2、3集通过后转正：**Face-state lock follows the story (TR-V01).** A visible story state on the face (tiredness, puffy eyelids, eye bags, a fresh look after a win) has a start beat and an end beat from the novel. Before the end beat every shot of that character writes the state; from the end beat on every shot writes the new state and binds the matching state image if an approved one exists. Never write the state in only some shots. Write the state by shape and degree only, never by colour or darkness words around the eyes (manual M50 item 2). Wrong: the tired face written in #3 and #9 only. Right: `<name>'s lower eyelids are puffy and swollen, with clear eye bags.` in every shot before the beat; `<name>'s face is fresh and rested; the lower eyelids are smooth.` in every shot after it.
+#### 〔F-002〕 第2、3集通过后转正：**Face-state lock follows the story (TR-V01).** A visible state on the face or body (tiredness, puffy eyelids, an injury, a scrape, a bandage) has a start beat and an end beat from the novel. Before the end beat every shot of that character writes it, wide shots included; from the end beat every shot writes the new state. Never only some shots. Write it by shape, place and degree (`a light scrape on the right cheekbone`), never by colour or darkness words around the eyes (manual M50 item 2). Wrong: the injury written in #9 and dropped in #11. The pre-render check flags a bound state costume whose injury is missing from the prompt.
 
-#### 〔F-003〕 第2、3集通过后转正：**Prop size lock (TR-V03).** A prop whose reference is a multi-view or a sized sheet gets one fixed real-world size sentence in every shot it appears in: `The <prop> is <real-world size copied from the prop asset sheet> and it never grows or shrinks.`
+#### 〔F-003〕 第2、3集通过后转正：**Prop size lock (TR-V03).** A prop whose reference is a multi-view or a sized sheet gets one fixed size sentence in every shot: `The <prop> is <real-world size from the prop sheet> and it never grows or shrinks.`
 
-#### 〔F-004〕 第2、3集通过后转正：**Adjacent-shot position lock (TR-V10).** Every shot of a scene states who is on which side of whom (also after a push, pull or hug). Only for two shots in the same scene where the action is continuous does the next shot open with `The characters keep the same left-right positions as in the previous shot.` followed by who is on which side. After a camera change, a jump cut or a time skip, write only who is on which side of whom in the new framing. Describe people's positions only; never write a sentence that locks the camera or the frame to the previous shot. Right (continuous push): #12 opens `The characters keep the same left-right positions as in the previous shot: <A> stays on screen-left of <B>.` Right (#13 cuts to the reverse angle): `<A> is on <B>'s right, between him and the door.` Wrong: opening #13 with a sentence that ties its camera to the last frame of #12.
+#### 〔F-004〕 第2、3集通过后转正：**Adjacent-shot position lock (TR-V10), screen sides only.** Every shot of a scene states who is on which side of whom, as **screen-left / screen-right** only. Never a person's own side (`on his right`, `at <B>'s left`, `right-hand side`): H3 reads it as a screen side and the seating flips (案-F-F004-SIDE-01). Convert with the facing: a person facing the camera has his own right on screen-left. Body parts keep their own side (`his right cheek`). Only for two shots with continuous action does the next shot open with `The characters keep the same left-right positions as in the previous shot: <A> stays on screen-left of <B>.` After a camera change, jump cut or time skip, write only who is on which screen side in the new framing; never tie the camera or frame to the previous shot. With a blocking table and a camera rig the sides are computed (F6V); the pre-render check flags own-side words.
 
-#### 〔F-005〕 第2、3集通过后转正：**Every shot binds a scene (TR-V12).** `scene_ids` is never empty; the gate already stops an empty `scene_ids` as an error (SCENE_UNBOUND). Same-scene shots share one scene sentence (see item 14 "Scene lock" in the section "Same-scene presence and costume lock — 同场在场人物入画 + 服装锁" above).
+#### 〔F-005〕 第2、3集通过后转正：**Every shot binds a scene (TR-V12).** `scene_ids` is never empty (gate SCENE_UNBOUND); same-scene shots share one scene sentence (F-001 item 14).
 
-#### 〔F-006〕 **Hand props: write where the prop stays and where it never goes.** When a character holds anything that could go to the face (cup, glass, bottle, can, phone, cigarette, food, chopsticks), write its position for the whole shot, e.g. `she holds the cup at chest level the whole time; it never goes to her mouth`. If the story needs a sip or a call, write the exact second it is raised and when it comes down, and keep the mouth clear during any `<d>` line (see the dialogue-window section).
+#### 〔F-006〕 **Hand props: write where the prop stays and where it never goes.** Anything that could go to the face (cup, glass, bottle, phone, cigarette, food, chopsticks) gets its position for the whole shot (`she holds the cup at chest level the whole time; it never goes to her mouth`); a sip or call gets the exact seconds, and the mouth stays clear during any `<d>` line.
 
-#### 〔F-007〕 **No glasses unless the story gives a reason.** Write `no glasses` into each character's lock (the look / costume lock sentence). A character who wears glasses by design keeps the same pair in every shot (`wears the thin black-rimmed glasses from his reference`); glasses never appear, disappear or change mid-shot.
+#### 〔F-007〕 **No glasses unless the story gives a reason.** Write `no glasses` into each lock sentence; a character with glasses by design keeps the same pair in every shot.
 
-### 〔F-008〕 【待测】【分镜】【提示词】人物身份：小角色也写服装 ID 和性别（G01、G02，人物一致性）
+### 〔F-008〕 【待测】人物身份：小角色也写服装 ID 和性别（G01、G02）
 
-每个绑定的具名人物（包括中介、经理、同学、邻桌客人这类小角色，包括背影和虚焦里的人），定义句都写服装 ID（颜色＋衣物＋发型，照抄绑定的服装资产），并带一个性别词（a man / a woman），同章同场逐字一致；不能只写「名字，职业」（只写名字时中介被画成了女的）。按 h3-prompt-writing 的 R22，定义句不写脸、年龄、材质、配饰描写。主角和反复出现的角色，每镜加一句身份锁：同一个人、每镜同一张脸、性别不变、发型不变（句式同 h3-prompt-writing 同场节第 8 条的「a different man with a different face」写法）；人设没有的配饰（眼镜等）写明不戴。不写会改脸的特写（青筋暴起、疤），除非剧情要、而且有状态图。
+已并入 F-001 第2条（服装 ID＋性别词，小角色、背影、虚焦都写）和第8条（主角、常驻角色每镜身份锁）。不写会改脸的特写（青筋暴起、疤），除非剧情要、而且有状态图。
 
 ### 〔F-009〕 【待测】【提示词】正式场合不改服装
 
-- 目的：宴会、酒店、商业门店、办公室这类场合（同 adapt-rules S-001 第3条），模型会自己加西装、领带、胸牌、工牌。
-- 做法：这类场合每个具名人物的服装 ID 后加一句 `<Name> wears exactly this outfit for the whole shot: no added jacket, tie, name badge or work badge.`（否定列举待测；画出来就改用 `<Name> wears exactly the outfit of the reference, nothing added.`）
-- 要求：只从剧本写明换装那一拍起换（第11条）；资产没有的衣物、配饰不写。
-- 校验：这类场合（按场景资产用途判定）缺这句，或写了 suit / tie / badge 而资产没有，门禁报警告（只报不拦）。
+- 目的：宴会、酒店、门店、办公室这类场合（adapt-rules S-001 第3条），模型会自己加西装、领带、胸牌、工牌。
+- 做法：每个具名人物的服装 ID 后用正面写法：`<Name> wears exactly the outfit of the reference for the whole shot, with nothing added.` 不列举「no … name badge」：否定列举里的胸牌被画出来了（案-F-F009-BADGE-01，出片前检查会自动换成正面写法）。
+- 要求：只从剧本写明换装那一拍起换（F-001 第11条）；资产没有的衣物、配饰不写。
+- 校验：这类场合缺这句，或写了 suit / tie / badge 而资产没有，门禁报警告（只报不拦）。
 - 正例：售车店里主角照资产穿灰 T 恤，加上面那句。
-- 反例：只写 formal setting，成片主角西装领带。
-本段校验码：B4355984
+- 反例：写 `no added jacket, tie, name badge or work badge`，成片胸前多了胸牌。
+
+### 〔F-010〕 【待测】【提示词】场景状态按剧情时间轴：菜、道具、陈设
+
+- 目的：同一地点切回来时，菜、道具、陈设前后不一样，或者剧情还没到就先出现了。
+- 做法：每个地点有一份状态时间轴（分镜层 adapt-rules S-023 的服装轨迹同一张表，加「陈设与道具」列）。桌上有什么、手里拿什么、墙上挂什么，按镜号区间取；状态场景图（如「宴中满座」）只从剧情那一拍起绑。同一地点前后两镜之间状态没变，就逐字复用上一镜的陈设句。
+- 要求：在两镜以上出现的道具要有道具资产并绑定，不每镜各自生成。印刷品、招牌、屏幕上的字由模型生成就是乱码：写 `the printed page shows only colour blocks and photos, no legible text`，要看清的字走后期贴图。
+- 校验：出片后抽帧验收的「切回同地点」项拿本章前面同一地点的上一镜中帧对比墙面、灯、菜、道具，有剧情没交代的变化就报。
+- 正例：上菜那一拍之前各镜写 `the table holds only empty plates and a fruit platter`，那一拍起绑「宴中满座」并写菜。
+- 反例：整场用同一张「锁定表」，第一镜就把整桌菜写上，几镜后剧情才说上菜。
+本段校验码：8808E44A
 
