@@ -228,3 +228,45 @@ test('单镜空场图兜底：几次都没过时取毛病最少、取景没错�
   assert.equal(r.ok, true); assert.equal(r.fallback, true);
   assert.match(path.basename(r.file), /wallfix|s11/);
 });
+
+test('ControlNet 美术（站位 12-04）：深度＋线稿锁几何、参考镜＋总图定材质；工作流节点连线齐全', async () => {
+  const wf = AG.qwenCnWorkflow({ prompt: 'p', depth: 'd.png', edge: 'e.png', refs: ['r0.png', 'r1.png'], seed: 9 });
+  const ids = new Set(Object.keys(wf));
+  for (const [k, n] of Object.entries(wf)) for (const v of Object.values(n.inputs)) if (Array.isArray(v) && typeof v[0] === 'string') assert.ok(ids.has(v[0]), k + ' 引用了不存在的节点 ' + v[0]);
+  assert.equal(wf['12'].class_type, 'QwenImageDiffsynthControlnet'); assert.equal(wf['11'].inputs.name, AG.QWEN_CN.depth);
+  assert.equal(wf['22'].inputs.model[0], '12'); assert.equal(wf['21'].inputs.name, AG.QWEN_CN.canny);
+  assert.deepEqual(wf['30'].inputs.image1, ['61', 0]); assert.deepEqual(wf['30'].inputs.image2, ['63', 0]);
+  assert.equal(wf['50'].inputs.seed, 9); assert.equal(wf['50'].inputs.model[0], '22');
+  assert.ok(!('image1' in AG.qwenCnWorkflow({ prompt: 'p', depth: 'd', edge: 'e' })['30'].inputs));
+  assert.equal(AG.cnRefNote(0), ''); assert.match(AG.cnRefNote(2), /image 2 show this same room/);
+});
+
+test('artOne 选 qwen_cn：白模目录有深度、线稿就走 ControlNet 并带参考图；缺了退回 H3 图生图', async () => {
+  const wdir = path.join(tmp, 'cnw', 'S9'); fs.mkdirSync(wdir, { recursive: true });
+  for (const f of ['白模.png', '深度.png', '线稿.png']) fs.writeFileSync(path.join(wdir, f), 'x');
+  const calls = [];
+  const qwenCnEdit = async (cfg, a) => { calls.push(['cn', path.basename(a.depthAbs), path.basename(a.edgeAbs), a.refAbs.length]); fs.writeFileSync(a.outAbs, 'img'); return a.outAbs; };
+  const h3Edit = async (cfg, inAbs, outAbs) => { calls.push(['h3', path.basename(inAbs)]); fs.writeFileSync(outAbs, 'img'); return outAbs; };
+  const cam = { pos: [10, 2], yaw: 0, lens_mm: 28, pitch: -5, eye: 1.5 };
+  const r = await AG.artOne({ cfg: {} }, M, cam, path.join(wdir, '白模.png'), path.join(tmp, 'cnw', 'art_S9'), { qwenCnEdit, h3Edit, review: async () => ({ verdict: 'pass', failed: [], items: [] }) }, 'ref.png', { engine: 'qwen_cn', genRefs: ['a.png', 'b.png'] });
+  assert.equal(r.ok, true); assert.deepEqual(calls, [['cn', '深度.png', '线稿.png', 2]]); assert.match(r.tries[0].how, /^cn/);
+  fs.unlinkSync(path.join(wdir, '深度.png')); calls.length = 0;
+  await AG.artOne({ cfg: {} }, M, cam, path.join(wdir, '白模.png'), path.join(tmp, 'cnw', 'art_S9b'), { qwenCnEdit, h3Edit, review: async () => ({ verdict: 'pass', failed: [], items: [] }) }, '', { engine: 'qwen_cn' });
+  assert.deepEqual(calls, [['h3', '白模.png']]);
+});
+
+test('跨镜参考：同地点过了站位验收、机位最近朝向相近的一镜；转角超过 60° 的不要', async () => {
+  const pid = 'p-ref'; const sid = 'L-厅';
+  const dir = SM.mvDir(pid, sid); fs.mkdirSync(path.join(dir, '定稿'), { recursive: true });
+  const mk = (n) => { const f = path.join(dir, '定稿', n + '.png'); fs.writeFileSync(f, 'png-' + n); return { file: SM.mvRel(sid, '定稿', n + '.png'), size: fs.statSync(f).size }; };
+  SM.saveAccepted(pid, sid, { overview: { ...mk('总图'), site_ok: true }, shots: {
+    a: { ...mk('a'), site_ok: true, cam: { pos: [5, 5], yaw: 0 } },
+    b: { ...mk('b'), site_ok: true, cam: { pos: [9, 5], yaw: 10 } },
+    c: { ...mk('c'), site_ok: true, cam: { pos: [5.2, 5], yaw: 120 } },
+    d: { ...mk('d'), site_ok: false, cam: { pos: [5, 5], yaw: 0 } },
+  } });
+  const r = SM.siteRefsFor(pid, sid, { pos: [5.5, 5], yaw: 5 }, { exclude: 'zz' });
+  assert.equal(r.near.shot_id, 'a'); assert.match(r.overview, /总图\.png$/);
+  assert.equal(SM.siteRefsFor(pid, sid, { pos: [5.5, 5], yaw: 5 }, { exclude: 'a' }).near.shot_id, 'b');
+  assert.equal(SM.siteRefsFor(pid, sid, { pos: [5, 5], yaw: 200 }).near, null);
+});

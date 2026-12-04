@@ -10,6 +10,8 @@ import { getSceneMaster } from '@/lib/core/scene-master.js';
 import { mvDir, loadAccepted, setSiteCheck } from '@/lib/core/scene-mv.js';
 import { startSceneMvJob, SCENE_MV_JOB } from '@/lib/agent/scene-mv.js';
 
+// 美术引擎（站位 12-04）：engine:'qwen_cn' 用深度＋线稿 ControlNet 锁白模几何、参考镜＋总图定材质；不传用设置里的 sceneMv.artEngine（默认 h3_edit）
+const ENGINE = (body) => (['qwen_cn', 'h3_edit'].includes(body && body.engine) ? body.engine : '');
 export const dynamic = 'force-dynamic';
 
 function runningJob(id, sceneId) {
@@ -45,7 +47,7 @@ export async function POST(req, { params }) {
         const shotIds = r.rejected.filter((x) => x.id !== 'overview').map((x) => x.id);
         const notes = Object.fromEntries(r.rejected.map((x) => [x.id, x.note]));
         const ov = r.rejected.some((x) => x.id === 'overview');
-        const { job_id, done } = startSceneMvJob(id, sceneId, loadConfig(), { shotIds, skipOverview: !ov, plan: false, notes, seedBase: 31 });
+        const { job_id, done } = startSceneMvJob(id, sceneId, loadConfig(), { shotIds, skipOverview: !ov, plan: false, notes, seedBase: 31, engine: ENGINE(body) });
         done.catch(() => {}); rerun = job_id;
       }
       return NextResponse.json({ ...r, rerun });
@@ -56,6 +58,7 @@ export async function POST(req, { params }) {
     shotIds: Array.isArray(body.shot_ids) && body.shot_ids.length ? body.shot_ids.map(String) : null,
     chapters: Array.isArray(body.chapters) && body.chapters.length ? body.chapters.map(String) : null,
     plan: body.plan !== false, skipOverview: body.skipOverview === true,
+    engine: ENGINE(body),
   };
   return withWriteContext('POST /api/projects/:id/scene-mv', async () => {
     const { job_id, done } = startSceneMvJob(id, sceneId, loadConfig(), opts);
