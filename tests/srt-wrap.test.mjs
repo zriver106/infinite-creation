@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { textUnits, maxUnitsPerLine, wrapLine, wrapSrtForBurn } from '../lib/core/srt-wrap.js';
+import { textUnits, maxUnitsPerLine, wrapLine, wrapSrtForBurn, burnSubtitleStyle } from '../lib/core/srt-wrap.js';
 
 const NO_START = /^[，、；：。！？…—,;:!?）」』”’)\]》]/;
 
@@ -35,5 +35,20 @@ test('SRT 全文：只断正文，序号和时间轴不动', () => {
 test('烧录滤镜带 WrapStyle=2，写入的是断过行的 SRT', () => {
   const src = fs.readFileSync(new URL('../lib/core/ffmpeg.js', import.meta.url), 'utf8');
   assert.match(src, /WrapStyle=2/);
-  assert.match(src, /wrapSrtForBurn\(subtitleText, maxUnitsPerLine\(tw, th, fontSize\)\)/);
+  assert.match(src, /wrapSrtForBurn\(subtitleText, maxUnits\)/);
+  assert.match(src, /burnSubtitleStyle\(tw, th\)/);
+});
+
+test('烧录字号按 288 脚本单位：渲染后字高约画面短边 5%，一行不超过 20 字（12-03）', () => {
+  for (const [w, h] of [[1280, 720], [854, 480], [1920, 1080], [720, 1280], [480, 854]]) {
+    const st = burnSubtitleStyle(w, h);
+    const px = st.fontSize * h / 288;                       // libass 实际字号（像素）
+    const ratio = px / Math.min(w, h);
+    assert.ok(ratio > 0.04 && ratio < 0.06, w + 'x' + h + ' 字高占短边 ' + ratio.toFixed(3));
+    assert.equal(st.marginV, 12);
+    assert.ok(st.maxUnits >= 12 && st.maxUnits <= 20, w + 'x' + h + ' 一行 ' + st.maxUnits);
+  }
+  assert.equal(burnSubtitleStyle(1280, 720).fontSize, 14);
+  assert.equal(burnSubtitleStyle(1280, 720).maxUnits, 20);
+  assert.ok(burnSubtitleStyle(720, 1280).fontSize < 14);    // 竖屏按宽高比缩小
 });
