@@ -86,7 +86,8 @@ if os.environ.get('SM_LIT') == '1' and not cam_spec.get('ortho'):
         r_, g_, b_, a_ = m.diffuse_color
         m.use_nodes = True; nt0 = m.node_tree; nt0.nodes.clear()
         bs = nt0.nodes.new('ShaderNodeBsdfPrincipled'); on = nt0.nodes.new('ShaderNodeOutputMaterial')
-        bs.inputs['Base Color'].default_value = (r_, g_, b_, 1.0); bs.inputs['Roughness'].default_value = 0.55
+        lin = lambda c: c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4   # 母本颜色是 sRGB，BSDF 要线性值，不换会整体发白（酒红地毯成粉色）
+        bs.inputs['Base Color'].default_value = (lin(r_), lin(g_), lin(b_), 1.0); bs.inputs['Roughness'].default_value = 0.55
         if a_ < 1.0:
             try: bs.inputs['Transmission Weight'].default_value = 0.9
             except Exception: pass

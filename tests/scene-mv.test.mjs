@@ -334,3 +334,9 @@ test('标志陈设固定英文（站位 12-04 牡丹墙）：一次译定写进 
   assert.deepEqual(SM.featuresInView(MF, cam), ['牡丹背景墙']);
   assert.deepEqual(SM.featuresInView(MF, { pos: [10, 6], yaw: 180, lens_mm: 28 }), []);
 });
+
+test('母本主材底色：只收已知表面、RGB 夹到 0–255；译名表忽略 palette 对象', async () => {
+  const { cleanPalette, toEnglishNames } = await import('../lib/core/scene-mv.js');
+  assert.deepEqual(cleanPalette({ floor: [120, 30.4, 300], wall: [1, 2], bogus: [1, 2, 3], chair: ['90', 40, -5] }), { floor: [120, 30, 255], chair: [90, 40, 0] });
+  assert.equal(toEnglishNames('palette 主桌', { palette: { sig: 'x', rgb: {} }, 主桌: 'the main table' }), 'palette the main table');
+});

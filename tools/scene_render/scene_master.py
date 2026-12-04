@@ -26,6 +26,17 @@ REAR = (85, 85, 90)
 if MATERIAL:
     C.update({'screen': (30, 34, 42), 'seat': (60, 60, 62), 'backrest': (45, 45, 48)})
     REAR = None
+# 母本主材底色（SM_PALETTE，站位 12-04：材质光照层是白墙白地米白椅，H3 低降噪下几乎不改，出来是白模质感）：
+# IC 按母本 finish 主材一次定出的 RGB，覆盖地面、墙、吊顶、门、门框、椅、深木；只在材质底色模式下生效。
+PALETTE_KEYS = ('floor', 'wall', 'wall_dark', 'ceiling', 'door', 'door_frame', 'chair', 'dark_wood')
+PALETTE = {}
+if MATERIAL and os.environ.get('SM_PALETTE'):
+    try:
+        PALETTE = {k: tuple(int(max(0, min(255, x))) for x in v[:3]) for k, v in json.loads(os.environ['SM_PALETTE']).items()
+                   if k in PALETTE_KEYS and isinstance(v, list) and len(v) >= 3}
+    except Exception:
+        PALETTE = {}
+    C.update({k: v for k, v in PALETTE.items() if k in C})
 
 
 def door_relief(o, X0, Y0, X1, Y1):
@@ -33,7 +44,7 @@ def door_relief(o, X0, Y0, X1, Y1):
     门框（两侧立框＋上框，凸出墙面 8 厘米）、门扇（宽 ≥1.4 米或名字带双开 / 宾客门时两扇，中缝凹进）、把手（凸出 6 厘米）。
     深度图和线稿上都分得出这是一扇关着的门。"""
     a, b, lo, hi = o['from'], o['to'], o.get('sill', 0), o.get('head', 2.1)
-    frame = {'side': (120, 85, 55)}; leaf = {'side': C['door']}; metal = {'side': (190, 185, 170)}
+    frame = {'side': PALETTE.get('door_frame', (120, 85, 55))}; leaf = {'side': C['door']}; metal = {'side': (190, 185, 170)}
     def on_wall(u0, u1, z0, z1, d0, d1, col):
         if o['side'] == 'north': return box(u0, Y1 - d1, z0, u1, Y1 - d0, z1, col)
         if o['side'] == 'south': return box(u0, Y0 + d0, z0, u1, Y0 + d1, z1, col)
@@ -180,6 +191,7 @@ def build_items(M, view=None):
             cx, cy = it['center']; sx, sy = (it['size'], it['size']) if not isinstance(it['size'], list) else it['size']; hx, hy = sx / 2, sy / 2; sz, tz = it['seat_z'], it['top_z']; z0 = it.get('base_z', 0)
             seat = C['seat']; back = C['backrest']
             if MATERIAL and it.get('color') in C: seat = C[it['color']]; back = tuple(max(0, v - 25) for v in C[it['color']])
+            if 'chair' in PALETTE: seat = PALETTE['chair']; back = tuple(max(0, v - 25) for v in seat)
             f += box(cx - hx, cy - hy, sz - 0.06, cx + hx, cy + hy, sz, {'side': seat, 'top': seat})
             yaw = it['yaw'] % 360; bt = 0.07
             # 椅背在人背后：面朝 yaw，椅背在反方向那一边
