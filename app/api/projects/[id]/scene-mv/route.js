@@ -61,6 +61,7 @@ export async function POST(req, { params }) {
     chapters: Array.isArray(body.chapters) && body.chapters.length ? body.chapters.map(String) : null,
     plan: body.plan !== false, skipOverview: body.skipOverview === true,
     engine: ENGINE(body),
+    ...(body.anchor === false ? { anchor: false } : typeof body.anchor === 'string' && body.anchor ? { anchor: body.anchor } : {}),
   };
   return withWriteContext('POST /api/projects/:id/scene-mv', async () => {
     const { job_id, done } = startSceneMvJob(id, sceneId, loadConfig(), opts);

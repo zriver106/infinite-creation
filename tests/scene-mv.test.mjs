@@ -340,3 +340,12 @@ test('母本主材底色：只收已知表面、RGB 夹到 0–255；译名表�
   assert.deepEqual(cleanPalette({ floor: [120, 30.4, 300], wall: [1, 2], bogus: [1, 2, 3], chair: ['90', 40, -5] }), { floor: [120, 30, 255], chair: [90, 40, 0] });
   assert.equal(toEnglishNames('palette 主桌', { palette: { sig: 'x', rgb: {} }, 主桌: 'the main table' }), 'palette the main table');
 });
+
+test('新地点锚定镜取看得最全的一镜；材质说明带上工位家具做法', async () => {
+  const { pickAnchor, finishText } = await import('../lib/core/scene-mv.js');
+  const M = { room: { x0: 0, y0: 0, x1: 10, y1: 10, h: 3 }, finish: { wall: '白墙' }, workstations: { detail: '浅灰布面低隔板、黑显示器' } };
+  const near = { kind: 'shot', shot_id: 'a', pos: [5, 8], yaw: 0, lens_mm: 35 };   // 离北墙 2 米
+  const wide = { kind: 'shot', shot_id: 'b', pos: [5, 1], yaw: 0, lens_mm: 24 };   // 离北墙 9 米、广角
+  assert.equal(pickAnchor(M, [near, wide]).shot_id, 'b');
+  assert.match(finishText(M), /工位（每个工位同款，各镜一样）：浅灰布面低隔板/);
+});
