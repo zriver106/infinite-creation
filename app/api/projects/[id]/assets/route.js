@@ -43,10 +43,11 @@ export async function POST(req, { params }) {
   }
   return withWriteContext('POST /api/projects/:id/assets', async () => {
     try {
-      return NextResponse.json(Assets.create(id, { category, name, description, parent_id: parentId }));
+      return NextResponse.json(Assets.create(id, { category, name, description, parent_id: parentId }, { allowDuplicate: false }));
     } catch (e) {
       // 与 PATCH 同一套口径：db 层的分类/变体父守卫是入参错误，翻 400
       if (e && (e.code === 'BAD_ASSET_CATEGORY' || e.code === 'BAD_VARIANT_PARENT' || e.code === 'BAD_ASSET_PARENT')) return NextResponse.json({ error: e.message }, { status: 400 });
+      if (e && e.code === 'DUP_ASSET_NAME') return NextResponse.json({ error: e.message, existing_id: e.existing_id }, { status: 409 });
       throw e;
     }
   });

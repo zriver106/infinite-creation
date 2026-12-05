@@ -50,7 +50,7 @@ export async function POST(_req, { params }) {
       const role = String(c.role || '').trim();
       if (!name && !desc) continue;
       const description = [role ? '定位：' + role : '', desc].filter(Boolean).join('\n');
-      Assets.create(newId, { category: 'character', name: name || '角色', description });
+      Assets.create(newId, { category: 'character', name: name || '角色', description }, { allowDuplicate: false });
     }
   });
 

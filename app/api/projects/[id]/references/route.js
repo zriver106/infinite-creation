@@ -121,7 +121,7 @@ export async function POST(req, { params }) {
   const { asset, reference } = await withWriteContext('POST /api/projects/:id/references', async () => {
     let asset = null;
     if (mode === 'library') {
-      asset = Assets.create(id, { category: assetCategory, name: baseName, description: finalDescription });
+      asset = Assets.create(id, { category: assetCategory, name: baseName, description: finalDescription }, { allowDuplicate: false });
       Assets.update(asset.id, { image_path: rel, source: 'uploaded', status: 'done' });
     }
     const reference = ReferenceImages.create(id, {

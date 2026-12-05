@@ -53,7 +53,7 @@ export async function PATCH(req, { params }) {
     return await withWriteContext('PATCH /api/projects/:id/references/:rid', async () => {
       // 参考 -> 素材库：新建关联资产，复用原图文件
       if (mode === 'library' && ref.mode !== 'library') {
-        const asset = Assets.create(id, { category, name: ref.name, description });
+        const asset = Assets.create(id, { category, name: ref.name, description }, { allowDuplicate: false });
         Assets.update(asset.id, { image_path: ref.image_path, source: 'uploaded', status: 'done' });
         ReferenceImages.update(rid, { mode, category, description, asset_id: asset.id });
         return NextResponse.json({ reference: ReferenceImages.get(rid), asset });
