@@ -231,3 +231,17 @@ test('第二轮（12-04 第 1–10 章重测）：正文超原著 2.5 倍报 SCR
   const c = checkScriptDraft(s, '原著'.repeat(300)).map((x) => x.code);
   for (const k of ['SCRIPT_LONG', 'PICTURE_MANY', 'PERF_NOTE_LONG', 'MUST_MANY', 'MUST_VAGUE']) assert.ok(c.includes(k), k + ' in ' + c.join(','));
 });
+
+test('S-026 取景（总导 12-05）：有入画台词的镜画里绑了超过 3 个有名人物报 SPEAK_CROWD；无台词定场、电话那头不算', async () => {
+  const { storyboardContinuityNotes, speakCrowdShots } = await import('../lib/agent/stage-guards.js');
+  const A = ['甲', '乙', '丙', '丁', '戊'].map((n, i) => ({ id: 'c' + i, name: n, category: 'character' }));
+  const byId = new Map(A.map((a) => [a.id, a]));
+  const shots = [
+    { idx: 1, dialogue: '甲：我愿意和解。', character_ids: ['c0', 'c1', 'c2', 'c3'] },
+    { idx: 2, dialogue: '', character_ids: ['c0', 'c1', 'c2', 'c3', 'c4'] },
+    { idx: 3, dialogue: '甲：喂？\n丁（电话）：在吗', character_ids: ['c0', 'c1', 'c2', 'c3'] },
+    { idx: 4, dialogue: '系统：叮', character_ids: ['c0', 'c1', 'c2', 'c3'] },
+  ];
+  assert.deepEqual(speakCrowdShots(shots, byId).map((x) => x.idx), [1]);
+  assert.ok(storyboardContinuityNotes('', shots, A).some((n) => /SPEAK_CROWD/.test(n) && /第1镜/.test(n)));
+});
