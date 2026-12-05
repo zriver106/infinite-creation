@@ -1041,8 +1041,11 @@ function ChatPanel({ sid, summary, onClose }) {
   };
   const stop = async () => { try { await req(`/api/chat/sessions/${sid}/stop`, { method: 'POST' }); } catch (e) { setErr(String(e.message)); } };
   const busy = summary?.status === 'busy'; const stopped = summary?.status === 'stopped';
+  const quota = useJson('/api/command/settings/claude-api');
+  const fb = quota.data && quota.data.fallback;
   return (
     <section className="panel flex min-w-0 flex-1 flex-col p-3 text-xs" data-chat-panel={sid}>
+      {fb && fb.active ? <div data-quota-fallback="1" className="mb-2 rounded border border-red-500/60 bg-red-500/10 p-2 text-red-400"><b>{fb.note}</b>（{fb.kind}）。到「设置 · Claude API 密钥」可以恢复走 API。</div> : null}
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <b className="text-sm">{summary?.title || sid}</b>
         <Pill tone={summary?.role === 'main' ? 'blue' : 'gray'}>{summary?.role === 'main' ? '主会话' : '辅助'}</Pill>
@@ -1281,6 +1284,12 @@ export function ApiKeyCard() {
     <Card title="Claude API 密钥">
       {error ? <p className="text-xs text-red-400">{error}</p> : null}
       {data ? <div className="flex flex-col gap-2 text-xs" data-apikey-card="1">
+        {data.fallback && data.fallback.active ? <div data-quota-fallback="1" className="rounded border border-red-500/60 bg-red-500/10 p-2 text-red-400">
+          <b>{data.fallback.note}</b>（类别：{data.fallback.kind}）。充值后点「恢复走 API」切回。
+          {data.fallback.probe ? <span className="ml-2">{data.fallback.probe.ok ? '最近一次探测：API 已通（' + ptHM(data.fallback.probe.at) + '），可以恢复' : '最近一次探测：仍不通（' + ptHM(data.fallback.probe.at) + '）'}</span> : null}
+          <button type="button" disabled={busy} className="ml-2 rounded border border-red-500/60 px-2 py-0.5" onClick={() => act(async () => { await postJson('/api/command/settings/claude-api/restore', {}); setMsg('✔ 已恢复走 API'); })}>恢复走 API</button>
+        </div> : null}
+        {data.fallback && data.fallback.count ? <div className="text-[var(--fg-4)]">因额度回落共 {data.fallback.count} 次；最近：{(data.fallback.recent || []).slice(0, 5).map((x) => ptHM(x.at) + ' ' + x.kind).join('；')}</div> : null}
         <div>状态：{k.set ? <b data-apikey-last4="1">已设置 ••••{k.last4}</b> : <b>未设置</b>}{k.savedAt ? <span className="ml-2 text-[var(--fg-4)]">保存于 {ptHM(k.savedAt)}（太平洋时间）</span> : null}</div>
         {!k.set || editing ? <div className="flex flex-wrap items-center gap-2">
           <input type="password" autoComplete="new-password" spellCheck={false} className="w-[360px] rounded border border-[var(--line)] bg-transparent px-2 py-1 font-mono" placeholder="sk-ant-…" value={val} onChange={(e) => setVal(e.target.value)} />

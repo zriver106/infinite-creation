@@ -7,7 +7,8 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn, execFile } from 'node:child_process';
-import { modeFor, apiKeyForChild, recordUsage } from './command-apikey.mjs';
+import { modeFor, apiKeyForChild, recordUsage, quotaErrorKind, recordFallback, startFallbackProbe } from './command-apikey.mjs';
+startFallbackProbe();
 
 const CHAT_ROOT = process.env.CMD_CHAT_ROOT || 'C:\\Users\\usazr\\Documents\\moviePro\\Claude工作区\\指挥聊天测试';
 const CONFIG_FILE = path.join(CHAT_ROOT, 'chat-config.json');
@@ -128,11 +129,11 @@ function summary(m) {
 // ---------- claude CLI ----------
 const SYS_MAIN = '你是 IC 指挥系统的主会话，统一接收 Andy 的指令。你只有只读工具（Read/Grep/Glob），工作目录是沙箱。不写库、不提交 GPU、不改脚本、不读任何凭据或密钥文件、不打印密钥。需要另开辅助会话分担一件独立的小活时，在回复里单独一行写：[[开辅助:标题:给它的指令]]（系统会按上限决定是否开启，用完会自动停）。回答用中文，简洁。';
 const SYS_AUX = '你是 IC 指挥系统的辅助会话，由主会话按需开启，只做交给你的那一件事。你只有只读工具（Read/Grep/Glob），工作目录是沙箱。不写库、不提交 GPU、不改脚本、不读任何凭据或密钥文件、不打印密钥。回答用中文，简洁。';
-async function runClaude(m, text) {
+async function runClaude(m, text, forceVia = null) {
   // 走 API 还是照旧走 Claude Code：默认 Claude Code；只有 Andy 在设置页把这个会话/角色改成 API、且存了密钥，才给子进程 ANTHROPIC_API_KEY
-  const via = await modeFor(m.id, m.role).catch(() => 'cc');
+  const via = forceVia || await modeFor(m.id, m.role).catch(() => 'cc');
   const env = { ...process.env }; delete env.ANTHROPIC_API_KEY; delete env.ANTHROPIC_AUTH_TOKEN;
-  if (via === 'api') { const k = await apiKeyForChild(); if (k) env.ANTHROPIC_API_KEY = k; }
+  if (via === 'api') { const k = await apiKeyForChild(); if (k) env.ANTHROPIC_API_KEY = k; if (process.env.CMD_ANTHROPIC_BASE) env.ANTHROPIC_BASE_URL = process.env.CMD_ANTHROPIC_BASE; }   // 测试：假 API 地址模拟额度不足
   return new Promise((resolve) => {
     const args = ['-p', '--model', cfg.model, '--restricted', '--strict-mcp-config', '--tools', cfg.tools.join(','), '--permission-mode', 'dontAsk', '--permission-prompts', 'none', '--output-format', 'json', '--append-system-prompt', m.role === 'main' ? SYS_MAIN : SYS_AUX];
     for (const d of cfg.readDirs || []) args.push('--add-dir', d);
@@ -198,7 +199,16 @@ async function sendMessage(id, text, from = 'Andy') {
   const rec = await appendMsg(id, { role: 'user', from, text: String(text).slice(0, 20000) });
   m.status = 'busy'; await saveMeta(m);
   (async () => {
-    const r = m.provider === 'codex' ? await runCodex(m, String(text)) : await runClaude(m, String(text));
+    let r = m.provider === 'codex' ? await runCodex(m, String(text)) : await runClaude(m, String(text));
+    // 走 API 这一轮额度不足或计费失败：记回落、提示，同一轮立即改走本地 Claude Code 重跑，不丢这条消息（Andy 12-05）
+    if (m.provider === 'claude' && r.via === 'api' && (r.isError || r.result == null)) {
+      const kind = quotaErrorKind((r.err || '') + ' ' + (r.result || ''));
+      if (kind) {
+        await recordFallback(m.id, m.role, kind).catch(() => {});
+        await appendMsg(id, { role: 'system', text: 'API ' + kind + '，已自动切到本地 Claude Code（' + new Date().toLocaleString('zh-CN', { hour12: false }) + '）；设置页「Claude API 密钥」可以恢复走 API' });
+        r = await runClaude(m, String(text), 'cc');
+      }
+    }
     const cur = sessions.get(id);
     if (!cur) return;
     if (cur.status === 'stopped') { await appendMsg(id, { role: 'system', text: '会话已停止，本轮回复丢弃' }); return; }

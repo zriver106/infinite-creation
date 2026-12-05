@@ -25,6 +25,51 @@ async function writeJson(f, o) { await ensureDir(); const tmp = f + '.tmp'; awai
 async function getKey() { const j = await readJson(KEY_FILE, {}); return typeof j.key === 'string' && j.key ? j.key : null; }
 
 export async function apiKeyForChild() { return getKey(); } // 只给本进程起子进程用，不出接口
+
+// 额度不足自动回落（Andy 12-05「api没量了 1.提示 2.切换本地claude code」）：
+// 走 API 的一轮报额度不足或计费失败 → 这个会话（或角色）改回 cc，记「因额度回落」，同一轮改走本地 Claude Code 重跑。
+// 只记类别和时间，不存错误原文（原文可能带账户信息），不碰密钥。
+const QUOTA_RES = [
+  ['额度不足', /credit balance is too low|insufficient[_ ]?(credit|quota|funds|balance)|余额不足|额度不足|quota exceeded/i],
+  ['计费失败', /billing|payment required|\b402\b|account.*(suspended|disabled)/i],
+  ['限流', /\b429\b|rate[_ ]?limit|overloaded/i],
+];
+export function quotaErrorKind(text) { const t = String(text || ''); for (const [k, re] of QUOTA_RES) if (re.test(t)) return k; return null; }
+export async function recordFallback(sessionId, role, kind) {
+  const cur = await readJson(ROUTE_FILE, {});
+  const sessions = { ...(cur.sessions || {}) }; const roles = { ...(cur.roles || {}) };
+  const fb = { ...(cur.fallback || {}) };
+  const prev = sessions[sessionId] === 'api' ? { session: sessionId } : roles[role === 'main' ? 'main' : 'aux'] === 'api' ? { role: role === 'main' ? 'main' : 'aux' } : null;
+  if (prev && prev.session) sessions[sessionId] = 'cc';
+  if (prev && prev.role) roles[prev.role] = 'cc';
+  const log = [...(fb.log || []), { at: new Date().toISOString(), session: sessionId, kind }].slice(-200);
+  const restore = [...(fb.restore || [])]; if (prev && !restore.some((x) => JSON.stringify(x) === JSON.stringify(prev))) restore.push(prev);
+  await writeJson(ROUTE_FILE, { ...cur, roles, sessions, fallback: { active: true, at: new Date().toISOString(), kind, restore, log, count: (fb.count || 0) + 1, probe: null } });
+}
+export async function fallbackView() {
+  const r = await readJson(ROUTE_FILE, {}); const fb = r.fallback || {};
+  return { active: !!fb.active, at: fb.at || null, kind: fb.kind || null, count: fb.count || 0, recent: (fb.log || []).slice(-10).reverse(), probe: fb.probe || null,
+    note: fb.active ? 'API ' + (fb.kind || '额度不足') + '，已自动切到本地 Claude Code（' + fb.at + '）' : null };
+}
+async function restoreApi() {
+  const cur = await readJson(ROUTE_FILE, {}); const fb = cur.fallback || {};
+  const sessions = { ...(cur.sessions || {}) }; const roles = { ...(cur.roles || {}) };
+  for (const x of fb.restore || []) { if (x.session) sessions[x.session] = 'api'; if (x.role) roles[x.role] = 'api'; }
+  await writeJson(ROUTE_FILE, { ...cur, roles, sessions, fallback: { ...fb, active: false, restore: [], restoredAt: new Date().toISOString() } });
+}
+// 回落期间每 15 分钟用测试连接探一次：通了只提示，不自动切回
+let probeTimer = null;
+export function startFallbackProbe(everyMs = 15 * 60 * 1000) {
+  if (probeTimer) return;
+  probeTimer = setInterval(async () => {
+    try {
+      const cur = await readJson(ROUTE_FILE, {}); if (!cur.fallback || !cur.fallback.active) return;
+      const t = await testConn();
+      await writeJson(ROUTE_FILE, { ...cur, fallback: { ...cur.fallback, probe: { at: new Date().toISOString(), ok: !!t.ok, status: t.status } } });
+    } catch { /* 探测失败不影响聊天 */ }
+  }, everyMs);
+  if (probeTimer.unref) probeTimer.unref();
+}
 export async function status() {
   const k = await getKey(); const meta = await readJson(KEY_FILE, {});
   return { set: !!k, last4: k ? k.slice(-4) : null, savedAt: k ? meta.savedAt || null : null, file: KEY_FILE, acl: ensureDir.acl || null };
@@ -67,7 +112,7 @@ async function testConn() {
 // 路由：/api/command/settings/claude-api[/key|/clear|/test|/routing]
 export async function handleApiKey(req, res, sub, send) {
   const act = sub.replace(/^settings\/claude-api\/?/, '');
-  if (req.method === 'GET' && !act) return send(res, 200, { key: await status(), routing: await routing(), usage: await usageView(), apiBase: API_BASE === 'https://api.anthropic.com' ? '官方' : '测试地址' });
+  if (req.method === 'GET' && !act) return send(res, 200, { key: await status(), routing: await routing(), usage: await usageView(), fallback: await fallbackView(), apiBase: API_BASE === 'https://api.anthropic.com' ? '官方' : '测试地址' });
   if (req.method !== 'POST') return send(res, 405, { error: '不支持' });
   const b = await readBody(req);
   if (act === 'key') {
@@ -79,6 +124,7 @@ export async function handleApiKey(req, res, sub, send) {
   }
   if (act === 'clear') { await writeJson(KEY_FILE, { key: null, clearedAt: new Date().toISOString() }); return send(res, 200, await status()); }
   if (act === 'test') return send(res, 200, await testConn());
+  if (act === 'restore') { await restoreApi(); return send(res, 200, { routing: await routing(), fallback: await fallbackView() }); }
   if (act === 'routing') {
     const cur = await readJson(ROUTE_FILE, {});
     const roles = { ...(cur.roles || {}) }; const sessions = { ...(cur.sessions || {}) };
