@@ -20,3 +20,11 @@ test('UI 母版名：谁的手机·屏幕·内容', () => {
   const g = uiMasterGaps([{ id: 's', idx: 29, visual: '韩子骁低头看手机【必见：爸：到哪了】', character_ids: ['c1'] }], [{ id: 'c1', category: 'character', name: '韩子骁' }]);
   assert.equal(g[0].wants[0].full, '韩子骁的手机·屏幕·爸到哪了·正视UI母版');
 });
+
+test('J-004 一地多套：机位场景图、多视角总图、作废的不算', async () => {
+  const { notLocationSet } = await import('../lib/agent/binding-check.js');
+  assert.equal(notLocationSet({ name: 'L01·第2章第3镜机位场景图', source: 'scene_mv' }), true);
+  assert.equal(notLocationSet({ name: '奥迪4S店展厅＋门外前场·多视角总图' }), true);
+  assert.equal(notLocationSet({ name: '〔作废〕江澈公司办公室·旧' }), true);
+  assert.equal(notLocationSet({ name: '江澈公司办公室·上班满员', source: 'h3' }), false);
+});
