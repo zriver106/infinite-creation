@@ -26,3 +26,14 @@ test('描述核对跳过 UI 母版', () => {
     { id: 'b', category: 'costume', image_path: 'y.png', description: '深蓝保安制服' }];
   assert.deepEqual(AC.pickForCheck(list, new Set(), { all: true }).map((a) => a.id), ['b']);
 });
+
+test('描述核对纳入场景和有实景的 UI 母版，场景按门窗、陈设、材质、光线核', async () => {
+  const T = await import('../lib/core/asset-table.js');
+  const list = [{ id: 's', category: 'scene', image_path: 's.png', description: '金店店内' },
+    { id: 'u1', category: 'prop', name: '江澈的手机·屏幕·到账·正视UI母版', image_path: 'u.png', description: 'UI 母版，手握手机，背景是工位环境' },
+    { id: 'u2', category: 'prop', name: '屏幕·UI母版', image_path: 'u2.png', description: 'UI 母版，纯屏幕' }];
+  assert.deepEqual(AC.pickForCheck(list, new Set(), { all: true }).map((a) => a.id), ['s', 'u1']);
+  let asked = '';
+  await T.checkDescImage({}, list[0], { chat: async (c, m) => { asked = JSON.stringify(m); return { content: '{"items":[]}' }; }, imageDataUrl: () => 'data:x', buildVisionUserMessage: (t) => ({ t }), extractJson: JSON.parse });
+  assert.match(asked, /门窗位置、主要陈设、材质颜色、光线时段/);
+});
