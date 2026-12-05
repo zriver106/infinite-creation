@@ -5,6 +5,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { installGpuGuard, writeTempIcConfig } from './helpers/gpu-guard.mjs';
+import { registerHooks } from 'node:module';
+import { pathToFileURL } from 'node:url';
+const ROOT = process.cwd();
+registerHooks({ resolve(spec, ctx, next) {
+  if (spec.startsWith('@/')) return next(pathToFileURL(path.join(ROOT, spec.slice(2))).href, ctx);
+  if (spec === 'next/server') return next('next/server.js', ctx);
+  return next(spec, ctx);
+} });
 
 installGpuGuard();
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ic-link-'));
@@ -56,4 +64,17 @@ test('衔接时间：被接段最后 1 秒有人声 → 报；接链段 0.92 秒
   assert.equal(C.linkTimingProblems(t, { duration: 12, isHead: true }).length, 1);
   assert.deepEqual(C.linkTimingProblems(t, { duration: 12 }), []);
   assert.deepEqual(C.linkTimingProblems('5-8s: the only spoken line <d>好</d>', { duration: 12, isTail: true, isHead: true }), []);
+});
+
+test('HTTP：POST /chapters/:cid/link-states auto 补标、GET 列出每镜状态', async () => {
+  const p = core.Projects.create({ name: '衔接接口', auto_script: false });
+  const ch = core.Chapters.create(p.id, { title: '第4章', script: 'x' });
+  core.Shots.create(p.id, { chapter: '第4章', idx: 1, visual: 'v', scene_name: '【第1场｜上午｜办公室】' });
+  core.Shots.create(p.id, { chapter: '第4章', idx: 2, visual: 'v', scene_name: '【第1场｜上午｜办公室】' });
+  const R = await import('../app/api/projects/[id]/chapters/[cid]/link-states/route.js');
+  const prm = { params: Promise.resolve({ id: p.id, cid: ch.id }) };
+  const post = await (await R.POST(new Request('http://x/', { method: 'POST', body: JSON.stringify({ auto: true }) }), prm)).json();
+  assert.equal(post.auto_filled, 2);
+  const get = await (await R.GET(new Request('http://x/'), prm)).json();
+  assert.equal(get.shots.find((s) => s.idx === 2).head_label, '衔接首帧');
 });
