@@ -7,6 +7,7 @@ import { api } from '../lib/api.js';
 import { fileUrl, fmtTime } from '../lib/format.js';
 import { Badge, Button, EmptyState, Select, Spinner } from '../components/ui.jsx';
 import { useToast } from '../components/toast.jsx';
+import LongText from '../components/LongText.jsx';
 
 export const CAT = { character: '人物', costume: '服装', age: '年龄变体', scene: '场景', prop: '道具', voice: '音色', music: '音乐', video: '视频', other: '其它' };
 const STATE_TONE = { 定稿: 'success', 待审: 'info', 待出图: 'neutral', 缺图: 'danger', 作废: 'neutral' };
@@ -196,7 +197,7 @@ export function AssetDrawer({ projectId, row, onClose, onEditCard }) {
         <Todo>整套视图（正、侧、背、表情）：三期</Todo>
         {row.issues.length ? <div className="mt-4 space-y-1 rounded-lg border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] p-3">{row.issues.map((x, i) => <div key={i} className="flex gap-2 text-[13px] text-[var(--danger)]"><AlertTriangle size={14} className="mt-0.5 shrink-0" />{x}</div>)}</div> : null}
         <H>描述与属性</H>
-        <p className="m-0 whitespace-pre-wrap text-[13px]">{row.description || '（空）'}</p>
+        {row.description ? <LongText readOnly value={row.description} defaultMode="plain" /> : <p className="m-0 text-[13px]">（空）</p>}
         <H>描述和主图核对</H>
         <p className="m-0 text-[13px]">{!dc ? '还没核对' : dc.ok ? '一致（' + fmtTime(dc.at) + '）' : '不一致（' + fmtTime(dc.at) + '）：' + (dc.diffs || []).map((d) => d.key + '：描述「' + d.desc + '」，图「' + d.image + '」').join('；')}</p>
         <H>戏份说明</H><Todo>一页结论和原著引文：三期</Todo>

@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import LongText from '../components/LongText.jsx';
 import { ChevronDown, Clapperboard, Clock, Download, Film, Hash, Package, Pencil, Play, Plus, Wand2, X } from 'lucide-react';
 import { api, uploadForm } from '../lib/api.js';
 import CostButton from '../components/CostButton.jsx';
@@ -1009,7 +1010,7 @@ export default function ShotsPage({ projectId, chapters = [], cursorId, onCursor
                               </p>
                             </div>
                           ) : (
-                            <pre className="logbox mt-1 max-h-[200px] whitespace-pre-wrap text-[11px]">{s.video_prompt || '（未生成）'}</pre>
+                            s.video_prompt ? <div className="mt-1 text-[11px]"><LongText readOnly value={s.video_prompt} defaultMode="plain" /></div> : <pre className="logbox mt-1 max-h-[200px] whitespace-pre-wrap text-[11px]">（未生成）</pre>
                           )}
                         </div>
                         {s.prompt_id ? <span className="font-mono text-[10px] text-[var(--fg-4)]">ComfyUI prompt_id: {s.prompt_id}</span> : null}
@@ -1335,7 +1336,7 @@ function Detail({ label, value, pre }) {
   return (
     <div className="flex gap-2">
       <span className="shrink-0 text-[var(--fg-4)]">{label}</span>
-      {pre ? <pre className="m-0 whitespace-pre-wrap font-sans">{value}</pre> : <span>{value}</span>}
+      {pre ? (String(value || '').length > 200 ? <div className="min-w-0 flex-1"><LongText readOnly value={value} defaultMode="plain" /></div> : <pre className="m-0 whitespace-pre-wrap font-sans">{value}</pre>) : <span>{value}</span>}
     </div>
   );
 }

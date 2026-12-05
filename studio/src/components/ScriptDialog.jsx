@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { FileText, Sparkles, Wand2 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { Button, Field, Textarea } from './ui.jsx';
+import LongText from './LongText.jsx';
 import { BusyOverlay, Modal } from './overlays.jsx';
 import { useToast } from './toast.jsx';
 
@@ -99,12 +100,11 @@ export default function ScriptDialog({ projectId, chapter, running, onRefresh, o
         ) : null}
 
         <Field label="剧本正文">
-          <Textarea
+          <LongText
             rows={18}
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="在这里编写剧本：【第1场｜夜｜街口】……（也可以点下方 AI 生成）"
-            className="min-h-[320px] font-mono text-[12.5px] leading-relaxed"
           />
         </Field>
 
