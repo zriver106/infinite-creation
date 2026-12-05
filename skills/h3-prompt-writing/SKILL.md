@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-e48b97c340 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-e6cf1355c4 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -36,14 +36,14 @@ compatibility: Portable to any agent that can read local files — no external A
 | H2 | H2 Q版与特效 | 分册 | L678–L740 | 【表现】Q版/特效 |
 | H2L | H2L 流行语与谐音 | 分册 | L742–L754 | 【表现】流行语/谐音/段子 |
 | H2G | H2G 开场画面与光幕位置（每镜必读） | 分册 | L756–L768 | 每次 |
-| J | J 资产与绑定 | 分册 | L770–L814 | 绑定、参考图有疑问、绑了场景 |
-| L | L 现实逻辑与剧情 | 分册 | L816–L845 | 有交易、冲突、回忆 |
-| B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L847–L888 | 用到时再查 |
-| Q | Q 审片 | 分册 | L890–L1017 | 用到时再查 |
-| X | X 导出、合成与交付 | 分册 | L1019–L1203 | 用到时再查 |
+| J | J 资产与绑定 | 分册 | L770–L818 | 绑定、参考图有疑问、绑了场景 |
+| L | L 现实逻辑与剧情 | 分册 | L820–L849 | 有交易、冲突、回忆 |
+| B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L851–L892 | 用到时再查 |
+| Q | Q 审片 | 分册 | L894–L1021 | 用到时再查 |
+| X | X 导出、合成与交付 | 分册 | L1023–L1207 | 用到时再查 |
 
 地图结束。下面是基础规则。
-本段校验码：79BBCDA8
+本段校验码：168FB09F
 
 ## A 铁律与流程
 
