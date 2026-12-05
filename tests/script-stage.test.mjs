@@ -256,16 +256,16 @@ test('R-009 第 6 条（总导 12-05）：原著决定、动机句在剧本正�
   assert.equal(motiveMissing(good, novel).miss.length, 0);
 });
 
-test('总导 12-05：对着照片、镜子这类没有听者的对象说话算自语；同一人连说 3 句以上报 SELF_TALK_RUN；对电话、对光幕、对空处不算', async () => {
-  const { checkScriptDraft, SELF_TALK_RE } = await import('../lib/agent/stage-guards.js');
+test('总导 12-05 MONOLOGUE_RUN：同一人连说、中间没人或系统回应——画面里没别人时 ≥2 句，或对着不在场的对象 ≥3 句，合计 ≥40 字就报；对电话那头、对在场的人说不算', async () => {
+  const { checkScriptDraft } = await import('../lib/agent/stage-guards.js');
   const NL = String.fromCharCode(10);
-  assert.ok(SELF_TALK_RE.test('江澈（对着照片）：爷爷，我选了金融。'));
-  assert.ok(SELF_TALK_RE.test('江澈（对着镜子，低声）：还行。'));
-  assert.ok(!SELF_TALK_RE.test('江澈（对着电话）：妈，我挺好。'));
-  assert.ok(!SELF_TALK_RE.test('江澈（压低声音，对着空处）：系统你在吗？'));
-  assert.ok(!SELF_TALK_RE.test('江澈（冲着光幕）：兑换。'));
-  const s = ['本章节拍表', '【第1场｜午后｜阳台】', '[画面：江澈看着照片。]', '江澈（对着照片）：爷爷，您希望我学医。', '江澈：我选了金融。', '[画面：他放下手机。]', '江澈：现在两头空。'].join(NL);
-  assert.ok(checkScriptDraft(s, '').some((x) => x.code === 'SELF_TALK_RUN'));
-  const ok = ['本章节拍表', '【第1场｜午后｜阳台】', '江澈（对着照片）：爷爷，我选了金融。', '母亲（电话）：他不怪你。', '江澈：剩下这条路，我自己走。'].join(NL);
-  assert.ok(!checkScriptDraft(ok, '').some((x) => x.code === 'SELF_TALK_RUN'));
+  const has = (s) => checkScriptDraft(s, '').some((x) => x.code === 'MONOLOGUE_RUN');
+  const alone = ['本章节拍表', '【第1场｜傍晚｜客房】', '[画面：江澈站在窗前，光幕安安静静浮着。]', '江澈（冲着光幕）：系统，我五十多度的近视没了？以后看人不自带美颜，也不会六亲不认了。', '[画面：他掰着手指头数。]', '江澈（冲着光幕）：跑得快了，耳朵也灵了，一口气爬五楼，气都不喘。'].join(NL);
+  assert.ok(has(alone), '画面里没别人、光幕不回应');
+  const replied = alone.replace('[画面：他掰着手指头数。]', '系统：宿主体质已提升。');
+  assert.ok(!has(replied), '系统回话打断');
+  const photo = ['本章节拍表', '【第1场｜午后｜阳台】', '[画面：江澈看着照片，唐知夏在楼下喊他。]', '唐知夏：学长！', '江澈（对着照片）：爷爷，您希望我学医，我偏选了金融。', '江澈：钱是挣着了，医也没学成，差点两头空。', '江澈：剩下这条路，我想自己走一遍。'].join(NL);
+  assert.ok(has(photo), '对着照片连说三句');
+  const talk = ['本章节拍表', '【第1场｜白天｜门前】', '[画面：民警站在江澈两侧。]', '民警甲：怎么回事？', '江澈：几位警官，这位是我女朋友，她劈腿了，这小白脸几番挑衅我。', '江澈：他先拿那些话羞辱我，我动了手，他也打了我一拳。', '江澈：那边有监控，你们可以去查一下！'].join(NL);
+  assert.ok(!has(talk), '对在场的人说不算');
 });
