@@ -359,3 +359,39 @@ test('手动沿用：本镜焦段略广（≤15%）照用原图不裁；广太�
   assert.ok(p && p.crop <= 1 && p.crop > 0.9, JSON.stringify(p));   // 前移 1.2 米的推进抵掉一部分焦段差
   assert.equal(reusePlan({ ...cam, lens_mm: 24 }, near, { manual: true }), null);
 });
+
+test('锚定视角（views）：只给 views 不跑镜，走白模→出图→审图，过了写回资产图；审图没过不写', async () => {
+  const core = await import('../lib/core/index.js');
+  const { sceneMasterDir } = await import('../lib/core/scene-master.js');
+  const p = core.Projects.create({ name: 'views', chapters: [{ title: '第1章', novel: 'x' }] });
+  const a = core.Assets.create(p.id, { category: 'scene', name: '测试宴会厅·空场主视角' });
+  const dir = sceneMasterDir(p.id); fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'X-厅.json'), JSON.stringify(M));
+  const png = Buffer.alloc(9000, 1);
+  const runPy = async (_py, args) => {
+    const script = path.basename(String(args[0]));
+    if (script === 'run_whitebox.py') {
+      for (const c of JSON.parse(fs.readFileSync(args[2], 'utf8'))) { const d = path.join(args[3], c.id); fs.mkdirSync(d, { recursive: true }); for (const f of ['白模.png', '材质光照.png', '深度.png', '线稿.png']) fs.writeFileSync(path.join(d, f), png); fs.writeFileSync(path.join(d, '机位.json'), JSON.stringify(c)); }
+      const pd = path.join(args[3], '平面图'); fs.mkdirSync(pd, { recursive: true }); fs.writeFileSync(path.join(pd, '白模.png'), png);
+    } else if (script === 'color_match.py') {
+      const out = args[2]; fs.mkdirSync(out, { recursive: true });
+      for (const f of [args[1], ...args.slice(3)]) fs.copyFileSync(f, path.join(out, path.basename(f)));
+    }
+    return '';
+  };
+  const edits = [];
+  const deps = (verdict) => ({ runPy, h3Edit: async (_c, _in, out) => { edits.push(out); fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, png); return out; },
+    review: async () => ({ verdict, failed: verdict === 'pass' ? [] : ['structure'], items: [] }), ensurePalette: async () => ({}), ensureFeaturesEn: async () => ({}), hasSiteAccepted: () => true });
+  const ctx = { projectId: p.id, cfg: {}, report: () => {}, isAborted: () => false };
+  const views = [{ asset_id: a.id, pos: [10, 2], yaw: 0, eye: 1.6, lens_mm: 28 }];
+  const bad = await AG.runSceneMv(ctx, 'X-厅', { shotIds: [], skipOverview: true, plan: false, views, deps: deps('fail') });
+  assert.equal(bad.views[0].ok, false); assert.equal(core.Assets.get(a.id).image_path || '', '', '审图没过不写回');
+  const r = await AG.runSceneMv(ctx, 'X-厅', { shotIds: [], skipOverview: true, plan: false, views, deps: deps('pass') });
+  assert.equal(r.shots.length, 0, '只给 views 不跑镜');
+  assert.equal(r.views.length, 1); assert.equal(r.views[0].ok, true);
+  const got = core.Assets.get(a.id);
+  assert.match(got.image_path, /^assets\/scenes\/.*空场主视角.*\.png$/);
+  assert.ok(fs.existsSync(path.join(core.projectDir(p.id), got.image_path)));
+  assert.equal(got.params.scene_mv_view.cam.yaw, 0);
+  assert.ok(edits.every((f) => /V_/.test(path.basename(f))), '只出了锚定视角这一张');
+});
