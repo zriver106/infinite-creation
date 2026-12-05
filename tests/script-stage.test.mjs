@@ -245,3 +245,13 @@ test('S-026 取景（总导 12-05）：有入画台词的镜画里绑了超过 3
   assert.deepEqual(speakCrowdShots(shots, byId).map((x) => x.idx), [1]);
   assert.ok(storyboardContinuityNotes('', shots, A).some((n) => /SPEAK_CROWD/.test(n) && /第1镜/.test(n)));
 });
+
+test('R-009 第 6 条（总导 12-05）：原著决定、动机句在剧本正文里找不到落点，一章 ≥3 处报 MOTIVE_MISSING；表演说明不算落点', async () => {
+  const { checkScriptDraft, motiveMissing } = await import('../lib/agent/stage-guards.js');
+  const NL = String.fromCharCode(10);
+  const novel = ['爷爷很希望他能继承衣钵。', '最终他还是选择了金融专业，没有学医。', '既然没有了经济压力，他想去追求别的东西。', '剩下这条路，他想自己走一遍。'].join(NL);
+  const bad = ['本章节拍表', '【第1场｜白天｜阳台】', '【表演说明：他想起爷爷希望他继承衣钵、自己选择了金融，这条路想自己走。】', '[画面：江澈坐在阳台喝茶。]'].join(NL);
+  assert.ok(checkScriptDraft(bad, novel).some((x) => x.code === 'MOTIVE_MISSING'));
+  const good = ['本章节拍表', '【第1场｜白天｜阳台】', '[画面：江澈坐在阳台喝茶。]', '江澈（电话）：妈，爷爷当年希望我继承衣钵，我选择了金融没学医。', '母亲（电话）：既然没有经济压力了，你想追求什么就去。', '江澈：剩下这条路，我想自己走一遍。'].join(NL);
+  assert.equal(motiveMissing(good, novel).miss.length, 0);
+});
