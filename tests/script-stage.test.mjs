@@ -208,3 +208,26 @@ test('R-009（12-04 对照片）：单句心声超过 15 字报 OS_LONG；心声
   const c2 = checkScriptDraft(s2, '').map((x) => x.code);
   assert.ok(!c2.some((c) => /^OS_/.test(c)), c2.join(','));
 });
+
+test('R-009 第 3 条（12-04 第 1–10 章重测）：自语每场超 1 句、全章超 3 句、单句超 15 字报；原著粗口写成谐音「我cy」不算漏台词', async () => {
+  const { checkScriptDraft } = await import('../lib/agent/stage-guards.js');
+  const NL = String.fromCharCode(10);
+  const sc = (n, k) => ['【第' + n + '场｜上午｜出租屋】', '[画面：他坐着。]'].concat(Array.from({ length: k }, (_, i) => '江澈（低声自语）：第' + n + '场第' + i + '句。'));
+  const s1 = ['本章节拍表'].concat(sc(1, 2), sc(2, 1), sc(3, 1)).join(NL);
+  const c1 = checkScriptDraft(s1, '').map((x) => x.code);
+  assert.ok(c1.includes('SELF_TALK_PER_SCENE') && c1.includes('SELF_TALK_TOTAL'), c1.join(','));
+  const s2 = ['本章节拍表', '【第1场｜上午｜出租屋】', '[画面：他坐着。]', '江澈（低声自语，掰着手指）：两百再加绩效五六百没了三千五的工资还得交房租'].join(NL);
+  assert.ok(checkScriptDraft(s2, '').some((x) => x.code === 'SELF_TALK_LONG'));
+  const s3 = ['本章节拍表', '【第1场｜上午｜办公室】', '[画面：他蹦起来。]', '男同事：我cy，江澈你干嘛，吓我一跳！'].join(NL);
+  assert.ok(!checkScriptDraft(s3, '男同事骂道：“卧槽，江澈你干嘛，吓我一跳！”').some((x) => x.code === 'NOVEL_LINE_MISSING'));
+});
+
+test('第二轮（12-04 第 1–10 章重测）：正文超原著 2.5 倍报 SCRIPT_LONG、画面行超 60 报 PICTURE_MANY、表演说明超 40 字报 PERF_NOTE_LONG、必见超 4 条或写「照母版」报 MUST_MANY/MUST_VAGUE', async () => {
+  const { checkScriptDraft } = await import('../lib/agent/stage-guards.js');
+  const NL = String.fromCharCode(10);
+  const pics = Array.from({ length: 61 }, (_, i) => '[画面：江澈在屋里走了第' + i + '步，停下来看一眼窗外。]');
+  const musts = ['[必见：余额 照母版定]', '[必见：一]', '[必见：二]', '[必见：三]', '[必见：四]'];
+  const s = ['本章节拍表', '【第1场｜上午｜出租屋】', '【表演说明：他在心里把这几天发生的事情从头到尾想了一遍，越想越觉得不可思议，又不敢相信是真的。】'].concat(pics, musts).join(NL);
+  const c = checkScriptDraft(s, '原著'.repeat(300)).map((x) => x.code);
+  for (const k of ['SCRIPT_LONG', 'PICTURE_MANY', 'PERF_NOTE_LONG', 'MUST_MANY', 'MUST_VAGUE']) assert.ok(c.includes(k), k + ' in ' + c.join(','));
+});
