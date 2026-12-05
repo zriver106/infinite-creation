@@ -940,7 +940,7 @@ test('parseFrontmatter + routeSkill', () => {
   assert.equal(routeSkill('', '3D动画'), '3d-animation-short-generator');
   // 短剧/漫剧路由
   assert.equal(routeSkill('短剧编剧', ''), '0715-scriptwriter');
-  assert.equal(routeSkill('小说改编成剧本', ''), 'novel-to-skitscreenplay');
+  assert.notEqual(routeSkill('小说改编成剧本', ''), 'novel-to-skitscreenplay'); // 总导 12-04：靠编冲突反转的技能 IC 不路由
   assert.equal(routeSkill('漫剧前期策划', ''), 'ai-manga-planner');
   assert.equal(routeSkill('年代一致性优化', ''), 'era-consistency-optimizer');
   // 漫剧老李套装（新套装优先）
