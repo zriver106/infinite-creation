@@ -13,6 +13,6 @@ export async function POST(req, { params }) {
     const r = withWriteContext('POST /api/projects/:id/copy', () => copyProjectForTest(id, { name: body.name, chapters: Array.isArray(body.chapters) ? body.chapters : null, withScripts: body.with_scripts !== false }));
     return NextResponse.json(r);
   } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: e.code === 'NOT_FOUND' ? 404 : 500 });
+    return NextResponse.json({ error: e.message }, { status: e.code === 'NOT_FOUND' ? 404 : e.code === 'BAD_CHAPTERS' ? 400 : 500 });
   }
 }

@@ -39,3 +39,12 @@ test('复制项目：资产换新 id、父子关系照映射、章节和剧本�
   assert.equal(core.Projects.get(p.id).context.delivery_dir, 'D:/交付', '原项目不动');
   assert.equal(core.Assets.list(p.id).length, 2);
 });
+
+test('复制项目：指定的章节一个都没对上就报错，不建空章', async () => {
+  const core = await import('../lib/core/index.js');
+  const { copyProjectForTest } = await import('../lib/core/project-copy.js');
+  const p = core.Projects.create({ name: '原2', chapters: [{ title: '第1章', novel: 'x' }] });
+  const before = core.Projects.list().length;
+  assert.throws(() => copyProjectForTest(p.id, { name: 'y', chapters: ['???'] }), /一个都没找到/);
+  assert.equal(core.Projects.list().length, before, '没有建出新项目');
+});
