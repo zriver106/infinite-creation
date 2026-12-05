@@ -57,10 +57,12 @@ export async function POST(req, { params }) {
   }
   if (j) return NextResponse.json({ error: '这个地点的多视角正在跑', job_id: j.id }, { status: 409 });
   const opts = {
-    shotIds: Array.isArray(body.shot_ids) && body.shot_ids.length ? body.shot_ids.map(String) : null,
+    // 只出锚定视角（views）、没给 shot_ids 时不跑任何镜（站位 12-04）
+    shotIds: Array.isArray(body.shot_ids) && body.shot_ids.length ? body.shot_ids.map(String) : (Array.isArray(body.views) && body.views.length ? [] : null),
     chapters: Array.isArray(body.chapters) && body.chapters.length ? body.chapters.map(String) : null,
     plan: body.plan !== false, skipOverview: body.skipOverview === true,
     engine: ENGINE(body),
+    ...(Array.isArray(body.views) && body.views.length ? { views: body.views } : {}),
     ...(body.anchor === false ? { anchor: false } : typeof body.anchor === 'string' && body.anchor ? { anchor: body.anchor } : {}),
   };
   return withWriteContext('POST /api/projects/:id/scene-mv', async () => {

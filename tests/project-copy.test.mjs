@@ -128,3 +128,19 @@ test('baseReady：底图是本项目资产、还没出图 → 先不派；有图
   assert.equal(baseReady(p.id, row), true);
   assert.equal(baseReady(p.id, { asset_id: co.id, requirement: '' }), true);
 });
+
+test('资产同步：源里归档、〔作废〕的不建；已同步的后来归档了，副本里一并归档', async () => {
+  const core = await import('../lib/core/index.js');
+  const { copyProjectForTest } = await import('../lib/core/project-copy.js');
+  const { syncAssetsFrom } = await import('../lib/core/asset-sync.js');
+  const src = core.Projects.create({ name: '源2', chapters: [{ title: '第1章', novel: 'n' }] });
+  const keep = core.Assets.create(src.id, { category: 'character', name: '甲' });
+  const r = copyProjectForTest(src.id, { name: '副本2', withScripts: false });
+  core.Assets.create(src.id, { category: 'character', name: '甲〔作废·同名重复〕' });
+  core.Projects.setContextKey(src.id, 'archived_asset_ids', [keep.id]);
+  const dry = syncAssetsFrom(r.project_id, { source: src.id, dryRun: true });
+  assert.equal(dry.create, 0); assert.equal(dry.skipped_archived, 2); assert.equal(dry.archive_in_target, 1);
+  syncAssetsFrom(r.project_id, { source: src.id });
+  const tgtKeep = core.Assets.list(r.project_id).find((a) => a.name === '甲');
+  assert.ok((core.Projects.get(r.project_id).context.archived_asset_ids || []).includes(tgtKeep.id));
+});
