@@ -1,9 +1,9 @@
 {
  "skill": "h3-prompt-writing",
  "set": "写视频提示词",
- "version": "rules-01ae39742d",
+ "version": "rules-e48b97c340",
  "file": "规则全文.md",
- "file_md5": "BDF03F4F5EE7880C2BC874DFCA69821B",
+ "file_md5": "9D8C9A6793CFEED223B2237ED0E83994",
  "total_lines": 1203,
  "base_end_line": 218,
  "base_chars": 26763,
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 2887,
-   "checksum": "D17C9590"
+   "checksum": "79BBCDA8"
   },
   {
    "id": "A",
@@ -130,8 +130,8 @@
     "multi",
     "call"
    ],
-   "chars": 2685,
-   "checksum": "A5F6BC20"
+   "chars": 2959,
+   "checksum": "CA72CE57"
   },
   {
    "id": "FX",
