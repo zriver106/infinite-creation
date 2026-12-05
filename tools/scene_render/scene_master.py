@@ -87,6 +87,32 @@ def door_relief(o, X0, Y0, X1, Y1):
     return out
 
 
+def wall_quad(side, u0, u1, z0, z1, X0, Y0, X1, Y1, out=0.0):
+    """墙面上一块矩形（u 沿墙：南北墙是 x，东西墙是 y）；out>0 往墙外推。"""
+    if side == 'north': y = Y1 + out; return [(u0, y, z0), (u1, y, z0), (u1, y, z1), (u0, y, z1)]
+    if side == 'south': y = Y0 - out; return [(u0, y, z0), (u1, y, z0), (u1, y, z1), (u0, y, z1)]
+    if side == 'east': x = X1 + out; return [(x, u0, z0), (x, u1, z0), (x, u1, z1), (x, u0, z1)]
+    x = X0 - out; return [(x, u0, z0), (x, u1, z0), (x, u1, z1), (x, u0, z1)]
+
+
+HOLE_DEPTH = 1.2
+HOLE_DARK = (58, 52, 46)   # 洞口里头的暗处：偏暖的暗褐，和玻璃的冷灰分得开
+
+
+def hole_tunnel(side, a, b, lo, hi, X0, Y0, X1, Y1, wc):
+    """无门洞口往墙外接一段通道：两侧墙、顶、地，尽头一面暗墙；看起来是洞，不是门板。"""
+    d = HOLE_DEPTH; jamb = {'side': wc, 'top': wc}; dark = {'side': HOLE_DARK, 'top': HOLE_DARK}; t = 0.02
+    if side in ('north', 'south'):
+        ya, yb = (Y1, Y1 + d) if side == 'north' else (Y0 - d, Y0)
+        yend = (yb - t, yb) if side == 'north' else (ya, ya + t)
+        return (box(a - t, ya, lo, a, yb, hi, jamb) + box(b, ya, lo, b + t, yb, hi, jamb) + box(a, ya, hi, b, yb, hi + t, jamb)
+                + box(a, ya, lo - t, b, yb, lo, dark) + box(a, yend[0], lo, b, yend[1], hi, dark))
+    xa, xb = (X1, X1 + d) if side == 'east' else (X0 - d, X0)
+    xend = (xb - t, xb) if side == 'east' else (xa, xa + t)
+    return (box(xa, a - t, lo, xb, a, hi, jamb) + box(xa, b, lo, xb, b + t, hi, jamb) + box(xa, a, hi, xb, b, hi + t, jamb)
+            + box(xa, a, lo - t, xb, b, lo, dark) + box(xend[0], a, lo, xend[1], b, hi, dark))
+
+
 def build(M, skip_wall=None, ceiling=False):
     R = M['room']; X0, Y0, X1, Y1, HH = R['x0'], R['y0'], R['x1'], R['y1'], R['h']
     shell, f = [], []
@@ -96,11 +122,27 @@ def build(M, skip_wall=None, ceiling=False):
     if ceiling: shell.append(([(X0, Y0, HH), (X1, Y0, HH), (X1, Y1, HH), (X0, Y1, HH)], C['ceiling']))
     walls = {'north': [(X0, Y1, 0), (X1, Y1, 0), (X1, Y1, HH), (X0, Y1, HH)], 'south': [(X0, Y0, 0), (X1, Y0, 0), (X1, Y0, HH), (X0, Y0, HH)],
              'east': [(X1, Y0, 0), (X1, Y1, 0), (X1, Y1, HH), (X1, Y0, HH)], 'west': [(X0, Y0, 0), (X0, Y1, 0), (X0, Y1, HH), (X0, Y0, HH)]}
+    holes = {}
+    for o in M['openings']:
+        if o.get('kind') == 'opening': holes.setdefault(o['side'], []).append(o)
     for k, q in walls.items():
-        if k != skip_wall: shell.append((q, C['wall'] if k in ('north', 'south') else C['wall_dark']))
+        if k == skip_wall: continue
+        wc = C['wall'] if k in ('north', 'south') else C['wall_dark']
+        if k not in holes: shell.append((q, wc)); continue
+        # 有无门洞口（楼梯口、门洞、过道口）的墙：按洞口切成几块，洞口处真的开洞，往外接一段暗的通道（12-05 站位：楼梯口被画成双开门）
+        a0, a1 = (X0, X1) if k in ('north', 'south') else (Y0, Y1)
+        cur = a0
+        for o in sorted(holes[k], key=lambda o: o['from']):
+            lo, hi, a, b = o.get('sill', 0), o.get('head', 2.1), max(o['from'], a0), min(o['to'], a1)
+            if a > cur: shell.append((wall_quad(k, cur, a, 0, HH, X0, Y0, X1, Y1), wc))
+            if hi < HH: shell.append((wall_quad(k, a, b, hi, HH, X0, Y0, X1, Y1), wc))
+            if lo > 0: shell.append((wall_quad(k, a, b, 0, lo, X0, Y0, X1, Y1), wc))
+            f += hole_tunnel(k, a, b, lo, hi, X0, Y0, X1, Y1, wc)
+            cur = max(cur, b)
+        if cur < a1: shell.append((wall_quad(k, cur, a1, 0, HH, X0, Y0, X1, Y1), wc))
     e = 0.01
     for o in M['openings']:
-        if o['side'] == skip_wall: continue
+        if o['side'] == skip_wall or o.get('kind') == 'opening': continue
         col = C['window'] if o['kind'] == 'window' else C['glass'] if o['kind'] == 'glass_door' else C['door']
         lo, hi, a, b = o.get('sill', 0), o.get('head', 2.1), o['from'], o['to']
         q = {'north': [(a, Y1 - e, lo), (b, Y1 - e, lo), (b, Y1 - e, hi), (a, Y1 - e, hi)], 'south': [(a, Y0 + e, lo), (b, Y0 + e, lo), (b, Y0 + e, hi), (a, Y0 + e, hi)],
@@ -262,6 +304,7 @@ def plan_walls(M, t=0.2):
         if cur < a1: segs.append((cur, a1, None))
         for s0, s1, o in segs:
             if o is None: col = wall; z1 = HH
+            elif o.get('kind') == 'opening': continue          # 无门洞口：平面图上留空
             else:
                 col = {'window': C['window'], 'glass_door': C['glass'], 'door': C['door']}.get(o['kind'], C['door']); col = {'side': col, 'top': col}; z1 = HH
             inset = 0.06 if o is not None else 0.0     # 门窗画成墙中间一条（比墙薄），一眼分得出
