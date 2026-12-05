@@ -60,3 +60,12 @@ test('同名人物资产有两个（新旧版），绑了其中一个就不报�
   const r = genericChecks('p', { id: 's', chapter: '第1章', idx: 1, character_ids: ['new'], costume_ids: [], visual: '江澈坐在桌边' }, '', { listAssets: () => two, provenance: () => ({ chapters: [] }) });
   assert.ok(!r.open.some((x) => /本镜没绑他/.test(x)), r.open.join('|'));
 });
+
+test('已归档 / 名字带〔作废〕的资产不参与按名字查找', async () => {
+  const { isArchivedAsset } = await import('../lib/core/asset-archive.js');
+  const set = new Set(['x']);
+  assert.equal(isArchivedAsset({ id: 'x', name: '江澈' }, set), true);
+  assert.equal(isArchivedAsset({ id: 'y', name: '江澈〔作废·同名重复，主资产d20cc0d9〕' }, set), true);
+  assert.equal(isArchivedAsset({ id: 'z', name: '江澈', status: 'archived' }, set), true);
+  assert.equal(isArchivedAsset({ id: 'w', name: '江澈' }, set), false);
+});

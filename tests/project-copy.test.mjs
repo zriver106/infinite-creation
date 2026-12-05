@@ -48,3 +48,21 @@ test('复制项目：指定的章节一个都没对上就报错，不建空章',
   assert.throws(() => copyProjectForTest(p.id, { name: 'y', chapters: ['???'] }), /一个都没找到/);
   assert.equal(core.Projects.list().length, before, '没有建出新项目');
 });
+
+test('liveAssets：作废镜的机位场景图不算；归档、〔作废〕的不算', async () => {
+  const core = await import('../lib/core/index.js');
+  const { liveAssets } = await import('../lib/core/asset-archive.js');
+  const p = core.Projects.create({ name: 'live', chapters: [{ title: '第1章', novel: 'x' }] });
+  const s1 = core.Shots.create(p.id, { chapter: '第1章', idx: 1, visual: 'v' });
+  const s2 = core.Shots.create(p.id, { chapter: '第1章', idx: 2, visual: 'v' });
+  core.Shots.retire(s1.id, { reason: 't' });
+  const mk = (name, params) => { const a = core.Assets.create(p.id, { category: 'scene', name }); core.Assets.update(a.id, { params }); return a; };
+  mk('厅·第1章第1镜机位场景图', { kind: 'shot_scene', shot_id: s1.id });
+  const keep = mk('厅·第1章第1镜机位场景图', { kind: 'shot_scene', shot_id: s2.id });
+  const old = core.Assets.create(p.id, { category: 'character', name: '江澈〔作废·同名重复〕' });
+  const arch = core.Assets.create(p.id, { category: 'character', name: '许曼宁' });
+  core.Projects.update(p.id, { context: { archived_asset_ids: [arch.id] } });
+  const ids = liveAssets(p.id).map((a) => a.id);
+  assert.deepEqual(ids, [keep.id]);
+  assert.ok(!ids.includes(old.id));
+});
