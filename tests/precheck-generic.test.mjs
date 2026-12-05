@@ -53,3 +53,10 @@ test('没落机位的镜：通用检查照跑，不再静默跳过', async () =>
   assert.match(r.skipped, /通用检查照跑/);
   assert.ok(r.open.some((x) => /乙某/.test(x)));
 });
+
+test('同名人物资产有两个（新旧版），绑了其中一个就不报没绑', async () => {
+  const { genericChecks } = await import('../lib/agent/blocking-precheck.js');
+  const two = [{ id: 'old', category: 'character', name: '江澈' }, { id: 'new', category: 'character', name: '江澈' }];
+  const r = genericChecks('p', { id: 's', chapter: '第1章', idx: 1, character_ids: ['new'], costume_ids: [], visual: '江澈坐在桌边' }, '', { listAssets: () => two, provenance: () => ({ chapters: [] }) });
+  assert.ok(!r.open.some((x) => /本镜没绑他/.test(x)), r.open.join('|'));
+});
