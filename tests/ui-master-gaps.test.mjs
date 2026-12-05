@@ -39,3 +39,20 @@ test('母版名字更长也认得出（站位 12-04 入库名「江澈的手机�
   const g = SG.uiMasterGaps([s23], long);
   assert.deepEqual(g[0].wants.map((w) => w.existing), ['江澈的手机·屏幕·银行到账短信·正视UI母版', '江澈的手机·屏幕·银行App余额·正视UI母版']);
 });
+
+test('三张手机母版互相不会认错：只共用「手机」等少数字的不算同一张（总导 12-04）', () => {
+  const three = [{ id: 'b7', name: '江澈的手机·屏幕·银行到账短信·正视UI母版' }, { id: '40', name: '江澈的手机·屏幕·银行App余额·正视UI母版' }, { id: '3d', name: '江澈的手机·屏幕·付款成功·正视UI母版' }];
+  const pick = (visual) => SG.uiMasterGaps([{ id: 'z', idx: 1, visual }], three)[0].wants.map((w) => w.existing || '');
+  assert.deepEqual(pick('插入手机短信（手机界面母版）：【到账】'), ['江澈的手机·屏幕·银行到账短信·正视UI母版']);
+  assert.deepEqual(pick('插入银行App余额页（母版）：779180'), ['江澈的手机·屏幕·银行App余额·正视UI母版']);
+  assert.deepEqual(pick('插入手机付款成功页：398.00，屏幕数字按UI母版。'), ['江澈的手机·屏幕·付款成功·正视UI母版']);
+  // 每张只对得上它自己：拿另外两张单独比，都认不上
+  for (const [v, own] of [['插入手机短信（手机界面母版）：x', 'b7'], ['插入银行App余额页（母版）：x', '40'], ['插入手机付款成功页：398.00，按UI母版。', '3d']]) {
+    const others = three.filter((a) => a.id !== own);
+    assert.deepEqual(SG.uiMasterGaps([{ id: 'z', idx: 1, visual: v }], others)[0].wants.map((w) => w.existing || ''), [''], v);
+  }
+  // 只提示，不自动绑：返回的是提示文字，镜头绑定不变
+  const shot = { id: 'z', idx: 1, visual: '插入手机短信（手机界面母版）：x', prop_ids: [] };
+  SG.uiMasterNotes(SG.uiMasterGaps([shot], three));
+  assert.deepEqual(shot.prop_ids, []);
+});
