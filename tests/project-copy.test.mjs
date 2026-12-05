@@ -66,3 +66,36 @@ test('liveAssets：作废镜的机位场景图不算；归档、〔作废〕的�
   assert.deepEqual(ids, [keep.id]);
   assert.ok(!ids.includes(old.id));
 });
+
+test('资产增量同步：新增的建、改过的覆盖、文件跟着复制、重复同步不出第二份、不碰章节；老副本没有映射按名字认', async () => {
+  const core = await import('../lib/core/index.js');
+  const { copyProjectForTest } = await import('../lib/core/project-copy.js');
+  const { syncAssetsFrom } = await import('../lib/core/asset-sync.js');
+  const src = core.Projects.create({ name: '源', chapters: [{ title: '第1章', novel: 'n' }] });
+  const ch = core.Assets.create(src.id, { category: 'character', name: '江澈' });
+  const r = copyProjectForTest(src.id, { name: '副本', withScripts: false });
+  await new Promise((ok) => setTimeout(ok, 5));
+  // 源里后补：新人物＋她的服装（带图），改江澈描述
+  const nw = core.Assets.create(src.id, { category: 'character', name: '店员' });
+  const co = core.Assets.create(src.id, { category: 'costume', name: '店员·制服', parent_id: nw.id });
+  fs.mkdirSync(path.join(core.projectDir(src.id), 'assets', 'costumes'), { recursive: true });
+  fs.writeFileSync(path.join(core.projectDir(src.id), 'assets', 'costumes', 'c.png'), 'png');
+  core.Assets.update(co.id, { image_path: 'assets/costumes/c.png', params: { character_id: nw.id } });
+  core.Assets.update(ch.id, { description: '新描述' });
+  const dry = syncAssetsFrom(r.project_id, { source: src.id, dryRun: true });
+  assert.equal(dry.create, 2); assert.equal(dry.update, 1);
+  assert.equal(core.Assets.list(r.project_id).length, 1, 'dry 不写');
+  const done = syncAssetsFrom(r.project_id, { source: src.id });
+  const ta = core.Assets.list(r.project_id);
+  const tn = ta.find((a) => a.name === '店员'); const tc = ta.find((a) => a.name === '店员·制服');
+  assert.equal(tc.parent_id, tn.id); assert.equal(tc.params.character_id, tn.id);
+  assert.ok(fs.existsSync(path.join(core.projectDir(r.project_id), 'assets', 'costumes', 'c.png')));
+  assert.equal(ta.find((a) => a.name === '江澈').description, '新描述');
+  const again = syncAssetsFrom(r.project_id, { source: src.id });
+  assert.equal(again.created, 0); assert.equal(core.Assets.list(r.project_id).length, 3, '重复同步不出第二份');
+  assert.equal(core.Chapters.list(r.project_id).length, 1);
+  // 老副本：清掉映射后按名字认，不重复建
+  core.Projects.setContextKey(r.project_id, 'asset_sync', null);
+  const old = syncAssetsFrom(r.project_id, { source: src.id, dryRun: true, since: Date.now() + 1000 });
+  assert.equal(old.matched_by_name, 3); assert.equal(old.create, 0);
+});
