@@ -1,9 +1,9 @@
 {
  "skill": "adapt-rules",
  "set": "改编（原著→剧本、分镜）",
- "version": "rules-a66a1e15b7",
+ "version": "rules-da205e620c",
  "file": "规则全文.md",
- "file_md5": "2326ECE73B57572B1155AB8117F4317E",
+ "file_md5": "7134D5B9B6EF2B1D01FD706C9B6A65F8",
  "total_lines": 734,
  "base_end_line": 636,
  "base_chars": 38996,
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 940,
-   "checksum": "4E1DFF80"
+   "checksum": "C3BBEE07"
   },
   {
    "id": "A",
@@ -105,8 +105,8 @@
    "when": [
     "asset"
    ],
-   "chars": 5408,
-   "checksum": "423AFBE9"
+   "chars": 5528,
+   "checksum": "94E7BB10"
   }
  ]
 }

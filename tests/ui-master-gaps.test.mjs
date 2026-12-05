@@ -31,7 +31,7 @@ test('写了母版却只绑手机本体：两张母版都报缺；绑了 UI 母�
 
 test('出片前预检：屏幕字没绑母版报进 open（退回站位）', () => {
   const r = BP.precheckShot('p-none', { ...s23, chapter: '第2章' }, 'x', [], { listAssets: () => assets });
-  assert.ok(r.open.some((o) => /屏幕字没绑 UI 母版.*手机短信·UI 母版.*退回站位/.test(o)));
+  assert.ok(r.open.some((o) => /屏幕字没绑 UI 母版.*手机·屏幕·短信·正视UI母版.*退回站位/.test(o)));
 });
 
 test('母版名字更长也认得出（站位 12-04 入库名「江澈的手机·屏幕·银行到账短信·正视UI母版」）', () => {
