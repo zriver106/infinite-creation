@@ -255,3 +255,17 @@ test('R-009 第 6 条（总导 12-05）：原著决定、动机句在剧本正�
   const good = ['本章节拍表', '【第1场｜白天｜阳台】', '[画面：江澈坐在阳台喝茶。]', '江澈（电话）：妈，爷爷当年希望我继承衣钵，我选择了金融没学医。', '母亲（电话）：既然没有经济压力了，你想追求什么就去。', '江澈：剩下这条路，我想自己走一遍。'].join(NL);
   assert.equal(motiveMissing(good, novel).miss.length, 0);
 });
+
+test('总导 12-05：对着照片、镜子这类没有听者的对象说话算自语；同一人连说 3 句以上报 SELF_TALK_RUN；对电话、对光幕、对空处不算', async () => {
+  const { checkScriptDraft, SELF_TALK_RE } = await import('../lib/agent/stage-guards.js');
+  const NL = String.fromCharCode(10);
+  assert.ok(SELF_TALK_RE.test('江澈（对着照片）：爷爷，我选了金融。'));
+  assert.ok(SELF_TALK_RE.test('江澈（对着镜子，低声）：还行。'));
+  assert.ok(!SELF_TALK_RE.test('江澈（对着电话）：妈，我挺好。'));
+  assert.ok(!SELF_TALK_RE.test('江澈（压低声音，对着空处）：系统你在吗？'));
+  assert.ok(!SELF_TALK_RE.test('江澈（冲着光幕）：兑换。'));
+  const s = ['本章节拍表', '【第1场｜午后｜阳台】', '[画面：江澈看着照片。]', '江澈（对着照片）：爷爷，您希望我学医。', '江澈：我选了金融。', '[画面：他放下手机。]', '江澈：现在两头空。'].join(NL);
+  assert.ok(checkScriptDraft(s, '').some((x) => x.code === 'SELF_TALK_RUN'));
+  const ok = ['本章节拍表', '【第1场｜午后｜阳台】', '江澈（对着照片）：爷爷，我选了金融。', '母亲（电话）：他不怪你。', '江澈：剩下这条路，我自己走。'].join(NL);
+  assert.ok(!checkScriptDraft(ok, '').some((x) => x.code === 'SELF_TALK_RUN'));
+});
