@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-dffc61940d 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-5fb3d3fc4d 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -43,7 +43,7 @@ compatibility: Portable to any agent that can read local files — no external A
 | X | X 导出、合成与交付 | 分册 | L1019–L1203 | 用到时再查 |
 
 地图结束。下面是基础规则。
-本段校验码：8D41D454
+本段校验码：C70A9128
 
 ## A 铁律与流程
 
@@ -169,7 +169,7 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 3. **Lock sentence** whenever two people could be confused: `Each person's face and clothing come only from his or her own reference; never move one person's clothing onto another person. Exactly one person in the frame wears <garment>.`
 4. **Costume inheritance:** inside one scene and continuous time a character keeps the same `costume_ids` and the same clothing ID, word for word, until the story shows a change (item 11).
 5. **The speaker is already in place at 0s**, never "enters / squeezes in" to his speaking spot: `only <clothing ID> moves his mouth; <others> keep their lips closed`.
-6. **Wide and crowd shots:** named leads are at least medium size or in the foreground with their clothing IDs; extras are "other guests" and never wear a lead's colour. **Negations for the extras name only garments of people on screen in this shot** (`none of them wears a white T-shirt`); never list colours of characters who are absent — listed colours leak onto the people on screen (待测, 案-F-F001-NEG-01).
+6. **Wide and crowd shots:** named leads are at least medium size or in the foreground with their clothing IDs; extras are "other guests" and never wear a lead's colour. **Negations for the extras name only garments of people on screen in this shot** (`none of them wears a white T-shirt`); never list colours of characters who are absent — listed colours leak onto the people on screen (待测, 案-F-F001-NEG-01). **Every unnamed person in frame is an extra under this lock, including those at the leads' own table or the next seat:** carry the same `none of them wears …` clause into the sentence that places them (or say the seat is empty); never add a bare "several other guests sit at their table" (12-04 第17章第1镜: that bare sentence made the model seat a second He Qihang there).
 7. **Who does the action comes from the novel/script**, not from a similar-looking extra; flag a binding that names someone else.
 8. **Headcount lock in every multi-person shot:** `Exactly <N> people are in this shot and each of them appears only once: <A> (__MINIMAX_H3_REF_a__) in <clothing ID>; <B> (__MINIMAX_H3_REF_b__), a different man with a different face, <clothing ID>, never in <A's garment>. There is never a second <A> or any look-alike of him in the frame.` N counts only named, bound people on screen; unnamed extras stay in the background (F5V-002). Leads and recurring characters also get `the same face in every shot, same hair, no glasses` unless designed otherwise.
 9. **No limb without an owner, no second copy of anyone:** every body part at the frame edge belongs to a named, bound person on screen (`<A>'s half-cropped head and right shoulder at the screen-left edge`; never an over-the-shoulder phrase, which E-001 item 3 and gate OFF_OTS_BANNED reject; never the lead as that edge figure while he is also elsewhere in frame). Add `No stray shoulder, hand or arm without an owner enters the frame, and nobody appears twice.`
@@ -214,5 +214,5 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 - 校验：出片后抽帧验收的「切回同地点」项拿本章前面同一地点的上一镜中帧对比墙面、灯、菜、道具，有剧情没交代的变化就报。
 - 正例：上菜那一拍之前各镜写 `the table holds only empty plates and a fruit platter`，那一拍起绑「宴中满座」并写菜。
 - 反例：整场用同一张「锁定表」，第一镜就把整桌菜写上，几镜后剧情才说上菜。
-本段校验码：8808E44A
+本段校验码：273F6D84
 

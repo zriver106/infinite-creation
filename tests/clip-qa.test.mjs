@@ -64,3 +64,13 @@ test('没有空间段（没走多视角、没站位表）也验，并带上服�
   const txt = JSON.stringify(sent);
   assert.match(txt, /门口桌近景/); assert.match(txt, /深灰短袖Polo衫/); assert.match(txt, /第13镜中帧/);
 });
+
+test('重复项按具名名单数；群演句没带着装排除会被找出来', async () => {
+  const { qaPrompt } = await import('../lib/agent/clip-qa.js');
+  const p = qaPrompt({ visual: 'v', cast: ['江澈（白T短裤装）', '何启航（同学聚会装）'] });
+  assert.match(p, /本镜具名人物共 2 人：江澈（白T短裤装）；何启航（同学聚会装）/);
+  assert.match(p, /没有名字的群演彼此长得像/);
+  const { unlockedCrowdSentences } = await import('../lib/agent/prompt-write-mcp.js');
+  const t = 'Exactly one person in the frame wears an orange T-shirt. Several other adult guests sit on the far side of the table. About fifty other guests sit at the other tables, none of them wears an orange T-shirt. Exactly four people are in this shot. Nobody passes through other people.';
+  assert.deepEqual(unlockedCrowdSentences(t), ['Several other adult guests sit on the far side of the table.']);
+});
