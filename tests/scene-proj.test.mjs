@@ -101,7 +101,8 @@ test('runSceneMv 投影法：先出锚点待验收；没验收锚点时机位图
   const shot = core.Shots.create(pid, { chapter: '第1章', idx: 1, visual: 'x' });
   core.Shots.setRigFields(shot.id, { camera_rig: { scene_id: 'X-室', first: { pos: [6, 2], eye: 1.5, yaw: 0, pitch: 0, lens_mm: 28 }, people: [] } });
   calls.length = 0;
-  const r2 = await AG.runSceneMv(ctx, 'X-室', { shotIds: [shot.id], plan: false, deps });
+  // 明说要投影法：报「要补锚点」
+  const r2 = await AG.runSceneMv(ctx, 'X-室', { shotIds: [shot.id], plan: false, method: 'proj', deps });
   assert.equal(r2.need_anchor.length, 1); assert.equal(r2.shots[0].ok, false);
   // 站位验收两张锚点后：机位图从两张锚点投影，审过即验收（site_ok）
   SM.setSiteCheck(pid, 'X-室', [{ id: 'A_1', ok: true }, { id: 'A_2', ok: true }]);
@@ -115,4 +116,32 @@ test('runSceneMv 投影法：先出锚点待验收；没验收锚点时机位图
   calls.length = 0;
   await AG.runSceneMv(ctx, 'X-室', { shotIds: [shot.id], plan: false, method: 'legacy', skipOverview: true, deps: { ...deps, h3Edit: async (_c, _i, out) => { fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, png); return out; }, review: async () => ({ verdict: 'pass', failed: [], items: [] }), hasSiteAccepted: () => true, runPy: async (py, args) => { if (path.basename(String(args[0])) === 'color_match.py') { fs.mkdirSync(args[2], { recursive: true }); for (const f of [args[1], ...args.slice(3)]) fs.copyFileSync(f, path.join(args[2], path.basename(f))); return ''; } return runPy(py, args); } } });
   assert.equal(calls.length, 0);
+});
+
+test('已验收图升为锚点（A）：只升站位验收过的；升上来的锚点下一轮投影法先补渲米制深度，机位图就从它出', async () => {
+  const pid = setupProject('proj-promote');
+  const mv = SM.mvDir(pid, 'X-室'); fs.mkdirSync(path.join(mv, '定稿'), { recursive: true });
+  fs.writeFileSync(path.join(mv, '定稿', 'S_ok.png'), 'img'); fs.writeFileSync(path.join(mv, '定稿', 'S_no.png'), 'img');
+  SM.saveAccepted(pid, 'X-室', { overview: null, failed: {}, shots: {
+    'shot-ok': { id: 'S_ok', file: SM.mvRel('X-室', '定稿', 'S_ok.png'), size: 3, cam: { pos: [3, 2], eye: 1.5, yaw: 10, pitch: 0, lens_mm: 28 }, site_ok: true },
+    'shot-no': { id: 'S_no', file: SM.mvRel('X-室', '定稿', 'S_no.png'), size: 3, cam: { pos: [6, 6], yaw: 0 }, site_ok: false } } });
+  const r = SM.setSiteCheck(pid, 'X-室', [{ id: 'promote', from: 'shot-ok' }, { id: 'promote', from: 'shot-no' }]);
+  assert.deepEqual(r.passed, ['A_1']); assert.equal(r.rejected[0].id, 'promote');
+  let rec = SM.loadAccepted(pid, 'X-室');
+  assert.equal(rec.anchors.A_1.site_ok, true); assert.equal(rec.anchors.A_1.z, ''); assert.equal(rec.anchors.A_1.from, 'shot-ok');
+  const png = Buffer.alloc(9000, 1);
+  const runPy = async (_py, args) => {
+    if (path.basename(String(args[0])) === 'run_whitebox.py') for (const c of JSON.parse(fs.readFileSync(args[2], 'utf8'))) { const d = path.join(args[3], c.id); fs.mkdirSync(d, { recursive: true }); for (const f of ['白模.png', '深度.png', '深度_米.png', '线稿.png']) fs.writeFileSync(path.join(d, f), png); }
+    return '';
+  };
+  const seen = [];
+  const projOne = async (_c, _M, cam, _wd, outBase, o) => { seen.push({ id: cam.id, anchors: o.anchors.map((a) => a.id) }); fs.mkdirSync(path.dirname(outBase), { recursive: true }); fs.writeFileSync(outBase + '_p7.png', png); return { ok: true, file: outBase + '_p7.png', stats: {}, tries: [{ how: 'proj7', file: path.basename(outBase) + '_p7.png', verdict: 'pass', failed: [], notes: [] }] }; };
+  const shot = core.Shots.create(pid, { chapter: '第1章', idx: 1, visual: 'x' });
+  core.Shots.setRigFields(shot.id, { camera_rig: { scene_id: 'X-室', first: { pos: [6, 3], eye: 1.5, yaw: 0, pitch: 0, lens_mm: 28 }, people: [] } });
+  const out = await AG.runSceneMv({ projectId: pid, cfg: {}, report: () => {}, isAborted: () => false }, 'X-室', { shotIds: [shot.id], plan: false, deps: { runPy, projOne, ensurePalette: async () => ({}), ensureFeaturesEn: async () => ({}) } });
+  rec = SM.loadAccepted(pid, 'X-室');
+  assert.ok(rec.anchors.A_1.z && fs.existsSync(path.join(SMs.sceneMasterDir(pid), '..', rec.anchors.A_1.z)));
+  assert.ok(!seen.some((x) => x.id === 'A_1'), '补渲深度的锚点不出图');
+  assert.deepEqual(seen[seen.length - 1].anchors, ['A_1']);
+  assert.equal(out.shots[0].ok, true);
 });
