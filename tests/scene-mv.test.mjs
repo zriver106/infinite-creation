@@ -349,3 +349,13 @@ test('新地点锚定镜取看得最全的一镜；材质说明带上工位家�
   assert.equal(pickAnchor(M, [near, wide]).shot_id, 'b');
   assert.match(finishText(M), /工位（每个工位同款，各镜一样）：浅灰布面低隔板/);
 });
+
+test('手动沿用：本镜焦段略广（≤15%）照用原图不裁；广太多才不行', async () => {
+  const { reusePlan } = await import('../lib/core/scene-mv.js');
+  const near = { shot_id: 'a', cam: { pos: [12.9, 5.8], yaw: 0, lens_mm: 32 } };
+  const cam = { pos: [12.6, 7], yaw: 0, lens_mm: 30 };
+  assert.equal(reusePlan(cam, near), null, '自动找不复用更广的');
+  const p = reusePlan(cam, near, { manual: true, room: { x0: 0, x1: 20, y0: 0, y1: 16 } });
+  assert.ok(p && p.crop <= 1 && p.crop > 0.9, JSON.stringify(p));   // 前移 1.2 米的推进抵掉一部分焦段差
+  assert.equal(reusePlan({ ...cam, lens_mm: 24 }, near, { manual: true }), null);
+});
