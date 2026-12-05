@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server';
 import fs from 'node:fs';
 import { leadInContext, leadInView } from '@/lib/agent/lead-in-ctx.js';
+import { shiftBlockingForInsert } from '@/lib/core/blocking.js';
 import { Shots, ShotVideos, Assets, Chapters, Projects, pickShotFields, idxTakenBy, validateShotContent, withWriteContext, firstFrameStatus, resolveProjectPath } from '@/lib/core/index.js';
 
 export const dynamic = 'force-dynamic';
@@ -70,6 +71,9 @@ export async function POST(req, { params }) {
 
   return withWriteContext('POST /api/projects/:id/shots', async () => {
     const s = insertAt != null ? Shots.insertAt(id, chapter, insertAt, patch) : Shots.create(id, patch);
-    return NextResponse.json(s);
+    // 插镜后本章站位表区间顺延，并标「待站位复核」（站位 12-04）
+    let blocking = null;
+    if (insertAt != null) { try { blocking = shiftBlockingForInsert(id, chapter, insertAt, { why: '插入第' + insertAt + '镜' }); } catch (e) { blocking = { shifted: false, error: e.message }; } }
+    return NextResponse.json(blocking && blocking.shifted ? { ...s, blocking_shifted: blocking } : s);
   });
 }
