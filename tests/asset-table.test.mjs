@@ -38,3 +38,12 @@ test('一致性核对：挑没核过的人物，结果写进 params.desc_check',
   for (let i = 0; i < 50 && C.checkRunning(p); i++) await new Promise((res) => setTimeout(res, 10));
   assert.equal(core.Assets.get(a.id).params.desc_check.ok, true);
 });
+
+test('影响报告：按集列出镜，分已写提示词、已出片，已交付集单列', async () => {
+  const p = core.Projects.create({ name: '影响' }).id;
+  const a = core.Assets.create(p, { category: 'character', name: '青年' });
+  const s1 = core.Shots.create(p, { chapter: '第5章', idx: 23, visual: 'x' }); const s2 = core.Shots.create(p, { chapter: '第9章', idx: 11, visual: 'y' });
+  core.Shots.update(s1.id, { character_ids: [a.id], video_prompt: 'P', status: 'done', video_path: 'shots/a.mp4' }); core.Shots.update(s2.id, { character_ids: [a.id] });
+  const r = T.impactReport(p, a.id, { deliveredEps: new Set([5]) });
+  assert.deepEqual(r.totals, { chapters: 2, shots: 2, with_prompt: 1, with_video: 1, delivered_eps: [5] });
+});

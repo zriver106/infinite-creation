@@ -103,6 +103,10 @@ function AssetDetail({ projectId, row, onClose }) {
     return [...m.entries()];
   }, [row]);
   const dc = row.desc_check;
+  const toast = useToast();
+  const [impact, setImpact] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const loadImpact = () => { setBusy(true); api.get('/api/projects/' + projectId + '/asset-table/impact?asset_id=' + row.id).then(setImpact).catch((e) => toast.error(e.message)).finally(() => setBusy(false)); };
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose}>
       <div className="h-full w-[560px] max-w-full overflow-y-auto bg-[var(--bg)] p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
@@ -112,6 +116,15 @@ function AssetDetail({ projectId, row, onClose }) {
         </div>
         {row.image_path ? <img src={fileUrl(projectId, row.image_path)} alt="" className="mt-4 w-full rounded-lg" /> : <div className="mt-4 rounded-lg bg-white/[0.05] p-6 text-center text-[var(--fg-3)]">没有主图</div>}
         {row.issues.length ? <div className="mt-4 space-y-1 rounded-lg border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] p-3">{row.issues.map((x, i) => <div key={i} className="flex gap-2 text-[13px] text-[var(--danger)]"><AlertTriangle size={14} className="mt-0.5 shrink-0" />{x}</div>)}</div> : null}
+        <div className="mt-4"><Button onClick={loadImpact} loading={busy}>影响报告（改描述、换主图前先看）</Button></div>
+        {impact ? (
+          <div className="mt-2 rounded-lg border border-[var(--line)] p-3 text-[13px]">
+            <div className="font-medium">改这个资产会影响：{impact.totals.chapters} 集 {impact.totals.shots} 镜；已写提示词 {impact.totals.with_prompt} 镜，已出片 {impact.totals.with_video} 镜{impact.totals.delivered_eps.length ? '，已交付第 ' + impact.totals.delivered_eps.join('、') + ' 集（改了要重制并覆盖交付）' : '，没有已交付的集'}</div>
+            {impact.chapters.map((c) => (
+              <div key={c.chapter} className="mt-1"><span className="text-[var(--fg-3)]">{c.chapter}{c.delivered ? '（已交付）' : ''}：</span>{c.shots.map((s) => <span key={s.shot_id} className="mr-2">第{s.idx}镜{s.video ? '·已出片' : s.prompt ? '·有提示词' : ''}</span>)}</div>
+            ))}
+          </div>
+        ) : null}
         <h4 className="mb-1 mt-4 text-[13px] text-[var(--fg-3)]">描述</h4>
         <p className="m-0 whitespace-pre-wrap text-[13px]">{row.description || '（空）'}</p>
         <h4 className="mb-1 mt-4 text-[13px] text-[var(--fg-3)]">描述和主图核对</h4>
