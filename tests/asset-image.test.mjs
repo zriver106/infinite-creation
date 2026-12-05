@@ -395,7 +395,7 @@ test('派单展开「见「X」」引用的资产描述；UI 母版逐字写【�
   assert.match(t, /深灰西装外套配白衬衫，左胸金色胸牌/); assert.doesNotMatch(t, /设定板，白底/); assert.match(t, /图上不写任何文字/);
   const ui = core.Assets.create(p.id, { category: 'prop', name: '系统·光幕E版' });
   const u = W.buildDispatchText({ asset_id: ui.id, name: '系统·光幕E版', kind: 'prop', requirement: '面板显示：\n【交易成功】\n【灵石 +100】' }, { step: 'main', round: 3, outFile: 'o.png' });
-  assert.match(u, /【】里的文字逐字照写在面板上/); assert.doesNotMatch(u, /图上不写任何文字/); assert.match(u, /【灵石 \+100】/);
+  assert.match(u, /屏幕字逐字照写在面板上/); assert.doesNotMatch(u, /图上不写任何文字/); assert.match(u, /【灵石 \+100】/);
   const tpl = fs.readFileSync(path.join(process.cwd(), 'skills', 'asset-image', 'references', '派单模板.md'), 'utf8');
   assert.match(W.buildDispatchText({ asset_id: ui.id, name: '系统·光幕E版', requirement: '【交易成功】' }, { step: 'main', round: 1, template: tpl, outFile: 'o.png', kind: 'prop' }), /逐字照写在面板上/);
   const H = await import('../lib/core/h3-thread.js');
@@ -416,4 +416,14 @@ test('手机屏幕类 UI 母版也是横版 16:9：派单写手机特写、真�
   await assert.rejects(() => H.h3Render({ text: t, outFile: path.join(tmp, 'x.png'), images: [], kind: 'prop', portrait: true }, { chat: async () => ({ content: 'a phone screen' }), generateTask: fakeGen, cfg: {} }), /没有产出图片/);
   const sizes = Object.values(wf || {}).map((n) => n && n.inputs).filter((i) => i && i.width && i.height);
   assert.ok(sizes.length && sizes.every((i) => i.width === 1344 && i.height === 768), JSON.stringify(sizes).slice(0, 200));
+});
+
+test('UI 母版屏幕字：「」里的字拎成一行、写明记号不入图；改写请求不再示范「…」（站位 12-05：余额、付款成功两张把「」画上屏幕）', async () => {
+  assert.equal(W.screenTextLine('手机余额页，大字「779180」，上方小字「余额」；见「江澈的手机」'), '屏幕字（不带引号）：779180 / 余额');
+  assert.equal(W.screenTextLine('没有引号'), '');
+  const t = W.buildDispatchText({ name: '江澈的手机·屏幕·付款成功·正视UI母版', requirement: '付款成功页，写「付款成功」和「398.00」' }, { step: 'main', round: 1, outFile: 'o.png', kind: 'prop' });
+  assert.ok(t.includes('屏幕字（不带引号）：付款成功 / 398.00')); assert.match(t, /引号、括号本身不画进图/);
+  const H = await import('../lib/core/h3-thread.js');
+  const q = H.promptRequest(t, { kind: 'prop' });
+  assert.match(q, /without any quotation marks or brackets/); assert.doesNotMatch(q, /character for character: 「…」/);
 });
