@@ -23,6 +23,7 @@ import { Badge, Button, EmptyState, Field, Input, SearchInput, Segmented, Select
 import { BusyOverlay, Modal } from '../components/overlays.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import AssetImagePanel from '../components/AssetImagePanel.jsx';
+import { AssetTotalView, AssetEpisodeView, AssetTodoView, AssetDrawer, useAssetTable, todoCounts } from './AssetTablePage.jsx';
 import { AssetMedia, ImageLightbox } from '../components/media.jsx';
 import { useToast } from '../components/toast.jsx';
 
@@ -33,6 +34,11 @@ const IMAGE_CATEGORIES = ['character', 'scene', 'prop', 'other'];
 export default function AssetsPage({ projectId, jobs = [], onRefresh, readOnly = false, canEdit = true, canGenerate = true, features = {} }) {
   const toast = useToast();
   const [assets, setAssets] = useState([]);
+  // 素材库重做（总导 12-05 批线框）：总表 / 按集 / 待办 / 卡片（原素材库卡片，编辑、出图、音色都在这里）＋详情抽屉
+  const [view, setView] = useState('total');
+  const [drawer, setDrawer] = useState(null);
+  const table = useAssetTable(projectId);
+  const tc = todoCounts(table.data && table.data.rows);
   const [loading, setLoading] = useState(true);
   const [cat, setCat] = useState('');
   const [query, setQuery] = useState('');
@@ -286,6 +292,9 @@ export default function AssetsPage({ projectId, jobs = [], onRefresh, readOnly =
         actions={
           !canEdit ? null : (
             <div className="flex items-center gap-2">
+              <Button variant="secondary" size="md" onClick={table.startCheck} disabled={!!(table.data && table.data.check_running)} title="用视觉模型核对人物、服装的描述和主图是否一致（只报不拦）">
+                {table.data && table.data.check_running ? '核对中 ' + table.data.check_running.done + '/' + table.data.check_running.total : '核对描述和主图'}
+              </Button>
               <Button variant="secondary" size="md" onClick={importVoices} title="没音色的人物，按同名从本项目已归档的旧人物或参考项目（V2）里拿现成音色">
                 <Mic2 size={14} /> 从参考项目导入音色
               </Button>
@@ -297,8 +306,23 @@ export default function AssetsPage({ projectId, jobs = [], onRefresh, readOnly =
         }
       />
 
-      <AssetImagePanel projectId={projectId} canGenerate={!readOnly && canGenerate} />
+      <Segmented
+        value={view}
+        onChange={setView}
+        options={[
+          { value: 'total', label: '总表' },
+          { value: 'episode', label: '按集' },
+          { value: 'todo', label: '待办（缺图 ' + tc.miss + ' · 待审 ' + tc.review + ' · 不一致 ' + tc.mismatch + ' · 待更新 ' + tc.stale + '）' },
+          { value: 'cards', label: '卡片' },
+        ]}
+        className="max-w-full overflow-x-auto"
+      />
+      {view === 'total' ? <AssetTotalView projectId={projectId} table={table} onOpen={setDrawer} /> : null}
+      {view === 'episode' ? <AssetEpisodeView projectId={projectId} table={table} onOpen={setDrawer} /> : null}
+      {view === 'todo' ? <AssetTodoView table={table} onOpen={setDrawer}><AssetImagePanel projectId={projectId} canGenerate={!readOnly && canGenerate} /></AssetTodoView> : null}
+      {drawer ? <AssetDrawer projectId={projectId} row={drawer} onClose={() => setDrawer(null)} onEditCard={(r) => { setDrawer(null); setView('cards'); setCat(''); setQuery(r.name); }} /> : null}
 
+      {view !== 'cards' ? null : (<>
       <div className="panel flex flex-wrap items-center justify-between gap-3 p-2.5">
         <Segmented
           value={cat}
@@ -407,6 +431,8 @@ export default function AssetsPage({ projectId, jobs = [], onRefresh, readOnly =
           />
         </div>
       )}
+
+      </>)}
 
       <input
         ref={fileRef}

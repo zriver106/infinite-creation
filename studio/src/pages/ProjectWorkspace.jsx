@@ -28,7 +28,6 @@ import { useToast } from '../components/toast.jsx';
 import { useProjectProgress } from '../lib/hooks.js';
 import ChaptersPage from './ChaptersPage.jsx';
 import AssetsPage from './AssetsPage.jsx';
-import AssetTablePage from './AssetTablePage.jsx';
 import ShotsPage from './ShotsPage.jsx';
 import MusicPage from './MusicPage.jsx';
 import ExportsPage from './ExportsPage.jsx';
@@ -39,7 +38,6 @@ const TABS = [
   { key: 'workflow', label: '流程', icon: Workflow },
   { key: 'chapters', label: '章节管理', icon: BookOpen },
   { key: 'assets', label: '素材库', icon: Palette },
-  { key: 'assetTable', label: '资产表', icon: Palette },
   { key: 'shots', label: '分镜审查', icon: Clapperboard },
   { key: 'music', label: '背景音乐', icon: Music4 },
   { key: 'exports', label: '成片', icon: Film },
@@ -538,7 +536,6 @@ export default function ProjectWorkspace({ id, initialTab = 'chapters', onBack, 
             />
           ) : null}
           {pview === 'assets' ? <AssetsPage projectId={id} jobs={jobsForSubject} onRefresh={loadProject} readOnly={readOnly} canEdit={canEdit} canGenerate={canGenerate} features={features} /> : null}
-          {pview === 'assetTable' ? <AssetTablePage projectId={id} /> : null}
           {pview === 'shots' ? (
             <ShotsPage projectId={id} chapters={chapters} cursorId={cursorId} onCursorChange={setCursorId} running={running} jobs={jobsForSubject} onRefresh={loadProject} readOnly={readOnly} canEdit={canEdit} canGenerate={canGenerate} canExport={canExport} features={features} />
           ) : null}
