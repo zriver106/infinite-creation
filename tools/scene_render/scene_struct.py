@@ -10,9 +10,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 COL = {
     'floor': (214, 210, 200), 'wall': (236, 233, 226), 'wall_dark': (222, 218, 210), 'ceiling': (244, 243, 240),
-    'window': (170, 205, 230), 'door': (196, 160, 112), 'glass': (180, 215, 225),
+    'window': (206, 208, 210), 'door': (196, 160, 112), 'glass': (200, 202, 204),
     'desk_top': (245, 245, 245), 'desk_side': (200, 200, 200), 'partition': (150, 155, 160), 'partition_top': (130, 135, 140),
-    'screen': (40, 110, 230), 'monitor_back': (25, 25, 25), 'seat': (215, 50, 45), 'backrest': (120, 20, 20),
+    'screen': (30, 34, 42), 'monitor_back': (25, 25, 25), 'seat': (60, 60, 62), 'backrest': (45, 45, 48),
     'office': (160, 200, 210), 'highlight': (250, 215, 60), 'person': (120, 160, 120),
 }
 DIRS = {'east': 0, 'northeast': 45, 'north': 90, 'northwest': 135, 'west': 180, 'southwest': 225, 'south': 270, 'southeast': 315}
