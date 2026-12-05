@@ -386,3 +386,21 @@ test('人工审过：停在需人工的那一格判过（记人工审核记录�
   assert.ok(await waitFor(() => W.loadWork(p.id).items[mv.id].status === 'passed'));
   await assert.rejects(() => AI.setManualD(p.id, mv.id, '', am, { fromVersion: 'assets/x.png' }), /不是这张资产的版本/);
 });
+
+test('派单展开「见「X」」引用的资产描述；UI 母版逐字写【】里的字；改写请求跟着走（站位 12-04 夏宁工装丢、光幕E无字）', async () => {
+  const p = setup('aimg-ui');
+  const xn = core.Assets.create(p.id, { category: 'character', name: '夏宁' });
+  core.Assets.create(p.id, { category: 'costume', name: '夏宁·销售工装', parent_id: xn.id, description: '人物设定板，白底。深灰西装外套配白衬衫，左胸金色胸牌，黑色及膝裙。' });
+  const t = W.buildDispatchText({ asset_id: xn.id, name: '夏宁', kind: 'character', requirement: '正面半身，穿店里销售工装（见「夏宁·销售工装」）' }, { step: 'main', round: 4, outFile: 'o.png' });
+  assert.match(t, /深灰西装外套配白衬衫，左胸金色胸牌/); assert.doesNotMatch(t, /设定板，白底/); assert.match(t, /图上不写任何文字/);
+  const ui = core.Assets.create(p.id, { category: 'prop', name: '系统·光幕E版' });
+  const u = W.buildDispatchText({ asset_id: ui.id, name: '系统·光幕E版', kind: 'prop', requirement: '面板显示：\n【交易成功】\n【灵石 +100】' }, { step: 'main', round: 3, outFile: 'o.png' });
+  assert.match(u, /【】里的文字逐字照写在面板上/); assert.doesNotMatch(u, /图上不写任何文字/); assert.match(u, /【灵石 \+100】/);
+  const tpl = fs.readFileSync(path.join(process.cwd(), 'skills', 'asset-image', 'references', '派单模板.md'), 'utf8');
+  assert.match(W.buildDispatchText({ asset_id: ui.id, name: '系统·光幕E版', requirement: '【交易成功】' }, { step: 'main', round: 1, template: tpl, outFile: 'o.png', kind: 'prop' }), /逐字照写在面板上/);
+  const H = await import('../lib/core/h3-thread.js');
+  assert.match(H.promptRequest(u, { kind: 'prop' }), /原样逐字写进提示词/); assert.doesNotMatch(H.promptRequest(u, { kind: 'prop' }), /不写任何画面里的文字/);
+  assert.match(H.promptRequest(t, { kind: 'character' }), /不写任何画面里的文字/); assert.match(H.promptRequest(t, { kind: 'character' }), /逐项写全/);
+  // 要求里顺带提到光幕的人物不算 UI
+  assert.equal(W.isUiRow({ name: '江澈', requirement: '看着光幕' }), false);
+});
