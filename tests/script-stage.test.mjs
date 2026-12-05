@@ -183,3 +183,12 @@ test('第二批分镜提示：同场换服装没写换装、同场换场景状�
   const quiet = storyboardContinuityNotes(script, [{ ...shots[0], dialogue: '' }, { ...shots[1], costume_ids: ['k1'], scene_ids: ['s1'], visual: '他换上衬衫，金砖放在桌上，镜头推近', dialogue: '' }], [...assets, { id: 'p', name: '金砖', category: 'prop' }]);
   assert.equal(quiet.length, 0, quiet.join('|'));
 });
+
+test('第三批：增补超两处、心声复述画面、静止空镜、有台词的配角没有人物资产', async () => {
+  const { checkScriptDraft, storyboardContinuityNotes } = await import('../lib/agent/stage-guards.js');
+  const sc = '## 本章节拍表\n## 【第1场｜上午｜办公室】\n[画面：光幕浮现：当前可交易物品黄金。]\n江澈（OS）：当前可交易物品是黄金。\n江澈：走。【增补｜转场】\n江澈：好。【增补｜交代】\n江澈：行。【增补｜交代】';
+  const codes = checkScriptDraft(sc, '').map((x) => x.code);
+  assert.ok(codes.includes('ADDITION_MANY')); assert.ok(codes.includes('OS_REPEATS_PICTURE'));
+  const n = storyboardContinuityNotes('', [{ idx: 1, duration: 8, visual: '空荡的走廊', sub_shots: '', dialogue: '' }, { idx: 2, duration: 4, visual: '小孟走过来', dialogue: '小孟：江哥早。' }], [{ id: 'c', name: '江澈', category: 'character' }]).join('\n');
+  assert.match(n, /第1镜 8 秒没有人声/); assert.match(n, /小孟/);
+});
