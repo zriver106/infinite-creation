@@ -141,11 +141,23 @@ def blank(job):
     ms = cv2.resize(md.astype(np.uint8) * 255, (W // 4, H // 4), interpolation=cv2.INTER_NEAREST)
     fill = cv2.resize(cv2.inpaint(small, ms, 9, cv2.INPAINT_TELEA), (W, H), interpolation=cv2.INTER_CUBIC)
     fill = cv2.GaussianBlur(fill, (0, 0), 12)
+    # 近处家具（离机位 near 米以内，12-05 站位：越过自己显示器拍的那台就是这一镜的内容）：保留粗形状——起图留白模灰块但糊掉边线，
+    # 重画强度降到 near_level（DifferentialDiffusion 按像素降噪），保住远近和遮挡；远处照旧只给位置
+    near = np.zeros((H, W), bool)
+    if p.get('depth'):
+        z = load_z(p['depth'], W, H)
+        near = m & (z < float(p.get('near', 2.5)))
+    keep = cv2.GaussianBlur(init, (0, 0), float(p.get('near_blur', 3)))
+    nsoft = cv2.GaussianBlur(near.astype(np.float32), (0, 0), f)[..., None]
+    fill = keep.astype(np.float32) * nsoft + fill.astype(np.float32) * (1 - nsoft)
     soft = cv2.GaussianBlur(md.astype(np.float32), (0, 0), f)[..., None]
-    cond = fill.astype(np.float32) * soft + init.astype(np.float32) * (1 - soft)
+    cond = fill * soft + init.astype(np.float32) * (1 - soft)
+    # 两遍：out_mask 只含远处（满降噪只给位置），out_mask_near 只含近处（第二遍低降噪保形状）
+    far = soft[..., 0] * (1 - nsoft[..., 0])
     imwrite(p['out_cond'], np.clip(cond, 0, 255).astype(np.uint8))
-    imwrite(p['out_mask'], np.clip(soft[..., 0] * 255, 0, 255).astype(np.uint8))
-    return {'ok': True, 'blank': round(float(md.mean()), 4)}
+    imwrite(p['out_mask'], np.clip((far if near.any() else soft[..., 0]) * 255, 0, 255).astype(np.uint8))
+    if p.get('out_mask_near'): imwrite(p['out_mask_near'], np.clip(nsoft[..., 0] * soft[..., 0] * 255, 0, 255).astype(np.uint8))
+    return {'ok': True, 'blank': round(float(md.mean()), 4), 'near': round(float(near.mean()), 4)}
 
 
 if __name__ == '__main__':
