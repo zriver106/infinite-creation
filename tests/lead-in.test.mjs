@@ -47,7 +47,8 @@ test('何时承接：同场景且两镜都没写换场 / 跳时 / 闪回 → 自
   assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s1'], visual: '闪回：爷爷的诊室' }, prev).on, false);
   assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s1'], visual: 'x', scene_name: '次日上午' }, prev).on, false);
   assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s1'], visual: 'x' }, { ...prev, camera: '跳切' }).on, false);
-  assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s2'], first_frame_source: 'prev_clip22' }, prev).on, true, '手动接');
+  assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s1'], first_frame_source: 'prev_clip22' }, prev).on, true, '手动接');
+  assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s2'], first_frame_source: 'prev_clip22' }, prev).on, false, '手动接但换了地点：不接（站位 12-04）');
   assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s1'], first_frame_source: 'none' }, prev).on, false, '手动不接');
   assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s1'], first_frame_source: 'prev_shot' }, prev).on, false, '用了首帧图');
   assert.equal(L.leadInDecision({ idx: 1, scene_ids: ['s1'] }, null).on, false, '本章第一镜');
@@ -193,4 +194,13 @@ test('承接过期提醒（11-28）：上一镜换了选中片，选片接口响
   assert.equal(r2.headers.get('X-IC-Lead-In-Stale'), null, '换回去就不过期');
   const route = fs.readFileSync(new URL('../app/api/projects/[id]/export/route.js', import.meta.url), 'utf8');
   assert.match(route, /staleLeadInsOf\(id, done\)/); assert.match(route, /phase: '承接过期'/); assert.match(route, /lead_in_stale:/);
+});
+
+test('手动设了承接但换了地点：不承接', async () => {
+  const { leadInDecision } = await import('../lib/core/lead-in.js');
+  const prev = { chapter: '第3章', idx: 2, scene_ids: ['L02'] };
+  const shot = { chapter: '第3章', idx: 3, scene_ids: ['L07'], first_frame_source: 'prev_clip22' };
+  const d = leadInDecision(shot, prev);
+  assert.equal(d.on, false); assert.match(d.reason, /不是同一地点/);
+  assert.equal(leadInDecision({ ...shot, scene_ids: ['L02'] }, prev).on, true);
 });
