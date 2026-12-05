@@ -11,6 +11,7 @@
 // POST { action: 'set_d', ..., from_version }   → D 取本张旧版本（只改局部重出时）
 // POST { action: 'return', asset_id, note, step? } → 人工退回：在原线程出 rN+1（step 是 A/B/C/D 或空）
 // POST { action: 'set_d', asset_id, from_asset_id } → 人工指定 D：取同地点那张已定稿 _MV 的 D 格，A/B/C 都审过就拼板写回
+// POST { action: 'manual_done', asset_id, reason } → 人工结单：图已人工做好、经 assets/upload 入库，这一行结掉（在途的先 cancel）
 // POST { action: 'revoke', asset_id, reason }  → 撤图：恢复上一版（没有就清空），这一行标需人工
 // POST { action: 'broadcast', text }           → 口径变了，给每个线程发一句「之前的 X 作废，以本条为准」
 import { NextResponse } from 'next/server';
@@ -18,7 +19,7 @@ import { Projects, withWriteContext } from '@/lib/core/index.js';
 import { loadWork, staleRows, threadsOf, rowsWithStatus, THREADS_KEY } from '@/lib/core/asset-image-work.js';
 import { h3Threads, amAlso } from '@/lib/core/h3-thread.js';
 import { getLocations } from '@/lib/core/locations.js';
-import { setRunning, ensureLoop, tick, summary, broadcast, revokeImage, setManualD, manualReturn, manualApprove, reReview, cancelInflight } from '@/lib/agent/asset-image.js';
+import { setRunning, ensureLoop, tick, summary, broadcast, revokeImage, setManualD, manualReturn, manualApprove, reReview, cancelInflight, manualDone } from '@/lib/agent/asset-image.js';
 
 export const dynamic = 'force-dynamic';
 const LANES = ['person', 'scene', 'prop'];
@@ -58,6 +59,9 @@ export async function POST(req, { params }) {
   if (action === 'tick') return NextResponse.json(await tick(id));
   if (action === 'cancel') {
     try { return NextResponse.json(await cancelInflight(id, String(body.asset_id || ''), { reason: String(body.reason || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
+  }
+  if (action === 'manual_done') {
+    try { return NextResponse.json(await manualDone(id, String(body.asset_id || ''), { reason: String(body.reason || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
   if (action === 'rereview') {
     try { const r = await reReview(id, { asset_ids: Array.isArray(body.asset_ids) ? body.asset_ids : null, scope: String(body.scope || ''), on_fail: String(body.on_fail || 'needs_human') }); ensureLoop(id); return NextResponse.json(r); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
