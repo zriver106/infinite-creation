@@ -204,3 +204,15 @@ test('手动设了承接但换了地点：不承接', async () => {
   assert.equal(d.on, false); assert.match(d.reason, /不是同一地点/);
   assert.equal(leadInDecision({ ...shot, scene_ids: ['L02'] }, prev).on, true);
 });
+
+test('作废镜不会被 update 改回别的状态（只能 restore）', async () => {
+  const core = await import('../lib/core/index.js');
+  const p = core.Projects.create({ name: 'obsolete-guard-' + Date.now() });
+  const s = core.Shots.create(p.id, { chapter: '第1章', idx: 1, visual: 'v', dialogue: '' });
+  core.Shots.retire(s.id, { reason: 't' });
+  core.Shots.update(s.id, { video_path: 'x.mp4', status: 'done', error: '' });
+  const g = core.Shots.get(s.id);
+  assert.equal(g.status, 'obsolete'); assert.equal(g.video_path, 'x.mp4');
+  core.Shots.restore(s.id);
+  assert.equal(core.Shots.get(s.id).status, 'done');
+});

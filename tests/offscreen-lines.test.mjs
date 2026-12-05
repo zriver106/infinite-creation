@@ -69,10 +69,10 @@ describe('画外台词识别', () => {
     assert.match(p, /江澈的心声/);
     assert.match(p, /电话那头苏晴的声音/);
   });
-  test('save 校验：画外台词进了 <d> 不再拒存（现行口径就该进 <d>）', () => {
-    const os1 = pwm.checkVideoPrompt('Jiang Che (S1) says: <d>[Chinese] 你点好了吗？</d> An off-screen voice narrates <d>[Chinese] 这菜单也太贵了。</d> <d>[Chinese] 你到哪了？</d> <d>[Chinese] 各位旅客请注意，G101次列车开始检票。</d> <d>[Chinese] 我马上到。</d> <d>[Chinese] 稳住。</d> <d>[Chinese] 明天来公司。</d>', 0, DIALOGUE);
+  test('save 校验：画外台词进了 <d> 不再拒存（现行口径就该进 <d>；12-04 起系统声也要进 <d>）', () => {
+    const os1 = pwm.checkVideoPrompt('Jiang Che (S1) says: <d>[Chinese] 你点好了吗？</d> An off-screen voice narrates <d>[Chinese] 这菜单也太贵了。</d> <d>[Chinese] 你到哪了？</d> <d>[Chinese] 各位旅客请注意，G101次列车开始检票。</d> <d>[Chinese] 我马上到。</d> <d>[Chinese] 稳住。</d> <d>[Chinese] 明天来公司。</d> The system voice announces <d>[Chinese] 叮，交易完成。</d>', 0, DIALOGUE);
     assert.equal(os1.ok, true, os1.errors.join(' | '));
-    const phone = pwm.checkVideoPrompt('The voice on the phone says <d>[Chinese] 你到哪了？</d> <d>[Chinese] 你点好了吗？</d> <d>[Chinese] 这菜单也太贵了。</d> <d>[Chinese] 各位旅客请注意，G101次列车开始检票。</d> <d>[Chinese] 我马上到。</d> <d>[Chinese] 稳住。</d> <d>[Chinese] 明天来公司。</d>', 0, DIALOGUE);
+    const phone = pwm.checkVideoPrompt('The voice on the phone says <d>[Chinese] 你到哪了？</d> <d>[Chinese] 你点好了吗？</d> <d>[Chinese] 这菜单也太贵了。</d> <d>[Chinese] 各位旅客请注意，G101次列车开始检票。</d> <d>[Chinese] 我马上到。</d> <d>[Chinese] 稳住。</d> <d>[Chinese] 明天来公司。</d> The system voice announces <d>[Chinese] 叮，交易完成。</d>', 0, DIALOGUE);
     assert.equal(phone.ok, true, phone.errors.join(' | '));
     assert.equal(pwm.checkVideoPrompt('He says <d>[Chinese] 我的心声</d>', 0).ok, true, '不传台词时行为不变');
   });
@@ -132,4 +132,12 @@ describe('画外音声源清单', () => {
     assert.equal(path.basename(file), 'manifest_第30章.json');
     assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), m);
   });
+});
+
+test('12-04 EP29：系统声没写进 <d> 要报（不再按后期配豁免）；旁白仍豁免', async () => {
+  const pwm = await import('../lib/agent/prompt-write-mcp.js');
+  const r = pwm.checkVideoPrompt('Jiang Che (S1) says: <d>[Chinese] 好。</d> A soft chime.', 0, '江澈：好。\n系统：叮，交易完成。');
+  assert.equal(r.ok, false);
+  const r2 = pwm.checkVideoPrompt('Jiang Che (S1) says: <d>[Chinese] 好。</d>', 0, '江澈：好。\n旁白：三天后。');
+  assert.equal(r2.ok, true, r2.errors.join(' | '));
 });

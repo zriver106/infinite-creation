@@ -18,11 +18,14 @@ export async function DELETE(_req, { params }) {
   ShotVideos.remove(vid);
   const rest = ShotVideos.listByShot(sid);
   const picked = rest.find((v) => v.selected) || rest[0] || null;
+  // 已作废的镜删候选不改状态（12-04 EP19：删候选把作废镜静默改回 done，作废的旧镜又进了成片，整段重复 52 秒）
+  const cur = Shots.get(sid);
+  const keep = cur && cur.status === 'obsolete';
   if (picked) {
     if (!picked.selected) ShotVideos.setSelected(sid, picked.id);
-    Shots.update(sid, { video_path: picked.video_path, status: 'done', error: '' });
+    Shots.update(sid, keep ? { video_path: picked.video_path } : { video_path: picked.video_path, status: 'done', error: '' });
   } else {
-    Shots.update(sid, { video_path: '', status: 'pending', error: '' });
+    Shots.update(sid, keep ? { video_path: '' } : { video_path: '', status: 'pending', error: '' });
   }
   return NextResponse.json(ShotVideos.listByShot(sid));
 }

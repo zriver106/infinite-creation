@@ -14,6 +14,8 @@ export async function POST(_req, { params }) {
   const video = ShotVideos.get(vid);
   if (!video || video.shot_id !== sid) return NextResponse.json({ error: '候选视频不存在' }, { status: 404 });
 
+  // 作废镜不许选片（12-04 EP19：选片把作废镜改回 done，旧镜复活进了成片）；要用先恢复（retire 的恢复接口）
+  if (shot.status === 'obsolete') return NextResponse.json({ error: '这一镜已作废，不能选片；要用先恢复', code: 'SHOT_OBSOLETE' }, { status: 409 });
   ShotVideos.setSelected(sid, vid);
   // 保持 shots.video_path 指向选中候选：导出成片 / 合成 / 打包 / 章节封面等链路零改动即可取用
   Shots.update(sid, { video_path: video.video_path, status: 'done', error: '' });

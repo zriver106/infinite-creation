@@ -146,3 +146,20 @@ test('R-009 心声：每场超过 1 句报 OS_PER_SCENE，全章多于场数报 
   const out2 = checkScriptDraft(script.replace('江澈：喂。', '江澈（OS）：完了。'), novel);
   assert.ok(out2.some((x) => x.code === 'OS_TOTAL'));
 });
+
+test('S-025 必见落镜、R-009 心声占比：分镜存盘提示', async () => {
+  const { storyboardScriptNotes } = await import('../lib/agent/stage-guards.js');
+  const script = '[画面：插入手机短信。]\n[必见：到账 二百三十万]\n[必见：彩页背面写着空头公司]';
+  const shots = [{ idx: 1, duration: 10, visual: '插入特写：手机短信「到账 二百三十万」', dialogue: '江澈（OS）：这下发财了，我真的发财了，谁能想到啊，这么多钱。' }, { idx: 2, duration: 5, visual: '江澈放下手机', dialogue: '' }];
+  const n = storyboardScriptNotes(script, shots);
+  assert.ok(n.some((x) => /彩页背面/.test(x)) && !n.some((x) => /到账/.test(x)));
+  assert.ok(n.some((x) => /超过 10%/.test(x)));
+});
+
+test('R-005 节拍表缺「原著画面要素」栏报 BEAT_NO_VISUALS', async () => {
+  const { checkScriptDraft } = await import('../lib/agent/stage-guards.js');
+  const bad = checkScriptDraft('## 本章节拍表\n| 拍 | 原著 | 发生了什么 | 读者感受 |\n|---|---|---|---|\n| 1 | 叮 | 系统响 | 好奇 |\n## 【第1场｜上午｜办公室】\n[画面：a]', '');
+  assert.ok(bad.some((x) => x.code === 'BEAT_NO_VISUALS'));
+  const good = checkScriptDraft('## 本章节拍表\n| 1 | 叮 | 系统响 | 好奇 | 瞳孔一缩 |\n## 【第1场｜上午｜办公室】\n[画面：a]', '');
+  assert.ok(!good.some((x) => x.code === 'BEAT_NO_VISUALS'));
+});
