@@ -28,11 +28,11 @@ test('checkScriptDraft：旁白多 / 旁白长 / 没有 [画面：] / 心声第�
   const NT = '';   // 剧本精简（总导 11-28）：不再写叙述转换表，章末一两行【转换说明】
   const CN = '\n【转换说明】作者的叙述转成了画面和心声。';
   const LOCK = '**场头锁定**\n- **地点：** 公司办公室\n- **在场：** 江澈、韩志成\n- **服装：** 江澈浅灰衬衫\n- **站位：** 江澈坐中间，韩志成从右后来\n';
-  const good = '## 本章节拍表\n| 拍 | 原著 |\n\n' + NT + '## 【第1场｜上午｜公司办公室】\n' + LOCK + '[画面：江澈坐在工位上发愣，盯着屏幕一动不动。]\n\n[画面：韩志成从过道快步走来，一掌拍在桌上。]\n韩志成：江澈！上班时间还敢发呆摸鱼，扣两百！\n江澈（OS）：完了，这个月又白干了。她说等工作稳定，我连房租都快交不上。\n[画面：江澈缩了缩脖子，赶紧把手放回键盘。]\n【衔接→第2场】切前：江澈缩脖子；方式：承接；切后：江澈拿手机；声音：键盘声延续\n## 【第2场｜上午｜公司办公室】\n**地点、时段光线、在场、服装、站位：** 同第 1 场。\n[画面：江澈拿起手机。]\n【衔接→下一章】切前：江澈看手机；方式：跳时；切后：次日清晨；声音：铃声起' + CN;
+  const good = '## 本章节拍表\n| 拍 | 原著 |\n\n' + NT + '## 【第1场｜上午｜公司办公室】\n' + LOCK + '[画面：江澈坐在工位上发愣，盯着屏幕一动不动。]\n\n[画面：韩志成从过道快步走来，一掌拍在桌上。]\n韩志成：江澈！上班时间还敢发呆摸鱼，扣两百！\n江澈（OS）：完了。她说等稳定，房租都快交不上。\n[画面：江澈缩了缩脖子，赶紧把手放回键盘。]\n【衔接→第2场】切前：江澈缩脖子；方式：承接；切后：江澈拿手机；声音：键盘声延续\n## 【第2场｜上午｜公司办公室】\n**地点、时段光线、在场、服装、站位：** 同第 1 场。\n[画面：江澈拿起手机。]\n【衔接→下一章】切前：江澈看手机；方式：跳时；切后：次日清晨；声音：铃声起' + CN;
   assert.deepEqual(SG.checkScriptDraft(good, NOVEL), [], '有节拍表、场头锁定（含合并写法「地点、…站位：同第 1 场」）、场间和章末都有【衔接】、数字两种写法、「她说」说别人、有画面行都不报');
   const END = '\n【衔接→下一章】方式：跳时' + CN;
   const runs = SG.checkScriptDraft('## 本章节拍表\n' + NT + '## 【第1场｜夜｜家】\n' + LOCK + '[画面：江澈躺着。]\n江澈（OS）：一。\n江澈（OS）：二。\n江澈（OS）：三。' + END, '');
-  assert.deepEqual(runs.map((x) => x.code), ['OS_RUN', 'OS_PER_SCENE', 'OS_TOTAL'], '同一场连续 3 句心声（R-009 起也报每场超 1 句、全章多于场数）');
+  assert.deepEqual(runs.map((x) => x.code), ['OS_RUN', 'OS_PER_SCENE'], '同一场连续 3 句心声（R-009：报每场超 1 句；全章 3 句未超上限）');
   const longPic = SG.checkScriptDraft('## 本章节拍表\n' + NT + '## 【第1场｜夜｜家】\n' + LOCK + '[画面：江澈推门进屋，把包扔在沙发上，弯腰换鞋，抬头看见桌上的外卖盒，愣了一下。]' + END, '');
   assert.deepEqual(longPic.map((x) => x.code), ['PICTURE_LONG'], '一条画面行塞了多个动作');
   assert.deepEqual(SG.checkScriptDraft('## 本章节拍表\n' + NT + '## 【第1场｜夜｜家】\n**场头锁定**\n- **地点：** 家\n- **在场：** 江澈\n- **服装：** 睡衣\n[画面：躺着。]' + END, '').map((x) => x.detail.replace(/^.*：/, '')), ['场头锁定缺 站位']);
@@ -47,7 +47,7 @@ test('checkScriptDraft：旁白多 / 旁白长 / 没有 [画面：] / 心声第�
   const multi = SG.checkScriptDraft('## 本章节拍表\n## 【第1场｜夜｜家】\n' + LOCK + '[画面：躺着。]\n【衔接→第2场】\n切前：躺着\n方式：承接\n## 【第2场｜夜｜家】\n' + LOCK2 + '[画面：坐起。]' + END, '');
   assert.match(multi.map((x) => x.detail).join(), /衔接写成了多行/);
   assert.deepEqual(SG.checkScriptDraft('## 本章节拍表\n## 【第1场｜夜｜家】\n' + LOCK + '[画面：躺着。]\n【衔接→下一章】方式：跳时', '').map((x) => x.code), ['NO_CONVERSION_NOTE']);
-  assert.deepEqual(SG.checkScriptDraft('## 本章节拍表\n' + NT + '## 【第1场｜夜｜家】\n' + LOCK + '[画面：江澈躺着。]\n江澈（OS）：一。\n【表演说明：这里声音放轻，眼睛一直看着天花板，不要转头，也不要动手，保持三秒后再接下一句。】\n江澈（OS）：二。' + END, '').map((x) => x.code), ['OS_PER_SCENE', 'OS_TOTAL'], '表演说明行不算画面行、不打断也不算心声（不报 NO_PICTURE_LINE、OS_RUN；两句心声按 R-009 报每场超 1 句）');
+  assert.deepEqual(SG.checkScriptDraft('## 本章节拍表\n' + NT + '## 【第1场｜夜｜家】\n' + LOCK + '[画面：江澈躺着。]\n江澈（OS）：一。\n【表演说明：这里声音放轻，眼睛一直看着天花板，不要转头，也不要动手，保持三秒后再接下一句。】\n江澈（OS）：二。' + END, '').map((x) => x.code), ['OS_PER_SCENE'], '表演说明行不算画面行、不打断也不算心声（不报 NO_PICTURE_LINE、OS_RUN；两句心声按 R-009 报每场超 1 句）');
   assert.deepEqual(SG.checkScriptDraft('## 本章节拍表\n' + NT + '## 【第1场｜夜｜家】\n' + LOCK + '[画面：江澈站在窗边看着楼下的车流慢慢散开。]' + END, '').map((x) => x.code), [], '两个逗号以内、80 字以内不报');
 });
 
@@ -66,6 +66,9 @@ test('get_chapter：本章还没剧本、规则没读完 → 不给原著正文�
   const rm = JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: ch.title }));
   assert.equal(rm.novel, ''); assert.match(rm.novel_withheld, /叙述转换方法/);
   await tools.runTool(ctx, 'skill_reference', { name: 'adapt-rules', ref: '叙述转换方法.md' });
+  const rp = JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: ch.title }));
+  assert.equal(rp.novel, ''); assert.match(rp.novel_withheld, /心理戏呈现手法/);
+  await tools.runTool(ctx, 'skill_reference', { name: 'adapt-rules', ref: '心理戏呈现手法.md' });
   const r2 = JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: ch.title }));
   const switchesOn = Object.values(core.Projects.get(p.id) ? (await import('../lib/shared/index.js')).expressionSwitchValues(core.Projects.get(p.id)) : {}).some(Boolean);
   if (switchesOn) {
@@ -103,6 +106,7 @@ test('一章一个写剧本回合：本任务存过一章剧本后，下一章�
   SG.noteSkillServed(ctx, 'adapt-rules'); SG.noteSkillServed(ctx, 'sd-storyboard-engine'); SG.noteSkillLinesServed(ctx, 'adapt-rules', ['H2']);
   await tools.runTool(ctx, 'skill_reference', { name: 'adapt-rules', ref: '剧本样稿.md' });
   await tools.runTool(ctx, 'skill_reference', { name: 'adapt-rules', ref: '叙述转换方法.md' });
+  await tools.runTool(ctx, 'skill_reference', { name: 'adapt-rules', ref: '心理戏呈现手法.md' });
   assert.equal(JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: c1.title })).novel, NOVEL);
   await new Promise((r) => setTimeout(r, 5));
   await tools.runTool(ctx, 'set_chapter_script', { chapter: c1.title, script: '## 【第1场｜上午｜办公室】\n[画面：x。]' });
@@ -135,7 +139,7 @@ test('只写剧本工具集：带读地点表和戏份说明（服装锁定照�
   assert.match(SW.buildScriptWriteAgentPrompt({ project: { name: 'x' }, chapter: '第2章' }), /get_scene_note[\s\S]*上一章/);
 });
 
-test('R-009 心声：每场超过 1 句报 OS_PER_SCENE，全章多于场数报 OS_TOTAL；心里的引号话不算漏台词', async () => {
+test('R-009 心声：每场超过 1 句报 OS_PER_SCENE，全章超过 3 句报 OS_TOTAL；心里的引号话不算漏台词', async () => {
   const { checkScriptDraft } = await import('../lib/agent/stage-guards.js');
   const script = ['本章节拍表', '【第1场｜上午｜办公室】', '[画面：他坐着。]', '江澈（OS）：这是真的吗？', '[画面：他抬头。]', '江澈（OS）：先别声张。', '【第2场｜上午｜走廊】', '[画面：他走。]', '江澈：喂。'].join('\n');
   const novel = '江澈心想：“这系统到底是真的还是假的？”他拿起电话：“喂，宝宝！”';
@@ -143,7 +147,7 @@ test('R-009 心声：每场超过 1 句报 OS_PER_SCENE，全章多于场数报 
   assert.ok(out.some((x) => x.code === 'OS_PER_SCENE' && /心声 2 句/.test(x.detail)));
   const miss = out.find((x) => x.code === 'NOVEL_LINE_MISSING');
   assert.ok(!miss || !/这系统到底/.test(miss.detail), '心里的引号话不要求照搬');
-  const out2 = checkScriptDraft(script.replace('江澈：喂。', '江澈（OS）：完了。'), novel);
+  const out2 = checkScriptDraft(script.replace('江澈：喂。', ['江澈（OS）：完了。', '江澈（OS）：走吧。'].join('\n')), novel);
   assert.ok(out2.some((x) => x.code === 'OS_TOTAL'));
 });
 
@@ -153,7 +157,7 @@ test('S-025 必见落镜、R-009 心声占比：分镜存盘提示', async () =>
   const shots = [{ idx: 1, duration: 10, visual: '插入特写：手机短信「到账 二百三十万」', dialogue: '江澈（OS）：这下发财了，我真的发财了，谁能想到啊，这么多钱。' }, { idx: 2, duration: 5, visual: '江澈放下手机', dialogue: '' }];
   const n = storyboardScriptNotes(script, shots);
   assert.ok(n.some((x) => /彩页背面/.test(x)) && !n.some((x) => /到账/.test(x)));
-  assert.ok(n.some((x) => /超过 10%/.test(x)));
+  assert.ok(n.some((x) => /超过 5%/.test(x)));
 });
 
 test('R-005 节拍表缺「原著画面要素」栏报 BEAT_NO_VISUALS', async () => {
@@ -191,4 +195,16 @@ test('第三批：增补超两处、心声复述画面、静止空镜、有台�
   assert.ok(codes.includes('ADDITION_MANY')); assert.ok(codes.includes('OS_REPEATS_PICTURE'));
   const n = storyboardContinuityNotes('', [{ idx: 1, duration: 8, visual: '空荡的走廊', sub_shots: '', dialogue: '' }, { idx: 2, duration: 4, visual: '小孟走过来', dialogue: '小孟：江哥早。' }], [{ id: 'c', name: '江澈', category: 'character' }]).join('\n');
   assert.match(n, /第1镜 8 秒没有人声/); assert.match(n, /小孟/);
+});
+
+test('R-009（12-04 对照片）：单句心声超过 15 字报 OS_LONG；心声字数超过全章台词 5% 报 OS_RATIO；低声自语不算心声', async () => {
+  const { checkScriptDraft } = await import('../lib/agent/stage-guards.js');
+  const talk = '韩志成：' + '你这个方案到底还要拖到什么时候才能交给我啊'.repeat(10);
+  const NL = String.fromCharCode(10);
+  const s1 = ['本章节拍表', '【第1场｜上午｜办公室】', '[画面：他坐着。]', talk, '江澈（OS）：这到底是真的还是假的，我得先想办法确认一下才行。'].join(NL);
+  const c1 = checkScriptDraft(s1, '').map((x) => x.code);
+  assert.ok(c1.includes('OS_LONG') && c1.includes('OS_RATIO'), c1.join(','));
+  const s2 = ['本章节拍表', '【第1场｜上午｜办公室】', '[画面：他坐着。]', talk, '江澈（低声自语）：这到底是真的还是假的，我得先想办法确认一下才行。'].join(NL);
+  const c2 = checkScriptDraft(s2, '').map((x) => x.code);
+  assert.ok(!c2.some((c) => /^OS_/.test(c)), c2.join(','));
 });
