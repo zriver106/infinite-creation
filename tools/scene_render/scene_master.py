@@ -2,7 +2,7 @@
 # 四张无标注无边框结构图（给 am 当底图做美术加工）+ 四张标注图（编号、坐标、北向、比例尺、地面线、175cm 比例人，给人核）。
 # 三张立面统一比例尺和地面基准线；左右视图各自投影，不翻转；立面隐去靠观察方向那面墙。纯 PIL + numpy。
 # 用法：python scene_master.py 母本.json 输出目录
-import json, math, sys, os
+import json, math, sys, os, re
 from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scene_struct import Cam, raster, box, font, label, arrow
@@ -22,6 +22,22 @@ C = {
 # 材质底色模式（SM_MATERIAL=1，总导 11-28 方案①）：不用红椅面 / 深红椅背 / 蓝屏幕这些标记色，改成接近真实材质的底色，
 # 给低重绘幅度的图生图当底图——底色本身像真东西，结构靠底图锁住。椅子按母本 color（fabric / black / blue_seat）上色。
 MATERIAL = os.environ.get('SM_MATERIAL') == '1'
+# 空壳（SM_SHELL=1，12-05 投影法 B 版）：只留墙、地、顶、门窗、玻璃隔断、灯和建筑件（柱、台阶、铺地、地台…），家具和陈设全去掉。
+# 锚点用「照片级空房间」：白模里的方块家具会把画面带成积木感（站位 L01 空壳试点）
+SHELL = os.environ.get('SM_SHELL') == '1'
+ARCH_RE = re.compile('柱|墙|台阶|铺地|地台|平台|楼梯|扶梯|幕墙|窗台|门槛|梁|地面|路面|人行道|马路|坡道')
+
+
+def is_arch(it):
+    # 母本可标 arch:true/false；没标的按名字和「人能站上去的低而大」判断
+    if it.get('arch') is True: return True
+    if it.get('arch') is False: return False
+    if ARCH_RE.search(str(it.get('name', ''))): return True
+    b = it.get('box')
+    if isinstance(b, list) and len(b) >= 6:
+        z1 = max(b[2], b[5]); area = abs(b[3] - b[0]) * abs(b[4] - b[1])
+        if z1 <= 0.4 and area >= 4: return True
+    return False
 REAR = (85, 85, 90)
 if MATERIAL:
     C.update({'screen': (30, 34, 42), 'seat': (60, 60, 62), 'backrest': (45, 45, 48)})
@@ -98,7 +114,7 @@ def build(M, skip_wall=None, ceiling=False):
         dx0, dx1 = of['door']['x0'], of['door']['x1']
         f += box(dx1, of['y1'] - t, 0, of['x1'], of['y1'], of['h'], g)
         f += box(dx0, of['y1'] - t, 2.1, dx1, of['y1'], of['h'], g)                       # 门洞上方横档
-        for it in of['furniture']:
+        for it in ([] if SHELL else of['furniture']):
             if it['id'] == 'OFF-DESK':
                 hw, hd = (it['d'] / 2, it['w'] / 2) if it['yaw'] in (90, 270) else (it['w'] / 2, it['d'] / 2)
                 f += box(it['x'] - hw, it['y'] - hd, 0, it['x'] + hw, it['y'] + hd, it['h'], {'side': C['dark_wood'], 'top': C['dark_wood']})
@@ -108,7 +124,7 @@ def build(M, skip_wall=None, ceiling=False):
                 f += box(x + 0.22, y - 0.3, 0.52, x + 0.3, y + 0.3, 1.25, {'side': C['backrest'], 'top': C['backrest'], 'e': REAR or C['backrest']})   # 面朝西，椅背在东，背面朝东深灰
     # 工位
     ws = M.get('workstations') or {'rows': [], 'cols': [], 'desk': {'partition_h': 1.15}}; ds = ws['desk']; t = 0.04; ph = ds['partition_h']; t0 = 0.05
-    for r in ws['rows']:
+    for r in ([] if SHELL else ws['rows']):
         yc = r['y']; yn, ys = yc + ds['d'] / 2, yc - ds['d'] / 2
         for c in ws['cols']:
             xw, xe = c['x'] - ds['w'] / 2, c['x'] + ds['w'] / 2
@@ -171,6 +187,7 @@ def build_items(M, view=None):
     f = []
     rounds = round_groups(M)
     for it in M.get('items', []):
+        if SHELL and not is_arch(it): continue
         if ROUND_APPROX in it.get('name', '') and it.get('name', '').replace(ROUND_APPROX, '') in rounds: continue   # 圆的近似块不画，主件画成圆柱
         if view and view in it.get('hide_from', []): continue
         # 立面剖切（站位/审图 11-28：L07 左视图西墙花架挡住全屋）：拆掉的那面墙上贴墙放、沿墙通长（>40% 墙长）的高物件（≥1.2 m）跟墙一起剖掉；矮的（窗台、低台）照画

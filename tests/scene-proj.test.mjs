@@ -91,7 +91,7 @@ test('runSceneMv 投影法：先出锚点待验收；没验收锚点时机位图
   const deps = { runPy, projOne, ensurePalette: async () => ({}), ensureFeaturesEn: async () => ({}), planRig: async () => {} };
   const ctx = { projectId: pid, cfg: {}, report: () => {}, isAborted: () => false };
   // 第一轮：两张锚点，第二张从第一张投影
-  const r1 = await AG.runSceneMv(ctx, 'X-室', { shotIds: [], anchors: [{ pos: [2, 1], yaw: 0 }, { pos: [10, 9], yaw: 200 }], deps });
+  const r1 = await AG.runSceneMv(ctx, 'X-室', { anchorMode: 'proj', shotIds: [], anchors: [{ pos: [2, 1], yaw: 0 }, { pos: [10, 9], yaw: 200 }], deps });
   assert.equal(r1.method, 'proj'); assert.equal(r1.anchors.length, 2); assert.ok(r1.anchors.every((a) => a.pending_site_check));
   assert.deepEqual(calls.map((c) => c.anchors), [[], ['A_1']]);
   assert.equal(r1.overviews.every((o) => !o.ok), true);   // 投影法不出总图
@@ -102,12 +102,12 @@ test('runSceneMv 投影法：先出锚点待验收；没验收锚点时机位图
   core.Shots.setRigFields(shot.id, { camera_rig: { scene_id: 'X-室', first: { pos: [6, 2], eye: 1.5, yaw: 0, pitch: 0, lens_mm: 28 }, people: [] } });
   calls.length = 0;
   // 明说要投影法：报「要补锚点」
-  const r2 = await AG.runSceneMv(ctx, 'X-室', { shotIds: [shot.id], plan: false, method: 'proj', deps });
+  const r2 = await AG.runSceneMv(ctx, 'X-室', { shotIds: [shot.id], plan: false, method: 'proj', anchorMode: 'proj', deps });
   assert.equal(r2.need_anchor.length, 1); assert.equal(r2.shots[0].ok, false);
   // 站位验收两张锚点后：机位图从两张锚点投影，审过即验收（site_ok）
   SM.setSiteCheck(pid, 'X-室', [{ id: 'A_1', ok: true }, { id: 'A_2', ok: true }]);
   calls.length = 0;
-  const r3 = await AG.runSceneMv(ctx, 'X-室', { shotIds: [shot.id], plan: false, deps });
+  const r3 = await AG.runSceneMv(ctx, 'X-室', { shotIds: [shot.id], plan: false, anchorMode: 'proj', deps });
   assert.deepEqual(calls[0].anchors.sort(), ['A_1', 'A_2']);
   assert.equal(r3.shots[0].ok, true);
   const e = SM.loadAccepted(pid, 'X-室').shots[shot.id];
