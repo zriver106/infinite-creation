@@ -163,3 +163,23 @@ test('R-005 节拍表缺「原著画面要素」栏报 BEAT_NO_VISUALS', async (
   const good = checkScriptDraft('## 本章节拍表\n| 1 | 叮 | 系统响 | 好奇 | 瞳孔一缩 |\n## 【第1场｜上午｜办公室】\n[画面：a]', '');
   assert.ok(!good.some((x) => x.code === 'BEAT_NO_VISUALS'));
 });
+
+test('第二批分镜提示：同场换服装没写换装、同场换场景状态图、道具两次没立资产、长台词一段、心声镜不动', async () => {
+  const { storyboardContinuityNotes } = await import('../lib/agent/stage-guards.js');
+  const assets = [{ id: 'c1', name: '江澈', category: 'character' }, { id: 'k1', name: '江澈·T恤', category: 'costume', parent_id: 'c1' }, { id: 'k2', name: '江澈·衬衫', category: 'costume', parent_id: 'c1' },
+    { id: 's1', name: '客厅', category: 'scene' }, { id: 's2', name: '客厅·黄昏', category: 'scene', parent_id: 's1' }];
+  const script = '【第1场｜上午｜客厅】\n- 道具：江澈手里一块金砖、桌上彩页';
+  const long = '江澈：' + '这件事我想了很久还是要说清楚'.repeat(4);
+  const shots = [
+    { idx: 1, scene_name: '【第1场｜上午｜客厅】', costume_ids: ['k1'], scene_ids: ['s1'], visual: '江澈拿起金砖', sub_shots: '0-5秒：拿起', dialogue: long },
+    { idx: 2, scene_name: '【第1场｜上午｜客厅】', costume_ids: ['k2'], scene_ids: ['s2'], visual: '金砖放在桌上', sub_shots: '', dialogue: '江澈（OS）：真沉。' },
+  ];
+  const n = storyboardContinuityNotes(script, shots, assets).join('\n');
+  assert.match(n, /服装从「江澈·T恤」换成「江澈·衬衫」/);
+  assert.match(n, /换了场景图/);
+  assert.match(n, /金砖/);
+  assert.match(n, /第1镜入画台词约/);
+  assert.match(n, /第2镜是心声镜/);
+  const quiet = storyboardContinuityNotes(script, [{ ...shots[0], dialogue: '' }, { ...shots[1], costume_ids: ['k1'], scene_ids: ['s1'], visual: '他换上衬衫，金砖放在桌上，镜头推近', dialogue: '' }], [...assets, { id: 'p', name: '金砖', category: 'prop' }]);
+  assert.equal(quiet.length, 0, quiet.join('|'));
+});
