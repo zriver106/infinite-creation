@@ -404,3 +404,16 @@ test('派单展开「见「X」」引用的资产描述；UI 母版逐字写【�
   // 要求里顺带提到光幕的人物不算 UI
   assert.equal(W.isUiRow({ name: '江澈', requirement: '看着光幕' }), false);
 });
+
+test('手机屏幕类 UI 母版用竖版 9:16 画布（派单写明、H3 文生图竖版）；光幕不算（站位 12-04）', async () => {
+  assert.equal(W.isPhoneUiRow({ name: '江澈的手机·屏幕·付款成功·正视UI母版' }), true);
+  assert.equal(W.isPhoneUiRow({ name: '系统·光幕A版' }), false);
+  const t = W.buildDispatchText({ name: '江澈的手机·屏幕·付款成功·正视UI母版', requirement: '【付款成功】【398.00】' }, { step: 'main', round: 1, outFile: 'o.png', kind: 'prop' });
+  assert.match(t, /竖版 9:16/);
+  const H = await import('../lib/core/h3-thread.js');
+  let wf = null;
+  const fakeGen = async (_cfg, w) => { wf = w; return { outputs: [] }; };
+  await assert.rejects(() => H.h3Render({ text: t, outFile: path.join(tmp, 'x.png'), images: [], kind: 'prop', portrait: true }, { chat: async () => ({ content: 'a phone screen' }), generateTask: fakeGen, cfg: {} }), /没有产出图片/);
+  const sizes = Object.values(wf || {}).map((n) => n && n.inputs).filter((i) => i && i.width && i.height);
+  assert.ok(sizes.some((i) => i.width === 768 && i.height === 1344), JSON.stringify(sizes).slice(0, 200));
+});
