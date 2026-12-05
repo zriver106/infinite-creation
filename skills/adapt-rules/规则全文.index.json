@@ -1,12 +1,12 @@
 {
  "skill": "adapt-rules",
  "set": "改编（原著→剧本、分镜）",
- "version": "rules-bd351f5f92",
+ "version": "rules-4971362e55",
  "file": "规则全文.md",
- "file_md5": "C2D46B15AB845DBC3DBC0F58BF6E92AC",
- "total_lines": 729,
- "base_end_line": 631,
- "base_chars": 38996,
+ "file_md5": "D26DCDDDEEDC82B41BC2CEBC3C69D38A",
+ "total_lines": 730,
+ "base_end_line": 632,
+ "base_chars": 38993,
  "base_budget_chars": 40000,
  "budget_chars": 92000,
  "budget_mode": "total",
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 940,
-   "checksum": "1921F97F"
+   "checksum": "6369DCC6"
   },
   {
    "id": "A",
@@ -77,19 +77,19 @@
    "title": "J 资产与逐镜绑定（每章写分镜必读）",
    "tier": "base",
    "start": 528,
-   "end": 630,
+   "end": 631,
    "when": [
     "always"
    ],
-   "chars": 6312,
-   "checksum": "8DE06D75"
+   "chars": 6309,
+   "checksum": "9D9E5513"
   },
   {
    "id": "H2",
    "title": "H2 表现手段（Q 版、特效、谐音；冷门）",
    "tier": "volume",
-   "start": 635,
-   "end": 659,
+   "start": 636,
+   "end": 660,
    "when": [
     "expression"
    ],
@@ -100,8 +100,8 @@
    "id": "J2",
    "title": "J2 资产制作（资产分析、派图、审图时读）",
    "tier": "volume",
-   "start": 661,
-   "end": 729,
+   "start": 662,
+   "end": 730,
    "when": [
     "asset"
    ],
