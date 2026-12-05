@@ -1,5 +1,6 @@
 // SwotAtmk/infinite-creation · 开源地址 https://github.com/SwotAtmk/infinite-creation
 import { NextResponse } from 'next/server';
+import { newerUnselected, newerUnselectedText } from '@/lib/core/newer-candidate.js';
 import fs from 'node:fs';
 import { Shots, ShotVideos, Projects, Chapters, Assets, resolveProjectPath, slugify, uid, mergeVideos, resolveSubtitles, deliverChapterExport, chapterMusicForMerge, logSubmitRequest } from '@/lib/core/index.js';
 import { assemblyInputsFor } from '@/lib/core/lead-in.js';
@@ -89,6 +90,7 @@ export async function POST(req, { params }) {
         if (leadStale.length) emit({ phase: '承接过期', detail: staleLeadInText(leadStale) });
         if (gateRes.pendingChapters.length) emit({ phase: '待补镜', detail: pendingChaptersText(gateRes.pendingChapters) });
         if (gateRes.warnings.length) emit({ phase: '台词门提醒', detail: assembleGateWarnText(gateRes.warnings) });
+        { const nu = newerUnselected(done); if (nu.length) emit({ phase: '选用提醒', detail: newerUnselectedText(nu) }); }
         emit({ phase: '合并', detail: '合成成片' + (subtitles ? '（烧录字幕）' : '') });
         await mergeVideos(inputs, resolveProjectPath(id, outRel), { music, subtitles });
         if (subtitles) {
