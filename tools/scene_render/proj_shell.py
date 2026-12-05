@@ -1,0 +1,123 @@
+# 投影壳（12-05 场景图改投影法，总导定 d）：把已验收锚点图按白模几何投影到目标机位，
+# 墙、地、顶这层「壳」直接取锚点像素（各机位同一份外观，按原理一致）；家具和锚点没拍到的地方留给模型重画。
+# 用法：python proj_shell.py 任务.json
+#   任务.json：{ "W":1280, "H":720, "room":{x0,y0,x1,y1,h}, "exterior":false,
+#               "target": { "cam":{pos,eye,yaw,pitch,lens_mm}, "z":"深度_米.png", "white":"白模.png" },
+#               "anchors": [ { "id":"A_1", "cam":{...}, "z":"…_z.png", "img":"…png" } ],
+#               "out_init":"起图.png", "out_mask":"遮罩.png", "erode":5 }
+# 输出（stdout 一行 JSON）：{ ok, shell_share, shell_covered, uncovered_shell, walls_uncovered:[...], kept }
+#   起图：壳像素取投影；其余取白模去色（中性灰，玻璃这类深色材质不再把颜色带进重画，12-05 蓝墙）
+#   遮罩：白 = 要重画（家具 + 锚点没拍到的地方），黑 = 保留投影
+import json, math, sys
+import numpy as np
+import cv2
+
+ZMAX = 50.0
+
+
+def imread(p, flags=cv2.IMREAD_COLOR):
+    a = np.fromfile(p, np.uint8)
+    return cv2.imdecode(a, flags)
+
+
+def imwrite(p, img):
+    ok, buf = cv2.imencode('.png', img)
+    if not ok: raise RuntimeError('写不出 ' + p)
+    buf.tofile(p)
+
+
+def R_of(c):
+    a = math.radians(90 + float(c.get('pitch', 0) or 0)); g = math.radians(-float(c.get('yaw', 0) or 0)); r = math.radians(-float(c.get('roll', 0) or 0))
+    Rx = np.array([[1, 0, 0], [0, math.cos(a), -math.sin(a)], [0, math.sin(a), math.cos(a)]])
+    Rz = np.array([[math.cos(g), -math.sin(g), 0], [math.sin(g), math.cos(g), 0], [0, 0, 1]])
+    Rr = np.array([[math.cos(r), -math.sin(r), 0], [math.sin(r), math.cos(r), 0], [0, 0, 1]])
+    return Rz @ Rx @ Rr
+
+
+def C_of(c): return np.array([float(c['pos'][0]), float(c['pos'][1]), float(c.get('eye', 1.5))])
+
+
+def load_z(p, W, H):
+    z = imread(p, cv2.IMREAD_UNCHANGED)
+    if z is None: raise RuntimeError('深度图读不出：' + p)
+    if z.ndim == 3: z = z[..., 0]
+    z = cv2.resize(z, (W, H), interpolation=cv2.INTER_NEAREST).astype(np.float32) / 65535.0 * ZMAX
+    z[z >= ZMAX - 0.05] = 1e4
+    return z
+
+
+def world_of(cam, z, W, H):
+    f = float(cam.get('lens_mm', 28)) / 36.0 * W
+    uu, vv = np.meshgrid(np.arange(W) + 0.5, np.arange(H) + 0.5)
+    P = np.stack([(uu - W / 2) / f * z, -(vv - H / 2) / f * z, -z], -1).reshape(-1, 3)
+    return (R_of(cam) @ P.T).T + C_of(cam), (z < 1e3).reshape(-1)
+
+
+def project(Wp, cam, W, H):
+    f = float(cam.get('lens_mm', 28)) / 36.0 * W
+    Pc = (R_of(cam).T @ (Wp - C_of(cam)).T).T
+    za = -Pc[:, 2]
+    with np.errstate(divide='ignore', invalid='ignore'):
+        u = Pc[:, 0] / za * f + W / 2; v = -Pc[:, 1] / za * f + H / 2
+    return u, v, za
+
+
+def shell_mask(Wp, room, e=0.06):
+    x, y, z = Wp[:, 0], Wp[:, 1], Wp[:, 2]
+    h = float(room.get('h', 3.0))
+    return (np.abs(x - room['x0']) < e) | (np.abs(x - room['x1']) < e) | (np.abs(y - room['y0']) < e) | (np.abs(y - room['y1']) < e) | (z < e) | (np.abs(z - h) < e)
+
+
+def which_walls(Wp, room, e=0.06):
+    names = []
+    x, y, z = Wp[:, 0], Wp[:, 1], Wp[:, 2]; h = float(room.get('h', 3.0))
+    for name, m in (('西墙', np.abs(x - room['x0']) < e), ('东墙', np.abs(x - room['x1']) < e), ('南墙', np.abs(y - room['y0']) < e),
+                    ('北墙', np.abs(y - room['y1']) < e), ('地面', z < e), ('吊顶', np.abs(z - h) < e)):
+        if m.sum() > 0: names.append((name, int(m.sum())))
+    return [n for n, _ in sorted(names, key=lambda t: -t[1])]
+
+
+def run(job):
+    W, H = int(job.get('W', 1280)), int(job.get('H', 720))
+    t = job['target']; room = job.get('room') or {}
+    zt = load_z(t['z'], W, H)
+    Wp, valid = world_of(t['cam'], zt, W, H)
+    white = imread(t['white']); white = cv2.resize(white, (W, H))
+    gray = cv2.cvtColor(cv2.cvtColor(white, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
+    init = gray.copy()
+    sm = (shell_mask(Wp, room) & valid) if (room and not job.get('exterior')) else np.zeros(H * W, bool)
+    filled = np.zeros(H * W, bool); out = np.zeros((H * W, 3), np.float32)
+    ct = t['cam']
+    def score(a):
+        ca = a['cam']; d = float(np.linalg.norm(C_of(ca) - C_of(ct))); dy = abs(((float(ca.get('yaw', 0)) - float(ct.get('yaw', 0))) + 180) % 360 - 180)
+        return d + dy / 30.0
+    for a in sorted(job.get('anchors') or [], key=score):
+        za_img = load_z(a['z'], W, H); im = imread(a['img'])
+        if im is None: continue
+        im = cv2.resize(im, (W, H), interpolation=cv2.INTER_AREA).astype(np.float32)
+        u, v, za = project(Wp, a['cam'], W, H)
+        ok = sm & ~filled & (za > 0.05) & (u >= 0) & (u < W - 1) & (v >= 0) & (v < H - 1)
+        ui = np.clip(u, 0, W - 1).astype(int); vi = np.clip(v, 0, H - 1).astype(int)
+        ok &= np.abs(za_img[vi, ui] - za) < (0.02 * za + 0.04)
+        idx = np.where(ok)[0]
+        if not len(idx): continue
+        uf = u[idx]; vf = v[idx]; x0 = np.floor(uf).astype(int); y0 = np.floor(vf).astype(int)
+        ax = (uf - x0)[:, None]; ay = (vf - y0)[:, None]; x1 = np.minimum(x0 + 1, W - 1); y1 = np.minimum(y0 + 1, H - 1)
+        out[idx] = im[y0, x0] * (1 - ax) * (1 - ay) + im[y0, x1] * ax * (1 - ay) + im[y1, x0] * (1 - ax) * ay + im[y1, x1] * ax * ay
+        filled[idx] = True
+    keep = filled.reshape(H, W)
+    k = int(job.get('erode', 5))
+    if k > 1: keep = cv2.erode(keep.astype(np.uint8), np.ones((k, k), np.uint8)).astype(bool)
+    init[keep] = out.reshape(H, W, 3).astype(np.uint8)[keep]
+    imwrite(job['out_init'], init)
+    imwrite(job['out_mask'], (~keep).astype(np.uint8) * 255)
+    shell = sm.reshape(H, W)
+    unc = shell & ~filled.reshape(H, W)
+    walls = which_walls(Wp[unc.reshape(-1)], room) if unc.any() and room else []
+    return {'ok': True, 'shell_share': round(float(shell.mean()), 4), 'shell_covered': round(float((shell & filled.reshape(H, W)).sum() / max(1, shell.sum())), 4),
+            'uncovered_shell': round(float(unc.mean()), 4), 'walls_uncovered': walls, 'kept': round(float(keep.mean()), 4)}
+
+
+if __name__ == '__main__':
+    job = json.load(open(sys.argv[1], encoding='utf-8-sig'))
+    print(json.dumps(run(job), ensure_ascii=False))

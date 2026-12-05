@@ -384,9 +384,9 @@ test('锚定视角（views）：只给 views 不跑镜，走白模→出图→�
     review: async () => ({ verdict, failed: verdict === 'pass' ? [] : ['structure'], items: [] }), ensurePalette: async () => ({}), ensureFeaturesEn: async () => ({}), hasSiteAccepted: () => true });
   const ctx = { projectId: p.id, cfg: {}, report: () => {}, isAborted: () => false };
   const views = [{ asset_id: a.id, pos: [10, 2], yaw: 0, eye: 1.6, lens_mm: 28 }];
-  const bad = await AG.runSceneMv(ctx, 'X-厅', { shotIds: [], skipOverview: true, plan: false, views, deps: deps('fail') });
+  const bad = await AG.runSceneMv(ctx, 'X-厅', { method: 'legacy', shotIds: [], skipOverview: true, plan: false, views, deps: deps('fail') });
   assert.equal(bad.views[0].ok, false); assert.equal(core.Assets.get(a.id).image_path || '', '', '审图没过不写回');
-  const r = await AG.runSceneMv(ctx, 'X-厅', { shotIds: [], skipOverview: true, plan: false, views, deps: deps('pass') });
+  const r = await AG.runSceneMv(ctx, 'X-厅', { method: 'legacy', shotIds: [], skipOverview: true, plan: false, views, deps: deps('pass') });
   assert.equal(r.shots.length, 0, '只给 views 不跑镜');
   assert.equal(r.views.length, 1); assert.equal(r.views[0].ok, true); assert.equal(r.views[0].pending_site_check, true);
   assert.equal(core.Assets.get(a.id).image_path || '', '', '审图过了也先等站位验收，不写资产（站位 12-04）');

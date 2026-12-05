@@ -4,7 +4,7 @@
 #   几何.json：export_geometry.py 的输出。
 #   机位.json：{ "pos":[x,y], "eye":1.5, "yaw":0（罗盘角，0=北、90=东）, "pitch":-5（向下为负）, "roll":0, "lens_mm":28,
 #               "ortho": null | { "scale": 米, "view": "plan|front|left|right" }, "W":1280, "H":720 }
-# 输出：白模.png（Workbench 白模，带描边和腔体阴影）、深度.png（近白远黑）、线稿.png（黑底白线，Freestyle）。
+# 输出：白模.png（Workbench 白模，带描边和腔体阴影）、深度.png（近白远黑）、深度_米.png（16 位，Z/50 米，投影用）、线稿.png（黑底白线，Freestyle）。
 import bpy, bmesh, json, math, os, sys
 from mathutils import Matrix, Vector, Euler
 
@@ -133,6 +133,27 @@ vl = scene.view_layers[0]; vl.material_override = dm
 for o in scene.objects:   # 深度图里玻璃按实面算
     pass
 scene.render.filepath = os.path.join(out, '深度.png'); bpy.ops.render.render(write_still=True)
+
+# —— ②b 米制深度（投影壳用，12-05 场景图改投影法）：相机 Z 深度 / 50 米，16 位灰度、不做色彩变换；50 米以外当没有 ——
+if not ortho:
+    zm = bpy.data.materials.new('zmetric'); zm.use_nodes = True; zt = zm.node_tree; zt.nodes.clear()
+    zc = zt.nodes.new('ShaderNodeCameraData'); zd = zt.nodes.new('ShaderNodeMath'); zd.operation = 'DIVIDE'; zd.inputs[1].default_value = 50.0
+    ze = zt.nodes.new('ShaderNodeEmission'); zo = zt.nodes.new('ShaderNodeOutputMaterial')
+    zt.links.new(zc.outputs['View Z Depth'], zd.inputs[0]); zt.links.new(zd.outputs[0], ze.inputs['Color']); zt.links.new(ze.outputs['Emission'], zo.inputs['Surface'])
+    vl.material_override = zm; scene.world.color = (1, 1, 1)
+    _vt = scene.view_settings.view_transform; _ff = scene.render.image_settings.file_format
+    try: scene.view_settings.view_transform = 'Raw'
+    except Exception: pass
+    try: scene.display_settings.display_device = 'None'
+    except Exception: pass
+    scene.render.image_settings.color_mode = 'BW'; scene.render.image_settings.color_depth = '16'
+    scene.render.filepath = os.path.join(out, '深度_米.png'); bpy.ops.render.render(write_still=True)
+    scene.render.image_settings.color_depth = '8'; scene.render.image_settings.color_mode = 'RGB'
+    try: scene.display_settings.display_device = 'sRGB'
+    except Exception: pass
+    try: scene.view_settings.view_transform = _vt
+    except Exception: pass
+    scene.world.color = (0, 0, 0)
 
 # —— ③ 线稿：EEVEE 全黑覆盖材质 + Freestyle 白线 ——
 bm_ = bpy.data.materials.new('black'); bm_.use_nodes = True; n2 = bm_.node_tree; n2.nodes.clear()

@@ -44,14 +44,16 @@ export async function POST(req, { params }) {
       let rerun = null;
       if (r.rejected.length) {
         if (j) return NextResponse.json({ ...r, rerun: null, note: '这个地点的多视角正在跑，退回的等它跑完再重提' });
-        const shotIds = r.rejected.filter((x) => x.id !== 'overview' && x.kind !== 'view').map((x) => x.id);
+        const shotIds = r.rejected.filter((x) => x.id !== 'overview' && x.kind !== 'view' && x.kind !== 'anchor' && x.id !== 'furniture_ref').map((x) => x.id);
+        // 投影法锚点退回：按原机位、带意见重出（重出后又回到待验收）
+        const anchors = r.rejected.filter((x) => x.kind === 'anchor' && x.cam && Array.isArray(x.cam.pos)).map((x) => ({ id: x.id, ...x.cam }));
         // 锚定视角退回：资产已恢复原图，按原机位带着意见重出，重出后又回到待验收
         const views = r.rejected.filter((x) => x.kind === 'view' && x.cam && Array.isArray(x.cam.pos)).map((x) => ({ asset_id: x.asset_id, ...x.cam }));
         const notes = Object.fromEntries(r.rejected.map((x) => [x.id, x.note]));
         // 「沿用某镜」：{ id, ok:false, reuse_from:<已验收的镜 id> } → 重出时直接复用那张（按焦段推进裁切），不重画（站位 12-04）
         const reuse = Object.fromEntries(body.items.filter((x) => x && x.reuse_from && x.id !== 'overview').map((x) => [String(x.id), String(x.reuse_from)]));
         const ov = r.rejected.some((x) => x.id === 'overview');
-        const { job_id, done } = startSceneMvJob(id, sceneId, loadConfig(), { shotIds, skipOverview: !ov, plan: false, notes, seedBase: 31, engine: ENGINE(body), reuse, ...(views.length ? { views } : {}) });
+        const { job_id, done } = startSceneMvJob(id, sceneId, loadConfig(), { shotIds, skipOverview: !ov, plan: false, notes, seedBase: 31, engine: ENGINE(body), reuse, ...(views.length ? { views } : {}), ...(anchors.length ? { anchors } : {}) });
         done.catch(() => {}); rerun = job_id;
       }
       return NextResponse.json({ ...r, rerun });
@@ -60,11 +62,14 @@ export async function POST(req, { params }) {
   if (j) return NextResponse.json({ error: '这个地点的多视角正在跑', job_id: j.id }, { status: 409 });
   const opts = {
     // 只出锚定视角（views）、没给 shot_ids 时不跑任何镜（站位 12-04）
-    shotIds: Array.isArray(body.shot_ids) && body.shot_ids.length ? body.shot_ids.map(String) : (Array.isArray(body.views) && body.views.length ? [] : null),
+    shotIds: Array.isArray(body.shot_ids) && body.shot_ids.length ? body.shot_ids.map(String) : ((Array.isArray(body.views) && body.views.length) || (Array.isArray(body.anchors) && body.anchors.length) ? [] : null),
     chapters: Array.isArray(body.chapters) && body.chapters.length ? body.chapters.map(String) : null,
     plan: body.plan !== false, skipOverview: body.skipOverview === true,
     engine: ENGINE(body),
     ...(Array.isArray(body.views) && body.views.length ? { views: body.views } : {}),
+    // 投影法锚点（12-05）：[{ pos, yaw, eye?, pitch?, lens_mm? }]；method：proj（默认）| legacy
+    ...(Array.isArray(body.anchors) && body.anchors.length ? { anchors: body.anchors } : {}),
+    ...(body.method ? { method: String(body.method) } : {}),
     ...(body.anchor === false ? { anchor: false } : typeof body.anchor === 'string' && body.anchor ? { anchor: body.anchor } : {}),
   };
   return withWriteContext('POST /api/projects/:id/scene-mv', async () => {

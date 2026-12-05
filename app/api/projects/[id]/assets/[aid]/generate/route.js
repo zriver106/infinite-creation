@@ -23,7 +23,7 @@ export async function POST(req, { params }) {
     const sceneId = a.params.scene_id;
     const busy = (Jobs.list(id) || []).find((j) => j.type === SCENE_MV_JOB && j.status === 'running' && j.checkpoint && j.checkpoint.scene_id === sceneId);
     if (busy) return NextResponse.json({ error: '这个地点的多视角正在跑', code: 'ALREADY_RENDERING', jobId: busy.id }, { status: 409 });
-    const opts = kind === MV_KIND.overview ? { shotIds: [], plan: false } : { shotIds: [a.params.shot_id], skipOverview: true };
+    const opts = kind === MV_KIND.overview ? { shotIds: [], plan: false, overview: true } : { shotIds: [a.params.shot_id], skipOverview: true };
     const { job_id, done } = withWriteContext('POST /api/projects/:id/assets/:aid/generate (scene-mv)', () => startSceneMvJob(id, sceneId, loadConfig(), opts));
     done.catch(() => {});
     logSubmitRequest(req, { route: 'POST /api/projects/:id/assets/:aid/generate', projectId: id, jobId: job_id });
