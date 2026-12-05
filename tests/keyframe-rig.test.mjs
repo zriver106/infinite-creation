@@ -193,3 +193,19 @@ test('角落机位斜看：墙按画面角度认侧；视场外的门不写、�
   assert.match(v, /east wall, on the left of the frame, .*has no door and no opening/);
   assert.doesNotMatch(v, /single door/);
 });
+
+test('墙面说明按窗台高写窗、玻璃墙带上门、名字带「窗」的门不当窗、金属门先认', async () => {
+  const { viewNote } = await import('../lib/agent/keyframe-rig.js');
+  const M = { room: { x0: 0, y0: 0, x1: 20, y1: 16, h: 4.5 }, openings: [
+    { id: 'WS1', name: '南墙落地玻璃·西段', side: 'south', kind: 'window', from: 0, to: 9, sill: 0, head: 4.2 },
+    { id: 'D01', name: '南出口门（玻璃平移门）', side: 'south', kind: 'glass_door', from: 9, to: 12 },
+    { id: 'WS2', name: '南墙落地玻璃·东段', side: 'south', kind: 'window', from: 12, to: 20, sill: 0, head: 4.2 },
+    { id: 'D02', name: '员工通道门（灰色金属单开门，门上小玻璃窗）', side: 'east', kind: 'door', from: 2, to: 3.5 },
+    { id: 'W3', name: '北窗', side: 'north', kind: 'window', from: 8, to: 10, sill: 0.9, head: 2.1 }] };
+  const south = viewNote(M, { pos: [10, 10], yaw: 180, lens_mm: 24 });
+  assert.match(south, /full-height glass wall[^.]*set into it a dark-framed glass door/);
+  const east = viewNote(M, { pos: [10, 8], yaw: 120, lens_mm: 24 });
+  assert.match(east, /east wall[^.]*solid metal door with a small glass pane/);
+  const north = viewNote(M, { pos: [10, 4], yaw: 0, lens_mm: 24 });
+  assert.match(north, /sill about 0\.9 m above the floor[^.]*not a floor-to-ceiling window/);
+});

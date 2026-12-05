@@ -88,10 +88,13 @@ if os.environ.get('SM_LIT') == '1' and not cam_spec.get('ortho'):
         bs = nt0.nodes.new('ShaderNodeBsdfPrincipled'); on = nt0.nodes.new('ShaderNodeOutputMaterial')
         lin = lambda c: c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4   # 母本颜色是 sRGB，BSDF 要线性值，不换会整体发白（酒红地毯成粉色）
         bs.inputs['Base Color'].default_value = (lin(r_), lin(g_), lin(b_), 1.0); bs.inputs['Roughness'].default_value = 0.55
-        if a_ < 1.0:
-            try: bs.inputs['Transmission Weight'].default_value = 0.9
+        # 窗（母本窗色 170,205,230，导出时不算玻璃）在材质光照层里也按玻璃画
+        if a_ < 1.0 or m.name.startswith('caacde6'):
+            # 玻璃画成深色带反光的玻璃（站位 12-04：原来透射 0.9，EEVEE 里几乎是白的，和白墙分不开，H3 把玻璃墙画成实墙、在实墙上加落地窗）
+            bs.inputs['Base Color'].default_value = (0.035, 0.07, 0.10, 1.0)
+            bs.inputs['Roughness'].default_value = 0.08
+            try: bs.inputs['Specular IOR Level'].default_value = 0.8
             except Exception: pass
-            bs.inputs['Roughness'].default_value = 0.05
         nt0.links.new(bs.outputs['BSDF'], on.inputs['Surface'])
     R = geo.get('room') or {}
     if R and not geo.get('exterior'):

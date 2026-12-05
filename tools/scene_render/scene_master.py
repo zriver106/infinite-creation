@@ -37,6 +37,11 @@ if MATERIAL and os.environ.get('SM_PALETTE'):
     except Exception:
         PALETTE = {}
     C.update({k: v for k, v in PALETTE.items() if k in C})
+# 门要和墙分得开（站位 12-04：门的底色接近白墙，美术加工把门画丢了）：亮度差不到 60 就把门压暗
+if MATERIAL:
+    _lum = lambda c: 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+    if abs(_lum(C['door']) - _lum(C['wall'])) < 60:
+        C['door'] = tuple(int(v * 0.5) for v in C['door'])
 
 
 def door_relief(o, X0, Y0, X1, Y1):
