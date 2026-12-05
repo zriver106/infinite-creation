@@ -89,3 +89,13 @@ test('衔接状态压过旧开关：场头残留 prev_clip22 但标了无需衔�
   assert.equal(leadInDecision({ chapter: '第1章', idx: 9, first_frame_source: 'prev_clip22', scene_ids: ['a'] }, prev).on, true);
   assert.equal(leadInDecision({ chapter: '第1章', idx: 9, first_frame_source: 'assets/x.png', cut_in: head, scene_ids: ['a'] }, prev).on, false, '用首帧图的镜不叠承接');
 });
+
+test('跨集首镜：只看上一章最后一个【衔接→下一章】的方式；条件句、说不清看本镜分镜「接第N章末帧」', async () => {
+  const { crossChapterLink } = await import('../lib/core/cut-type.js');
+  const S = (way) => '【衔接→第2场】切前：x｜方式：明确跳时，硬切｜切后：y\n…\n【衔接→下一章】切前：a｜方式：' + way + '｜切后：b｜声音：c';
+  assert.equal(crossChapterLink(S('承接（钉本章末 22 帧）'), {}).ok, true, '章内第2场的跳时不影响');
+  assert.equal(crossChapterLink(S('第2章接着这通电话就承接，跳了时间就硬切'), {}).ok, true, '条件句按默认衔接');
+  assert.equal(crossChapterLink(S('跳时硬切'), { visual: '画面' }).ok, false);
+  assert.equal(crossChapterLink(S('跳时硬切'), { visual: '接第1章末帧，江澈仍举着手机' }).ok, true, '分镜明写接上一章末帧以分镜为准');
+  assert.equal(crossChapterLink('', {}).ok, true, '没写按默认');
+});
