@@ -184,7 +184,7 @@ test('只写剧本：只能写本章且强制覆盖；重写模式 get_chapter �
   const r1 = JSON.parse(await tools.runTool(rt, 'get_chapter', { chapter: c1.title }));
   assert.equal(r1.novel, ''); assert.notEqual(r1.script, '旧剧本');
   SG2.noteSkillServed(rt, 'adapt-rules'); SG2.noteSkillServed(rt, 'sd-storyboard-engine'); SG2.noteSkillLinesServed(rt, 'adapt-rules', ['H2']);
-  for (const ref of ['剧本样稿.md', '叙述转换方法.md']) await tools.runTool(rt, 'skill_reference', { name: 'adapt-rules', ref });
+  for (const ref of ['剧本样稿.md', '叙述转换方法.md', '心理戏呈现手法.md']) await tools.runTool(rt, 'skill_reference', { name: 'adapt-rules', ref });
   const r2 = JSON.parse(await tools.runTool(rt, 'get_chapter', { chapter: c1.title }));
   assert.equal(r2.novel, '江澈走进五缘金店。'); assert.equal(r2.script, ''); assert.match(r2.script_note, /重写模式/);
   const wait = async (id) => { for (let i = 0; i < 150; i++) { const j = core.Jobs.get(id); if (['done', 'failed'].includes(j.status)) return j; await new Promise((x) => setTimeout(x, 20)); } return core.Jobs.get(id); };
