@@ -118,6 +118,17 @@ def run(job):
             'uncovered_shell': round(float(unc.mean()), 4), 'walls_uncovered': walls, 'kept': round(float(keep.mean()), 4)}
 
 
+def paste(job):
+    # 重画后把壳像素原样贴回（羽化约 3 像素），保证各机位的墙地顶一模一样：{ paste:{ gen, init, mask, out } }
+    p = job['paste']; init = imread(p['init']); H, W = init.shape[:2]
+    gen = cv2.resize(imread(p['gen']), (W, H), interpolation=cv2.INTER_AREA)
+    m = cv2.resize(imread(p['mask'], cv2.IMREAD_GRAYSCALE), (W, H)).astype(np.float32) / 255.0
+    m = cv2.GaussianBlur(m, (0, 0), 3.0)[..., None]
+    out = gen.astype(np.float32) * m + init.astype(np.float32) * (1 - m)
+    imwrite(p['out'], np.clip(out, 0, 255).astype(np.uint8))
+    return {'ok': True, 'pasted': True}
+
+
 if __name__ == '__main__':
     job = json.load(open(sys.argv[1], encoding='utf-8-sig'))
-    print(json.dumps(run(job), ensure_ascii=False))
+    print(json.dumps(paste(job) if job.get('paste') else run(job), ensure_ascii=False))
