@@ -115,3 +115,16 @@ test('resolveBaseRef：以「X」为底、照 X 版优先于登记的 base_ref�
   const r2 = resolveBaseRef(p.id, { asset_id: e.id, requirement: '', base_ref: { asset_id: sys.id } });
   assert.equal(r2.project_id, p.id, '缺 project_id 补成本项目');
 });
+
+test('baseReady：底图是本项目资产、还没出图 → 先不派；有图或没有底图 → 可以派', async () => {
+  const core = await import('../lib/core/index.js');
+  const { baseReady } = await import('../lib/core/asset-image-work.js');
+  const p = core.Projects.create({ name: 'bw', chapters: [{ title: '第1章', novel: 'x' }] });
+  const ch = core.Assets.create(p.id, { category: 'character', name: '青年' });
+  const co = core.Assets.create(p.id, { category: 'costume', name: '青年·4S店', parent_id: ch.id });
+  const row = { asset_id: co.id, requirement: '', base_ref: { asset_id: ch.id, role: 'face' } };
+  assert.equal(baseReady(p.id, row), false);
+  core.Assets.update(ch.id, { image_path: 'assets/characters/q.png' });
+  assert.equal(baseReady(p.id, row), true);
+  assert.equal(baseReady(p.id, { asset_id: co.id, requirement: '' }), true);
+});
