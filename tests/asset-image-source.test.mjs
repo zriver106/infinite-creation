@@ -61,3 +61,9 @@ test('muse 模式：生图类工具一律跳过不抛错；资产图阶段不欠
   assert.equal(stages.pendingByStage(p.id, '').image.todo, 0, 'Muse 模式下 IC 不欠资产图');
   assert.ok(!tools.MUSE_IMAGE_TOOLS.has('design_voice'), '音色不受影响');
 });
+
+test('H3 人物出图：派单写了正面半身就不塞设定板版式；底图按要求文字认（以「X」为底、照 X 版）', async () => {
+  const { promptRequest } = await import('../lib/core/h3-thread.js');
+  assert.match(promptRequest('人物主图，正面半身', { kind: 'character' }), /不要画成设定板/);
+  assert.match(promptRequest('人物主图', { kind: 'character' }), /横版设定板/);
+});

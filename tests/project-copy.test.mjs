@@ -99,3 +99,19 @@ test('资产增量同步：新增的建、改过的覆盖、文件跟着复制�
   const old = syncAssetsFrom(r.project_id, { source: src.id, dryRun: true, since: Date.now() + 1000 });
   assert.equal(old.matched_by_name, 3); assert.equal(old.create, 0);
 });
+
+test('resolveBaseRef：以「X」为底、照 X 版优先于登记的 base_ref；base_ref 缺 project_id 当本项目', async () => {
+  const core = await import('../lib/core/index.js');
+  const { resolveBaseRef } = await import('../lib/core/asset-image-work.js');
+  const p = core.Projects.create({ name: 'base', chapters: [{ title: '第1章', novel: 'x' }] });
+  const car = core.Assets.create(p.id, { category: 'prop', name: '白色奥迪A6' });
+  const red = core.Assets.create(p.id, { category: 'prop', name: '白色奥迪A6·车头挂红带' });
+  assert.equal(resolveBaseRef(p.id, { asset_id: red.id, requirement: '以审过的「白色奥迪A6」为底，只加红带' }).asset_id, car.id);
+  const sys = core.Assets.create(p.id, { category: 'character', name: '系统' });
+  const a = core.Assets.create(p.id, { category: 'costume', name: '系统·光幕A版·面板', parent_id: sys.id });
+  const e = core.Assets.create(p.id, { category: 'costume', name: '系统·光幕E版·冷却', parent_id: sys.id });
+  const r = resolveBaseRef(p.id, { asset_id: e.id, requirement: 'UI 母版，外观照 A 版', base_ref: { asset_id: sys.id, role: 'face' } });
+  assert.equal(r.asset_id, a.id); assert.equal(r.project_id, p.id);
+  const r2 = resolveBaseRef(p.id, { asset_id: e.id, requirement: '', base_ref: { asset_id: sys.id } });
+  assert.equal(r2.project_id, p.id, '缺 project_id 补成本项目');
+});
