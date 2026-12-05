@@ -67,3 +67,14 @@ test('H3 人物出图：派单写了正面半身就不塞设定板版式；底�
   assert.match(promptRequest('人物主图，正面半身', { kind: 'character' }), /不要画成设定板/);
   assert.match(promptRequest('人物主图', { kind: 'character' }), /横版设定板/);
 });
+
+test('人物照底图编辑：脸、发型、眼镜以底图为准，文字只换衣服（派单和 H3 改写都写明）', async () => {
+  const { promptRequest } = await import('../lib/core/h3-thread.js');
+  const { buildDispatchText } = await import('../lib/core/asset-image-work.js');
+  assert.match(promptRequest('服装板：换灰T恤', { kind: 'character', images: 1 }), /以 <Picture 1> 为准/);
+  assert.doesNotMatch(promptRequest('道具', { kind: 'prop', images: 1 }), /发型/);
+  const t = buildDispatchText({ name: '青年·4S店', kind: 'costume', requirement: '灰T恤' }, { step: 'main', round: 1, refRemote: 'ref/base.png', template: '{底图}' });
+  assert.match(t, /脸、发型、发色、眼镜、体型一律照底图/);
+  const t2 = buildDispatchText({ name: 'A6挂红带', kind: 'prop', requirement: '红带' }, { step: 'main', round: 1, refRemote: 'ref/base.png', template: '{底图}' });
+  assert.doesNotMatch(t2, /发型/);
+});
