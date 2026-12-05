@@ -45,3 +45,11 @@ test('furnFreePrompt：写规格和排×列，有参考图才提 Picture 2', asy
   assert.ok(/2 rows x 3 columns/.test(a) && /浅灰布面隔板/.test(a) && /Picture 2/.test(a));
   assert.ok(!/Picture 2/.test(b));
 });
+
+test('furnitureSpec：没写 spec 的家具也列出品类（去方位、去括号、合并同名计数）', async () => {
+  const SP = await import('../lib/agent/scene-proj.js');
+  const t = SP.furnitureSpec({ items: [{ name: '南北向长玻璃柜台' }, { name: '客人椅·南' }, { name: '客人椅·北' }, { name: '电子秤（屏朝西）' }, { name: '门' }] });
+  assert.match(t, /家具品类只有这些.*南北向长玻璃柜台、客人椅 ×2、电子秤/);
+  assert.doesNotMatch(t, /、门/);
+  assert.match(SP.projReviewPrompt({ items: [] }), /剪影描边/);
+});
