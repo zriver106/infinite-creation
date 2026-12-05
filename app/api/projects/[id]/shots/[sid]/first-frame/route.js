@@ -9,6 +9,7 @@ import { NextResponse } from 'next/server';
 import { Shots, chainFirstFrameFromPrev, setUploadedFrame, clearFrame, firstFrameStatus, resolveProjectPath, withWriteContext } from '@/lib/core/index.js';
 import fs from 'node:fs';
 import { LEAD_IN_SOURCE, LEAD_IN_OFF } from '@/lib/core/lead-in.js';
+import { normalizeLink, linkView, isInsert } from '@/lib/core/cut-type.js';
 import { leadInContext, leadInView } from '@/lib/agent/lead-in-ctx.js';
 
 export const dynamic = 'force-dynamic';
@@ -41,8 +42,19 @@ export async function POST(req, { params }) {
         const v = String(body.value || '');
         if (!['on', 'off', 'auto'].includes(v)) return NextResponse.json({ error: 'value 只能是 on / off / auto' }, { status: 400 });
         Shots.setFrameAnchor(sid, { first_frame_source: v === 'on' ? LEAD_IN_SOURCE : v === 'off' ? LEAD_IN_OFF : '', first_frame_path: '', first_frame_from_shot_id: '', first_frame_from_video_id: '' });
+      } else if (action === 'link_state') {
+        // 衔接状态（Andy 12-05）：{ state: 衔接首帧 | 无需衔接 | 衔接尾帧, reason }；衔接尾帧＝让下一镜衔接首帧
+        const link = normalizeLink(body);
+        if (link.state === 'tail') {
+          const list = Shots.listInNarrativeOrder(id); const i = list.findIndex((x) => x.id === sid);
+          const next = list.slice(i + 1).find((x) => !isInsert(x));
+          if (!next) return NextResponse.json({ error: '后面没有下一镜，标不了衔接尾帧' }, { status: 400 });
+          Shots.setCutIn(next.id, { state: 'head', reason: '上一镜标了衔接尾帧：' + link.reason, at: Date.now() });
+        } else Shots.setCutIn(sid, link);
+        if (shot.first_frame_source === LEAD_IN_SOURCE || shot.first_frame_source === LEAD_IN_OFF) Shots.setFrameAnchor(sid, { first_frame_source: '', first_frame_path: '', first_frame_from_shot_id: '', first_frame_from_video_id: '' });
+        extra.link = linkView(Shots.get(sid), Shots.listInNarrativeOrder(id));
       } else {
-        return NextResponse.json({ error: 'action 只能是 chain_prev / set / clear / lead_in' }, { status: 400 });
+        return NextResponse.json({ error: 'action 只能是 chain_prev / set / clear / lead_in / link_state' }, { status: 400 });
       }
       const s = Shots.get(sid);
       const status = firstFrameStatus(s, Shots.list(id), { exists: (rel) => { const a = resolveProjectPath(id, rel); return !!a && fs.existsSync(a); } });

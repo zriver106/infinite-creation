@@ -208,21 +208,20 @@ test('归档资产：资产分析的 list_assets 不列；接口只记 id、不�
   assert.ok(core.Assets.get(a.id), '资产还在');
 });
 
-test('关了自动承接：列表 / 分镜卡的 lead_in 显示不接（原因写明），手动接照常', async () => {
+test('没有自动承接开关（Andy 12-05）：没标衔接状态不接；衔接首帧才接；无需衔接不接；手动接照常', async () => {
   const LC = await import('../lib/agent/lead-in-ctx.js');
   const p = core.Projects.create({ name: 'li-auto', auto_script: false });
   const sc = core.Assets.create(p.id, { category: 'scene', name: '办公室' });
   core.Shots.create(p.id, { chapter: '第1章', idx: 1, visual: 'v', dialogue: '', scene_ids: [sc.id] });
   const b = core.Shots.create(p.id, { chapter: '第1章', idx: 2, visual: 'v', dialogue: '', scene_ids: [sc.id] });
-  const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+  const d0 = LC.leadInContext(p.id, core.Shots.get(b.id)).decision;
+  assert.equal(d0.on, false); assert.match(d0.reason, /没标衔接状态/);
+  core.Shots.setCutIn(b.id, { state: 'head', reason: '同一动作接续' });
   assert.equal(LC.leadInContext(p.id, core.Shots.get(b.id)).decision.on, true);
-  fs.writeFileSync(cfgPath, JSON.stringify({ ...cfg, generation: { ...(cfg.generation || {}), leadInAuto: false } }));
-  try {
-    const d = LC.leadInContext(p.id, core.Shots.get(b.id)).decision;
-    assert.equal(d.on, false); assert.match(d.reason, /自动承接已关/);
-    core.Shots.setFrameAnchor(b.id, { first_frame_source: 'prev_clip22' });
-    assert.equal(LC.leadInContext(p.id, core.Shots.get(b.id)).decision.on, true, '手动接照常');
-  } finally { fs.writeFileSync(cfgPath, JSON.stringify(cfg)); }
+  core.Shots.setCutIn(b.id, { state: 'none', reason: '切到另一场' });
+  assert.equal(LC.leadInContext(p.id, core.Shots.get(b.id)).decision.on, false);
+  core.Shots.setFrameAnchor(b.id, { first_frame_source: 'prev_clip22' });
+  assert.equal(LC.leadInContext(p.id, core.Shots.get(b.id)).decision.on, true, '手动接照常');
 });
 
 test('合并缺图单：同名同类替换、voids 标作废不留冲突行、写了戏份说明却没进缺图单的报出来', async () => {

@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server';
 import fs from 'node:fs';
 import { leadInContext, leadInView } from '@/lib/agent/lead-in-ctx.js';
+import { linkView } from '@/lib/core/cut-type.js';
 import { shiftBlockingForInsert } from '@/lib/core/blocking.js';
 import { Shots, ShotVideos, Assets, Chapters, Projects, pickShotFields, idxTakenBy, validateShotContent, withWriteContext, firstFrameStatus, resolveProjectPath } from '@/lib/core/index.js';
 
@@ -24,6 +25,8 @@ export async function GET(req, { params }) {
     // 承接上一镜 22 帧：本镜现在会不会接（手动 / 自动 / 不接 + 原因），以及选中候选里实际钉了几帧
     lead_in: leadInView(leadInContext(id, s, { narrative, assets })),
     lead_in_frames: ShotVideos.leadInOfShot(s),
+    // 衔接状态（Andy 12-05）：首帧（本镜和上一镜）＋尾帧（下一镜是否衔接首帧）
+    link: linkView(s, narrative),
   })));
 }
 

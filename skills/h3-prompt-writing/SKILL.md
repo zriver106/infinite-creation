@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-10ea3107e1 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-3878ca4499 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -18,32 +18,32 @@ compatibility: Portable to any agent that can read local files — no external A
 |---|---|---|---|---|
 | A | A 铁律与流程 | 基础（已在上面，必读） | L48–L101 | 每次 |
 | B | B 提示词格式与标签 | 基础（已在上面，必读） | L103–L159 | 每次 |
-| F | F 一致性（人物、服装、场景、道具、站位、人数） | 基础（已在上面，必读） | L161–L217 | 每次 |
-| C | C 心声 | 分册 | L222–L273 | 有心声 |
-| C2 | C2 心声闭嘴嘴形表 | 分册 | L275–L297 | 有心声 |
-| D | D 系统声与光幕 | 分册 | L299–L316 | 每次 |
-| E0 | E0 静默与人声背景（E-009、E-013） | 分册 | L318–L331 | 每次 |
-| E | E 人声与台词 | 分册 | L333–L417 | 有台词 |
-| E2 | E2 多人同镜（开口、视线） | 分册 | L419–L433 | 两人及以上、call |
-| FX | F9 一致性细则（待测：前景半截头肩、机位景别、座位姿态、桌面道具、背景人群、视线、开场状态句、关键道具） | 分册 | L435–L525 | 两人及以上、有道具、桌面、车、绑了场景 |
-| P | P 手机（FX-011、FX-012） | 分册 | L527–L548 | phone |
-| PC | PC 通话声音（E-002、E-005） | 分册 | L550–L558 | call |
-| F5V | F5 多人同场多视角定义图（_MV） | 分册 | L560–L581 | 两人及以上 |
-| F6V | F6 场景多视角总图与机位场景图 | 分册 | L583–L597 | 本镜地点有过审的场景多视角总图 |
-| H1 | H1 镜头、运镜与打戏节奏 | 分册 | L599–L648 | 有运镜、动作、打戏 |
-| H1W | H1W 行进中的戏与静态对话（H1-005） | 分册 | L650–L666 | walk |
-| H2C | H2C 表现通用 | 分册 | L668–L677 | 有【表现】行 |
-| H2 | H2 Q版与特效 | 分册 | L679–L741 | 【表现】Q版/特效 |
-| H2L | H2L 流行语与谐音 | 分册 | L743–L755 | 【表现】流行语/谐音/段子 |
-| H2G | H2G 开场画面与光幕位置（每镜必读） | 分册 | L757–L769 | 每次 |
-| J | J 资产与绑定 | 分册 | L771–L819 | 绑定、参考图有疑问、绑了场景 |
-| L | L 现实逻辑与剧情 | 分册 | L821–L850 | 有交易、冲突、回忆 |
-| B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L852–L893 | 用到时再查 |
-| Q | Q 审片 | 分册 | L895–L1022 | 用到时再查 |
-| X | X 导出、合成与交付 | 分册 | L1024–L1208 | 用到时再查 |
+| F | F 一致性（人物、服装、场景、道具、站位、人数） | 基础（已在上面，必读） | L161–L225 | 每次 |
+| C | C 心声 | 分册 | L230–L281 | 有心声 |
+| C2 | C2 心声闭嘴嘴形表 | 分册 | L283–L305 | 有心声 |
+| D | D 系统声与光幕 | 分册 | L307–L324 | 每次 |
+| E0 | E0 静默与人声背景（E-009、E-013） | 分册 | L326–L339 | 每次 |
+| E | E 人声与台词 | 分册 | L341–L425 | 有台词 |
+| E2 | E2 多人同镜（开口、视线） | 分册 | L427–L441 | 两人及以上、call |
+| FX | F9 一致性细则（待测：前景半截头肩、机位景别、座位姿态、桌面道具、背景人群、视线、开场状态句、关键道具） | 分册 | L443–L533 | 两人及以上、有道具、桌面、车、绑了场景 |
+| P | P 手机（FX-011、FX-012） | 分册 | L535–L556 | phone |
+| PC | PC 通话声音（E-002、E-005） | 分册 | L558–L566 | call |
+| F5V | F5 多人同场多视角定义图（_MV） | 分册 | L568–L589 | 两人及以上 |
+| F6V | F6 场景多视角总图与机位场景图 | 分册 | L591–L605 | 本镜地点有过审的场景多视角总图 |
+| H1 | H1 镜头、运镜与打戏节奏 | 分册 | L607–L656 | 有运镜、动作、打戏 |
+| H1W | H1W 行进中的戏与静态对话（H1-005） | 分册 | L658–L674 | walk |
+| H2C | H2C 表现通用 | 分册 | L676–L685 | 有【表现】行 |
+| H2 | H2 Q版与特效 | 分册 | L687–L749 | 【表现】Q版/特效 |
+| H2L | H2L 流行语与谐音 | 分册 | L751–L763 | 【表现】流行语/谐音/段子 |
+| H2G | H2G 开场画面与光幕位置（每镜必读） | 分册 | L765–L777 | 每次 |
+| J | J 资产与绑定 | 分册 | L779–L827 | 绑定、参考图有疑问、绑了场景 |
+| L | L 现实逻辑与剧情 | 分册 | L829–L858 | 有交易、冲突、回忆 |
+| B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L860–L901 | 用到时再查 |
+| Q | Q 审片 | 分册 | L903–L1030 | 用到时再查 |
+| X | X 导出、合成与交付 | 分册 | L1032–L1216 | 用到时再查 |
 
 地图结束。下面是基础规则。
-本段校验码：F1C40D43
+本段校验码：ED06CB8E
 
 ## A 铁律与流程
 
@@ -214,5 +214,13 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 - 校验：出片后抽帧验收的「切回同地点」项拿本章前面同一地点的上一镜中帧对比墙面、灯、菜、道具，有剧情没交代的变化就报。
 - 正例：上菜那一拍之前各镜写 `the table holds only empty plates and a fruit platter`，那一拍起绑「宴中满座」并写菜。
 - 反例：整场用同一张「锁定表」，第一镜就把整桌菜写上，几镜后剧情才说上菜。
-本段校验码：273F6D84
+
+### 〔F-030〕 衔接状态与 22 帧接链（Andy 12-05：「取上一段最后 22 帧连同声音钉在下一段的开头」；取代旧的单帧首帧接链）
+
+- brief 的 `link_state` 写本镜两个状态：首帧（本镜开头是否接上一镜，含上一集末镜）、尾帧（下一镜是否接本镜）。
+- **衔接首帧（接链段）**：开头 0.92 秒（22 帧）是上一镜最后的画面和声音，成片里剪掉。第一句台词从 0.92 秒之后开始，开头 22 帧内不切机位；人物外貌、服装、站位接着上一镜，不另编。
+- **衔接尾帧（被接段，brief 有 `link_tail_rule`）**：最后约 0.92 秒会钉到下一镜开头。最后一句台词在结尾前 1.0 秒说完，最后 22 帧里不切机位、不开新动作，动作可以延续。旧规则「末 2 秒静止、只留一人、尾帧状态句」是单帧接链用的，22 帧带着动作和声音过去，不再要求。
+- 没有切换依据（原著或分镜写了换装、换发、受伤）就不写换装、换发；切换点那一镜照新状态的参考图写。
+- 检查：出片前预检报「被接段最后 1 秒还有台词」「接链段 0.92 秒内开口」，退回重写。
+本段校验码：6FCF681D
 

@@ -215,6 +215,7 @@ export default function ShotsPage({ projectId, chapters = [], cursorId, onCursor
       setShots((list) => list.map((x) => (x.id === shotId ? { ...x, ...updated, videos: x.videos } : x)));
       if (body.action === 'chain_prev') toast.success('已承接第' + (updated.chained?.prev_idx ?? '?') + '镜最后一帧作为本镜首帧');
       else if (body.action === 'set') toast.success(body.which === 'last' ? '已设置尾帧' : '已设置首帧');
+      else if (body.action === 'link_state') toast.success('衔接状态已改：' + body.state);
       else if (body.action === 'lead_in') toast.success(body.value === 'on' ? '本镜开头承接上一镜末 22 帧（含声音）' : body.value === 'off' ? '本镜不承接上一镜' : '承接按默认规则：同场景、时间连续才接');
       else toast.success(body.which === 'last' ? '已清空尾帧' : '已清空首帧');
     } catch (e) {
@@ -953,6 +954,7 @@ export default function ShotsPage({ projectId, chapters = [], cursorId, onCursor
                         onUpload={(which) => pickFrameFile(s.id, which)}
                         onClear={(which) => frameAction(s.id, { action: 'clear', which })}
                         onLeadIn={(value) => frameAction(s.id, { action: 'lead_in', value })}
+                        onLink={(state, reason) => frameAction(s.id, { action: 'link_state', state, reason })}
                         onPreview={setPreview}
                       />
                     ) : null}
@@ -1340,7 +1342,7 @@ function Detail({ label, value, pre }) {
 
 // ic27 首尾帧衔接：分镜卡片的首帧（可承接上一镜 / 手动上传）+ 可选尾帧槽位。
 // 出片（生成候选 / 批量出片）时作为关键帧锚定叠加在参考素材上；承接上一镜过期时出片前会自动重抽。
-function FrameSlots({ s, projectId, isFirstInChapter, editable, busy, onChain, onUpload, onClear, onLeadIn, onPreview }) {
+function FrameSlots({ s, projectId, isFirstInChapter, editable, busy, onChain, onUpload, onClear, onLeadIn, onLink, onPreview }) {
   const st = s.first_frame_status || null;
   const hasFirst = !!(s.first_frame_source && s.first_frame_path);
   const hasLast = !!(s.last_frame_source === 'upload' && s.last_frame_path);
@@ -1376,24 +1378,22 @@ function FrameSlots({ s, projectId, isFirstInChapter, editable, busy, onChain, o
           </div>
         ) : null}
       </div>
-      {/* 承接上一镜 22 帧（含声音）：开头钉上一镜最后 22 帧，导出时剪掉（2026-11-26 Andy） */}
+      {/* 衔接状态（Andy 12-05）：首帧＝本镜开头接上一镜最后 22 帧连同声音；尾帧＝下一镜接本镜。写手按剧情标，导出时剪掉重叠 */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[10.5px] text-[var(--fg-3)]">
-          承接上一镜末 22 帧（含声音）：
-          <span className={s.lead_in?.on ? 'text-[var(--accent)]' : 'text-[var(--fg-4)]'}>{s.lead_in?.on ? '接' : '不接'}</span>
-          <span className="text-[var(--fg-4)]">{'（' + (s.lead_in?.mode === 'manual' ? '手动' : s.lead_in?.mode === 'off' && s.first_frame_source === 'none' ? '手动' : '自动') + (s.lead_in?.reason ? '：' + s.lead_in.reason : '') + '）'}</span>
+          衔接首帧：<span className={s.link?.head ? 'text-[var(--accent)]' : 'text-[var(--fg-4)]'}>{s.link?.head_label || '未标'}</span>
+          {s.link?.reason ? <span className="text-[var(--fg-4)]">{'（' + (s.link.auto ? '自动：' : '') + s.link.reason.replace(/^自动：/, '') + '）'}</span> : null}
+          <span className="ml-2">衔接尾帧：</span><span className={s.link?.tail ? 'text-[var(--accent)]' : 'text-[var(--fg-4)]'}>{s.link?.tail_label || '—'}</span>
           {s.lead_in?.cross && s.lead_in?.on ? <span className="text-[var(--fg-4)]">{'；跨集：接' + s.lead_in.prev_chapter + '第' + s.lead_in.prev_idx + '镜'}</span> : null}
           {s.lead_in_frames ? <span className="text-[var(--fg-4)]">{'；当前选中候选开头钉了 ' + s.lead_in_frames + ' 帧，导出时剪掉'}</span> : null}
           {s.lead_in?.stale ? <span className="text-[var(--danger)]">{'；' + s.lead_in.stale_reason}</span> : null}
         </span>
-        {editable && onLeadIn ? (
+        {editable && onLink ? (
           <div className="flex gap-1">
-            {[['auto', '自动'], ['on', '接'], ['off', '不接']].map(([v, t]) => {
-              const cur = s.first_frame_source === 'prev_clip22' ? 'on' : s.first_frame_source === 'none' ? 'off' : (s.first_frame_source ? '' : 'auto');
-              return (
-                <button key={v} type="button" className={linkBtn + (cur === v ? ' border-[var(--accent)] text-[var(--accent)]' : '')} disabled={!!busy || (v === 'on' && s.lead_in && s.lead_in.prev_idx == null)} onClick={() => onLeadIn(v)}>{t}</button>
-              );
-            })}
+            {[['衔接首帧', '衔接首帧'], ['无需衔接', '无需衔接'], ['衔接尾帧', '衔接尾帧']].map(([v, t]) => (
+              <button key={v} type="button" className={linkBtn + ((v === '衔接首帧' && s.link?.head === true) || (v === '无需衔接' && s.link?.head === false) || (v === '衔接尾帧' && s.link?.tail) ? ' border-[var(--accent)] text-[var(--accent)]' : '')} disabled={!!busy}
+                onClick={() => { const r = window.prompt('「' + t + '」的理由（连续、同场跳切还是转场，为什么）', s.link?.reason && !s.link?.auto ? s.link.reason : ''); if (r && r.trim()) onLink(v, r.trim()); }}>{t}</button>
+            ))}
           </div>
         ) : null}
       </div>

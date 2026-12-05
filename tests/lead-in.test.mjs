@@ -40,16 +40,15 @@ test('出片帧数：总帧数对齐 17k+5，正文 = 总帧数 − 22（17 的�
   assert.deepEqual(L.leadInRenderPlan(6), { totalFrames: 158, contentFrames: 136, seconds: 158 / 24, contentSeconds: 136 / 24 });
 });
 
-test('何时承接：同场景且两镜都没写换场 / 跳时 / 闪回 → 自动接；手动接 / 不接；用首帧图的不叠', () => {
+test('何时承接（Andy 12-05：衔接状态）：衔接首帧接 22 帧；无需衔接、没标都不接；手动接 / 不接；用首帧图的不叠', () => {
   const prev = { idx: 1, scene_ids: ['s1'], visual: '江澈坐在工位' };
-  assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s1'], visual: '江澈站起来' }, prev).on, true);
-  assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s2'], visual: '江澈站起来' }, prev).on, false);
-  assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s1'], visual: '闪回：爷爷的诊室' }, prev).on, false);
-  assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s1'], visual: 'x', scene_name: '次日上午' }, prev).on, false);
-  assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s1'], visual: 'x' }, { ...prev, camera: '跳切' }).on, false);
+  const L2 = (state) => JSON.stringify({ state, reason: 'r' });
+  assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s1'], visual: '江澈站起来', cut_in: L2('head') }, prev).on, true);
+  assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s1'], visual: '江澈站起来', cut_in: L2('none') }, prev).on, false);
+  assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s1'], visual: '江澈站起来' }, prev).on, false, '没标：同地点也不接（不按物理规则）');
   assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s1'], first_frame_source: 'prev_clip22' }, prev).on, true, '手动接');
   assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s2'], first_frame_source: 'prev_clip22' }, prev).on, false, '手动接但换了地点：不接（站位 12-04）');
-  assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s1'], first_frame_source: 'none' }, prev).on, false, '手动不接');
+  assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s1'], first_frame_source: 'none', cut_in: L2('head') }, prev).on, false, '手动不接');
   assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s1'], first_frame_source: 'prev_shot' }, prev).on, false, '用了首帧图');
   assert.equal(L.leadInDecision({ idx: 1, scene_ids: ['s1'] }, null).on, false, '本章第一镜');
 });
@@ -102,6 +101,7 @@ test('分镜开关接口 lead_in：on / off / auto；列表接口带 lead_in 判
   const sc = core.Assets.create(p.id, { category: 'scene', name: '办公室' });
   const a = core.Shots.create(p.id, { chapter: '第1章', idx: 1, visual: 'v', dialogue: '', scene_ids: [sc.id] });
   const b = core.Shots.create(p.id, { chapter: '第1章', idx: 2, visual: 'v', dialogue: '', scene_ids: [sc.id] });
+  core.Shots.setCutIn(b.id, { state: 'head', reason: '同一动作接续' });
   void a;
   const { POST } = await import('../app/api/projects/[id]/shots/[sid]/first-frame/route.js');
   const call = async (body) => { const r = await POST(new Request('http://x/', { method: 'POST', body: JSON.stringify(body) }), { params: Promise.resolve({ id: p.id, sid: b.id }) }); return { status: r.status, j: await r.json() }; };
@@ -123,6 +123,7 @@ test('brief：会承接的镜带 lead_in_frames=22 和说明；本章第一镜�
   const sc = core.Assets.create(p.id, { category: 'scene', name: '办公室' });
   const a = core.Shots.create(p.id, { chapter: '第1章', idx: 1, visual: 'v', dialogue: '', scene_ids: [sc.id], mode: 'text' });
   const b = core.Shots.create(p.id, { chapter: '第1章', idx: 2, visual: 'v', dialogue: '', scene_ids: [sc.id], mode: 'text' });
+  core.Shots.setCutIn(b.id, { state: 'head', reason: '同一动作接续' });
   pwm._resetPromptWriteSession();
   const ctx = { projectId: p.id, jobId: 'jl', chapter: '第1章', project: core.Projects.get(p.id), cfg: {} };
   const bb = JSON.parse(await pwm.runPromptWriteExtraTool(ctx, 'get_shot_prompt_brief', { shot_id: b.id }));
@@ -143,11 +144,12 @@ test('跨集：本章第一镜的上一镜是上一章最后一个未作废镜�
   const a3 = core.Shots.create(p.id, { chapter: '第1章', idx: 3, visual: 'v', dialogue: '', scene_ids: [sc.id] });
   core.Shots.update(a3.id, { status: 'obsolete' });
   const b1 = core.Shots.create(p.id, { chapter: '第2章', idx: 1, visual: 'v', dialogue: '', scene_ids: [sc.id] });
+  core.Shots.setCutIn(b1.id, { state: 'head', reason: '跨集：紧接上一集末镜' }); core.Shots.setCutIn(a2.id, { state: 'head', reason: '同一动作接续' });
   const b1ctx = LC.leadInContext(p.id, core.Shots.get(b1.id));
   assert.equal(b1ctx.prev.id, a2.id, '跳过作废镜，取上一章最后一个有效镜');
-  assert.equal(b1ctx.cross, true); assert.equal(b1ctx.decision.on, true, '普通场景图 vs _MV 同一地点');
+  assert.equal(b1ctx.cross, true); assert.equal(b1ctx.decision.on, true, '跨集衔接首帧');
   assert.match(b1ctx.decision.reason, /跨集/);
-  assert.equal(LC.leadInContext(p.id, core.Shots.get(a2.id)).decision.on, true, '章内 _MV 与普通图也算同一地点');
+  assert.equal(LC.leadInContext(p.id, core.Shots.get(a2.id)).decision.on, true, '章内衔接首帧');
   // 过期：b1 的候选钉的是 a2 的旧候选
   const old = core.ShotVideos.create(p.id, a2.id, { idx: 0, video_path: 'shots/a2_old.mp4' });
   core.ShotVideos.setSelected(a2.id, old.id);

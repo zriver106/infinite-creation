@@ -126,6 +126,7 @@ test('整条编排（GPU / LLM 替身）：审过挂首尾帧槽位；承接 22 
   fs.writeFileSync(path.join(dir, 'T-办公区.json'), JSON.stringify({ ...MASTER, asset_ids: [scene.id] }));
   const s1 = core.Shots.create(p.id, { chapter: '第1章', idx: 1, scene_ids: [scene.id], visual: '主角坐在工位前' });
   const s2 = core.Shots.create(p.id, { chapter: '第1章', idx: 2, scene_ids: [scene.id], visual: '主管走过来' });
+  core.Shots.setCutIn(s2.id, { state: 'head', reason: '同一时刻，主管接着走过来' });
   core.Shots.setRigFields(s1.id, { camera_rig: RIG_OK });
   core.Shots.setRigFields(s2.id, { camera_rig: RIG_OK });
   core.Shots.setRigFields(s1.id, { camera_rig: { ...RIG_OK, last: { ...RIG_OK.first } } });   // s1 不动的镜：尾机位 = 首机位，s2 承接后首机位接得上

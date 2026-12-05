@@ -1,0 +1,59 @@
+// 衔接状态（Andy 12-05：衔接首帧 / 衔接尾帧 / 无需衔接，读剧情判断；同一场戏相邻镜、跨集默认衔接）
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { installGpuGuard, writeTempIcConfig } from './helpers/gpu-guard.mjs';
+
+installGpuGuard();
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ic-link-'));
+writeTempIcConfig(tmp);
+let core; let tools; let C; let L;
+before(async () => { core = await import('../lib/core/index.js'); tools = await import('../lib/agent/tools.js'); C = await import('../lib/core/cut-type.js'); L = await import('../lib/core/lead-in.js'); });
+
+test('规范化：三种叫法都认；理由必填；乱写报错', () => {
+  assert.equal(C.normalizeLink({ state: '衔接首帧', reason: '同一动作' }).state, 'head');
+  assert.equal(C.normalizeLink({ state: '衔接尾帧', reason: 'x' }).state, 'tail');
+  assert.throws(() => C.normalizeLink({ state: '无需衔接' }), /理由/);
+  assert.throws(() => C.normalizeLink({ state: '叠化', reason: 'x' }), /只能是/);
+});
+
+test('自动判：同一场相邻→衔接首帧；换场、本镜插入→无需衔接；插入镜后一镜衔接首帧且接的是插入镜前一镜；跨集默认衔接', () => {
+  const p = core.Projects.create({ name: '自动衔接', auto_script: false });
+  core.Chapters.create(p.id, { title: '第2章', script: 'x' });
+  const mk = (ch, idx, scene, extra = {}) => core.Shots.create(p.id, { chapter: ch, idx, visual: extra.visual || 'v', scene_name: scene, mode: extra.mode || '' });
+  mk('第1章', 9, '【第3场｜上午｜办公室】');
+  const a1 = mk('第2章', 1, '【第1场｜上午｜办公室】'); const a2 = mk('第2章', 2, '【第1场｜上午｜办公室】');
+  const ins = mk('第2章', 3, '【第1场｜上午｜办公室】', { mode: 'ui_insert', visual: '插入：手机短信' }); const a4 = mk('第2章', 4, '【第1场｜上午｜办公室】');
+  const b5 = mk('第2章', 5, '【第2场｜傍晚｜街口】');
+  const r = tools.autoFillLinks(p.id, '第2章');
+  const st = (s) => C.linkOf(core.Shots.get(s.id)).state;
+  assert.equal(st(a1), 'head', '跨集默认衔接'); assert.equal(st(a2), 'head'); assert.equal(st(ins), 'none'); assert.equal(st(a4), 'head'); assert.equal(st(b5), 'none');
+  const list = core.Shots.listInNarrativeOrder(p.id);
+  assert.equal(L.leadInPrevOf(core.Shots.get(a4.id), list).id, a2.id, '插入镜后一镜接插入镜前一镜');
+  assert.equal(r.filled.length, 5);
+});
+
+test('set_link_states：衔接尾帧＝下一镜衔接首帧；标首帧却换了场、服装绑定不一样 → 报矛盾', async () => {
+  const p = core.Projects.create({ name: '衔接写', auto_script: false });
+  core.Chapters.create(p.id, { title: '第3章', script: 'x' });
+  const jc = core.Assets.create(p.id, { category: 'character', name: '江澈' }).id;
+  const c1 = core.Assets.create(p.id, { category: 'costume', name: '江澈·上班装', parent_id: jc }).id; const c2 = core.Assets.create(p.id, { category: 'costume', name: '江澈·睡衣', parent_id: jc }).id;
+  const mk = (idx, scene, cos) => { const s = core.Shots.create(p.id, { chapter: '第3章', idx, visual: 'v', scene_name: scene }); core.Shots.update(s.id, { character_ids: [jc], costume_ids: [cos] }); return s; };
+  mk(1, '【第1场｜上午｜办公室】', c1); mk(2, '【第1场｜上午｜办公室】', c1); mk(3, '【第2场｜夜｜出租屋】', c2); mk(4, '【第2场｜夜｜出租屋】', c1);
+  const ctx = tools.createToolRuntime({ projectId: p.id, chapter: '第3章' });
+  const r = JSON.parse(await tools.runTool(ctx, 'set_link_states', { chapter: '第3章', items: [
+    { idx: 1, state: '衔接尾帧', reason: '下一镜接着站起来' }, { idx: 3, state: '衔接首帧', reason: '接着' }, { idx: 4, state: '衔接首帧', reason: '同一场接着' } ] }));
+  assert.equal(C.linkOf(core.Shots.list(p.id).find((s) => s.idx === 2)).state, 'head', '1 标衔接尾帧 → 2 衔接首帧');
+  assert.ok(r.contradictions.some((x) => /第3镜.*不在同一场/.test(x)));
+  assert.ok(r.contradictions.some((x) => /第4镜.*服装绑定却不一样/.test(x)));
+});
+
+test('衔接时间：被接段最后 1 秒有人声 → 报；接链段 0.92 秒内开口 → 报；不衔接不报', () => {
+  const t = '0-0.5s: Jiang Che says <d>喂</d>\n1-3s: no dialogue; nobody says a word.\n9-12s: the only voice in this shot; a system voice';
+  assert.equal(C.linkTimingProblems(t, { duration: 12, isTail: true }).length, 1);
+  assert.equal(C.linkTimingProblems(t, { duration: 12, isHead: true }).length, 1);
+  assert.deepEqual(C.linkTimingProblems(t, { duration: 12 }), []);
+  assert.deepEqual(C.linkTimingProblems('5-8s: the only spoken line <d>好</d>', { duration: 12, isTail: true, isHead: true }), []);
+});
