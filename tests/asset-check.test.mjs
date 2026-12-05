@@ -189,3 +189,12 @@ test('自动资产任务（gap-list）：只管本章；已有资产任务在跑
   assert.equal(core.Jobs.list(pid).filter((j) => j.type === 'stage').length, 1, '没有新任务');
   core.Jobs.update(busy.id, { status: 'done' });
 });
+
+test('剧本格式标签（场头锁定、地点、加粗或列表的「服装：」、爽点和笑点）不当说话人；系统不报缺音色', () => {
+  const c2 = core.Chapters.create(pid, { title: '第12章', script: '## 本章节拍表\n- **爽点和笑点：** 拍 3\n- 跨章接续：接第11章\n【第1场｜日｜4S店】\n场头锁定：同第1场\n- **地点：** 4S店\n- 服装：江澈_上班装\n系统：叮——交易完成。\n' });
+  const r = ac.checkChapterAssets(pid, '第12章');
+  const voices = [...r.missing, ...r.ok].filter((x) => x.type === 'voice').map((x) => x.name);
+  for (const bad of ['场头锁定', '地点', '服装', '爽点和笑点', '跨章接续', '**地点']) assert.ok(!voices.includes(bad), bad + ' 不该当说话人');
+  assert.ok(!r.missing.some((m) => m.type === 'voice' && m.name === '系统'), '系统声 H3 直出，不报缺音色');
+  core.Chapters.remove ? core.Chapters.remove(c2.id) : null;
+});
