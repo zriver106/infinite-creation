@@ -360,7 +360,7 @@ test('手动沿用：本镜焦段略广（≤15%）照用原图不裁；广太�
   assert.equal(reusePlan({ ...cam, lens_mm: 24 }, near, { manual: true }), null);
 });
 
-test('锚定视角（views）：只给 views 不跑镜，走白模→出图→审图，过了写回资产图；审图没过不写', async () => {
+test('锚定视角（views）：只给 views 不跑镜，走白模→出图→审图，审过等站位验收、验收过才写回资产图、退回恢复原图；审图没过不写', async () => {
   const core = await import('../lib/core/index.js');
   const { sceneMasterDir } = await import('../lib/core/scene-master.js');
   const p = core.Projects.create({ name: 'views', chapters: [{ title: '第1章', novel: 'x' }] });
@@ -388,10 +388,53 @@ test('锚定视角（views）：只给 views 不跑镜，走白模→出图→�
   assert.equal(bad.views[0].ok, false); assert.equal(core.Assets.get(a.id).image_path || '', '', '审图没过不写回');
   const r = await AG.runSceneMv(ctx, 'X-厅', { shotIds: [], skipOverview: true, plan: false, views, deps: deps('pass') });
   assert.equal(r.shots.length, 0, '只给 views 不跑镜');
-  assert.equal(r.views.length, 1); assert.equal(r.views[0].ok, true);
+  assert.equal(r.views.length, 1); assert.equal(r.views[0].ok, true); assert.equal(r.views[0].pending_site_check, true);
+  assert.equal(core.Assets.get(a.id).image_path || '', '', '审图过了也先等站位验收，不写资产（站位 12-04）');
+  const SMc = await import('../lib/core/scene-mv.js');
+  const vk = r.views[0].id;
+  // 站位按资产 id 退回：rejected 里带机位和意见，资产不动
+  const rj = SMc.setSiteCheck(p.id, 'X-厅', [{ id: a.id, ok: false, note: '中部多出一个接待台' }], { Assets: core.Assets });
+  assert.equal(rj.rejected[0].id, vk); assert.equal(rj.rejected[0].kind, 'view'); assert.deepEqual(rj.rejected[0].cam.pos, [10, 2]);
+  assert.equal(core.Assets.get(a.id).image_path || '', '');
+  // 验收过：写回资产
+  const ok = SMc.setSiteCheck(p.id, 'X-厅', [{ id: vk, ok: true }], { Assets: core.Assets });
+  assert.deepEqual(ok.passed, [vk]);
   const got = core.Assets.get(a.id);
   assert.match(got.image_path, /^assets\/scenes\/.*空场主视角.*\.png$/);
   assert.ok(fs.existsSync(path.join(core.projectDir(p.id), got.image_path)));
   assert.equal(got.params.scene_mv_view.cam.yaw, 0);
   assert.ok(edits.every((f) => /V_/.test(path.basename(f))), '只出了锚定视角这一张');
+  // 写回之后再退回：资产恢复成写回前（空、pending）
+  SMc.setSiteCheck(p.id, 'X-厅', [{ id: vk, ok: false, note: '重看又不对' }], { Assets: core.Assets });
+  const back = core.Assets.get(a.id);
+  assert.equal(back.image_path || '', ''); assert.equal(back.status, 'pending'); assert.equal((back.params || {}).scene_mv_view, undefined);
+});
+
+test('上线前已经写进资产的锚定视角（没有验收记录）：按 V_ 退回也能恢复资产（站位 12-04 L12 主视角）', async () => {
+  const core = await import('../lib/core/index.js');
+  const SMc = await import('../lib/core/scene-mv.js');
+  const p = core.Projects.create({ name: 'views-legacy' });
+  const a = core.Assets.create(p.id, { category: 'scene', name: '展厅·空场主视角' });
+  core.Assets.update(a.id, { image_path: 'assets/scenes/x.png', status: 'done', source: 'scene_mv', params: { scene_mv_view: { scene_id: 'Y-厅', cam: { pos: [15, 1.5], yaw: 0, eye: 1.6, lens_mm: 24 } } } });
+  const r = SMc.setSiteCheck(p.id, 'Y-厅', [{ id: 'V_' + a.id.slice(0, 8), ok: false, note: '多出接待台' }], { Assets: core.Assets });
+  assert.equal(r.rejected.length, 1); assert.deepEqual(r.rejected[0].cam.pos, [15, 1.5]);
+  const g = core.Assets.get(a.id);
+  assert.equal(g.image_path || '', ''); assert.equal(g.status, 'pending');
+});
+
+test('重试时把前几张审出的毛病带给后面的审图和出图（站位 12-04：lit7 审出多出接待台，lit11 同一张台还在却判了 pass）', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ic-artone-'));
+  const white = path.join(d, '白模.png'); fs.writeFileSync(white, Buffer.alloc(100, 1));
+  const seen = []; const prompts = [];
+  let n = 0;
+  const deps = {
+    h3Edit: async (_c, _in, out, prompt) => { prompts.push(prompt); fs.writeFileSync(out, Buffer.alloc(100, 2)); return out; },
+    review: async (_c, _M, _cam, walls) => { seen.push(walls); n++; return n === 1 ? { verdict: 'fail', failed: ['structure'], items: [{ key: 'structure', ok: false, note: '中部多出白色弧形接待台' }] } : { verdict: 'pass', failed: [], items: [] }; },
+  };
+  const ctx = { projectId: 'p-artone', cfg: { sceneMv: { artEngine: 'h3_edit', artInput: 'white' } }, report: () => {}, isAborted: () => false };
+  const r = await AG.artOne(ctx, M, { id: 'V_x', kind: 'view', pos: [10, 2], yaw: 0, eye: 1.6, lens_mm: 28 }, white, path.join(d, 'V_x'), deps);
+  assert.equal(r.ok, true);
+  assert.ok(!/前几张审图/.test(seen[0]));
+  assert.match(seen[1], /前几张审图已经指出.*中部多出白色弧形接待台/);
+  assert.match(prompts[1], /do not repeat them: 中部多出白色弧形接待台/);
 });

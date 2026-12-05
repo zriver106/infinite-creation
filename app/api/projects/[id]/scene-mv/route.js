@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { NextResponse } from 'next/server';
-import { Jobs, withWriteContext } from '@/lib/core/index.js';
+import { Jobs, Assets, withWriteContext } from '@/lib/core/index.js';
 import { loadConfig } from '@/lib/core/config.js';
 import { getSceneMaster } from '@/lib/core/scene-master.js';
 import { mvDir, loadAccepted, setSiteCheck } from '@/lib/core/scene-mv.js';
@@ -40,16 +40,18 @@ export async function POST(req, { params }) {
   if (body.action === 'site_check') {
     if (!Array.isArray(body.items) || !body.items.length) return NextResponse.json({ error: 'items 要列每张的结论' }, { status: 400 });
     return withWriteContext('POST /api/projects/:id/scene-mv site_check', async () => {
-      const r = setSiteCheck(id, sceneId, body.items);
+      const r = setSiteCheck(id, sceneId, body.items, { Assets });
       let rerun = null;
       if (r.rejected.length) {
         if (j) return NextResponse.json({ ...r, rerun: null, note: '这个地点的多视角正在跑，退回的等它跑完再重提' });
-        const shotIds = r.rejected.filter((x) => x.id !== 'overview').map((x) => x.id);
+        const shotIds = r.rejected.filter((x) => x.id !== 'overview' && x.kind !== 'view').map((x) => x.id);
+        // 锚定视角退回：资产已恢复原图，按原机位带着意见重出，重出后又回到待验收
+        const views = r.rejected.filter((x) => x.kind === 'view' && x.cam && Array.isArray(x.cam.pos)).map((x) => ({ asset_id: x.asset_id, ...x.cam }));
         const notes = Object.fromEntries(r.rejected.map((x) => [x.id, x.note]));
         // 「沿用某镜」：{ id, ok:false, reuse_from:<已验收的镜 id> } → 重出时直接复用那张（按焦段推进裁切），不重画（站位 12-04）
         const reuse = Object.fromEntries(body.items.filter((x) => x && x.reuse_from && x.id !== 'overview').map((x) => [String(x.id), String(x.reuse_from)]));
         const ov = r.rejected.some((x) => x.id === 'overview');
-        const { job_id, done } = startSceneMvJob(id, sceneId, loadConfig(), { shotIds, skipOverview: !ov, plan: false, notes, seedBase: 31, engine: ENGINE(body), reuse });
+        const { job_id, done } = startSceneMvJob(id, sceneId, loadConfig(), { shotIds, skipOverview: !ov, plan: false, notes, seedBase: 31, engine: ENGINE(body), reuse, ...(views.length ? { views } : {}) });
         done.catch(() => {}); rerun = job_id;
       }
       return NextResponse.json({ ...r, rerun });
