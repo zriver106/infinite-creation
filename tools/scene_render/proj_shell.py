@@ -129,6 +129,25 @@ def paste(job):
     return {'ok': True, 'pasted': True}
 
 
+def blank(job):
+    # 家具区只给位置、不给形状（12-05 站位：H3 照着白模方块描就出 CG 积木感）：
+    # { blank:{ init, mask, out_cond, out_mask, dilate, feather } }。遮罩膨胀一圈＋羽化当重画区；
+    # 起图里这块用周围壳像素填平（inpaint）再糊开，H3 看不到方块轮廓，只知道这里要放家具
+    p = job['blank']; init = imread(p['init']); H, W = init.shape[:2]
+    m = cv2.resize(imread(p['mask'], cv2.IMREAD_GRAYSCALE), (W, H)) > 127
+    d = int(p.get('dilate', 12)); f = float(p.get('feather', 10))
+    md = cv2.dilate(m.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * d + 1, 2 * d + 1))) > 0
+    small = cv2.resize(init, (W // 4, H // 4), interpolation=cv2.INTER_AREA)
+    ms = cv2.resize(md.astype(np.uint8) * 255, (W // 4, H // 4), interpolation=cv2.INTER_NEAREST)
+    fill = cv2.resize(cv2.inpaint(small, ms, 9, cv2.INPAINT_TELEA), (W, H), interpolation=cv2.INTER_CUBIC)
+    fill = cv2.GaussianBlur(fill, (0, 0), 12)
+    soft = cv2.GaussianBlur(md.astype(np.float32), (0, 0), f)[..., None]
+    cond = fill.astype(np.float32) * soft + init.astype(np.float32) * (1 - soft)
+    imwrite(p['out_cond'], np.clip(cond, 0, 255).astype(np.uint8))
+    imwrite(p['out_mask'], np.clip(soft[..., 0] * 255, 0, 255).astype(np.uint8))
+    return {'ok': True, 'blank': round(float(md.mean()), 4)}
+
+
 if __name__ == '__main__':
     job = json.load(open(sys.argv[1], encoding='utf-8-sig'))
-    print(json.dumps(paste(job) if job.get('paste') else run(job), ensure_ascii=False))
+    print(json.dumps(paste(job) if job.get('paste') else blank(job) if job.get('blank') else run(job), ensure_ascii=False))
