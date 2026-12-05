@@ -11,7 +11,8 @@ import LongText from '../components/LongText.jsx';
 
 export const CAT = { character: '人物', costume: '服装', age: '年龄变体', scene: '场景', prop: '道具', voice: '音色', music: '音乐', video: '视频', other: '其它' };
 const STATE_TONE = { 定稿: 'success', 待审: 'info', 待出图: 'neutral', 缺图: 'danger', 作废: 'neutral' };
-const CAT_ORDER = ['character', 'scene', 'prop', 'costume', 'age', 'voice', 'other'];
+const CAT_ORDER = ['character', 'scene', 'prop', 'costume', 'age', 'voice', 'other', 'music', 'video'];
+const catRank = (c) => { const i = CAT_ORDER.indexOf(c); return i < 0 ? 99 : i; };
 
 /** 1,2,3,5,7,8 → 1–3,5,7–8 */
 export function epRanges(list) {
@@ -63,7 +64,7 @@ export function AssetTotalView({ projectId, table, onOpen }) {
   // 母资产一行，变体折叠在下面；筛选命中变体时连带显示母资产
   const tops = rows.filter((r) => !r.parent_id || !rows.some((x) => x.id === r.parent_id));
   const shown = tops.filter((r) => match(r) || (kids.get(r.id) || []).some(match))
-    .sort((a, b) => CAT_ORDER.indexOf(a.category) - CAT_ORDER.indexOf(b.category) || (b.chapters.length - a.chapters.length));
+    .sort((a, b) => catRank(a.category) - catRank(b.category) || (b.chapters.length - a.chapters.length));
   if (loading && !data) return <div className="p-6"><Spinner /></div>;
   const toggle = (id) => setOpen((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const Row = ({ r, child }) => (
@@ -72,7 +73,7 @@ export function AssetTotalView({ projectId, table, onOpen }) {
         {!child && (kids.get(r.id) || []).length ? (open.has(r.id) ? <ChevronDown size={14} /> : <ChevronRight size={14} />) : null}
       </td>
       <td className="p-2"><Thumb projectId={projectId} path={r.image_path} /></td>
-      <td className={'p-2 ' + (child ? 'pl-6' : '')}><div className="font-medium">{child ? '└ ' : ''}{r.name}</div>{r.aliases && r.aliases.length ? <div className="text-[11px] text-[var(--fg-3)]">别名：{r.aliases.join('、')}</div> : null}</td>
+      <td className={'p-2 !whitespace-normal min-w-[220px] ' + (child ? 'pl-6' : '')}><div className="font-medium">{child ? '└ ' : ''}{r.name}</div>{r.aliases && r.aliases.length ? <div className="text-[11px] text-[var(--fg-3)]">别名：{r.aliases.join('、')}</div> : null}</td>
       <td className="p-2">{CAT[r.category] || r.category}</td>
       <td className="p-2 whitespace-nowrap">{r.chapters.length ? epRanges(r.chapters) : '—'}</td>
       <td className="p-2 text-[var(--fg-4)]" title="三期：原著检索核实">—</td>
@@ -97,7 +98,7 @@ export function AssetTotalView({ projectId, table, onOpen }) {
       </div>
       {!shown.length ? <EmptyState title="没有符合条件的资产" /> : (
         <div className="overflow-x-auto rounded-lg border border-[var(--line)]">
-          <table className="w-full text-[13px]">
+          <table className="w-full min-w-[980px] text-[13px] [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
             <thead className="bg-white/[0.03] text-left text-[var(--fg-3)]"><tr><th className="w-6" /><th className="p-2">主图</th><th className="p-2">名称 / 别名</th><th className="p-2">类型</th><th className="p-2">出场集</th><th className="p-2">核实</th><th className="p-2">审核</th><th className="p-2">缺图</th><th className="p-2">状态数</th><th className="p-2">版本</th><th className="p-2">问题</th></tr></thead>
             <tbody>
               {shown.map((r) => [<Row key={r.id} r={r} />, ...(open.has(r.id) ? (kids.get(r.id) || []).map((k) => <Row key={k.id} r={k} child />) : [])])}
@@ -161,13 +162,13 @@ export function AssetTodoView({ table, onOpen, children }) {
   );
   return (
     <div className="space-y-3">
-      {children /* 缺图单出图（原「资产出图（按缺图单）」表格） */}
       <div className="grid gap-3 md:grid-cols-2">
         <List title="缺图（有镜用到却没图）" items={rows.filter((r) => r.state === '缺图')} render={(r) => r.name + '：' + r.shots.length + ' 镜用到'} />
         <List title="待审" items={rows.filter((r) => r.state === '待审')} render={(r) => r.name} />
         <List title="描述和主图不一致" items={rows.filter((r) => r.issues.some((x) => /描述和图不一致|待复核/.test(x)))} render={(r) => r.name + '：' + r.issues.filter((x) => /描述和图不一致|待复核/.test(x)).join('；')} />
         <List title="待更新的镜（提示词写在资产改动之前）" items={rows.filter((r) => r.stale > 0)} render={(r) => r.name + '：' + r.shots.filter((s) => s.stale).map((s) => '第' + s.ch + '集第' + s.idx + '镜').join('、')} />
       </div>
+      {children /* 缺图单出图（原「资产出图（按缺图单）」表格），放在清单后面 */}
       <div className="panel p-3 text-[12px] text-[var(--fg-4)]">重制队列：二期上线（改资产后受影响的镜按章排队：重写提示词 → 重出片 → 核对选用 → 整章导出 → 终审 → 覆盖交付）</div>
     </div>
   );
