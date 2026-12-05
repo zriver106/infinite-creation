@@ -123,10 +123,38 @@ def paste(job):
     p = job['paste']; init = imread(p['init']); H, W = init.shape[:2]
     gen = cv2.resize(imread(p['gen']), (W, H), interpolation=cv2.INTER_AREA)
     m = cv2.resize(imread(p['mask'], cv2.IMREAD_GRAYSCALE), (W, H)).astype(np.float32) / 255.0
-    m = cv2.GaussianBlur(m, (0, 0), 3.0)[..., None]
+    # 只往壳那侧羽化：重画区里一律用重画结果（12-05 站位：双向羽化把白模的浅灰带进家具边缘，成了白色剪影描边）
+    m = np.maximum(m, cv2.GaussianBlur(m, (0, 0), 3.0))[..., None]
     out = gen.astype(np.float32) * m + init.astype(np.float32) * (1 - m)
     imwrite(p['out'], np.clip(out, 0, 255).astype(np.uint8))
     return {'ok': True, 'pasted': True}
+
+
+def whitecheck(job):
+    # 重画区里的大块白斑（12-05 站位：L02 机位图家具后面整块发白，审图没拦住）：{ white:{ img, mask, out_mask, min_frac } }
+    # 白＝三通道都很亮且几乎没颜色；只看重画区（壳是投影来的）；开运算去掉细碎高光，按连通块面积算
+    p = job['white']; im = imread(p['img']); H, W = im.shape[:2]
+    m = cv2.resize(imread(p['mask'], cv2.IMREAD_GRAYSCALE), (W, H)) > 127
+    lo = im.min(axis=2).astype(np.int16); hi = im.max(axis=2).astype(np.int16)
+    w = (lo >= int(p.get('level', 236))) & ((hi - lo) <= 18) & m
+    w = cv2.morphologyEx(w.astype(np.uint8), cv2.MORPH_OPEN, np.ones((7, 7), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(w, 8)
+    lap = cv2.Laplacian(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY).astype(np.float32), cv2.CV_32F)
+    min_px = float(p.get('min_frac', 0.006)) * W * H
+    keep = np.zeros((H, W), np.uint8); blobs = []
+    for i in range(1, n):
+        x, y, bw, bh, area = [int(v) for v in st[i]]
+        if y <= 2 and bh < 0.06 * H: continue   # 贴着顶边的扁条是吊顶灯带的光，不算
+        if area < min_px: continue
+        # 没画出东西的白斑：一半以上接近纯白、几乎没有纹理；白墙、灯板、磨砂玻璃都有纹理或不到纯白（L01 已验收图试过不误报）
+        sel = lab[y:y + bh, x:x + bw] == i
+        if float((lo[y:y + bh, x:x + bw][sel] >= 250).mean()) < float(p.get('pure_frac', 0.4)): continue
+        if float(np.abs(lap[y:y + bh, x:x + bw][sel]).mean()) > float(p.get('max_tex', 1.6)): continue
+        if True:
+            keep[lab == i] = 255; blobs.append([int(st[i, 0]), int(st[i, 1]), int(st[i, 2]), int(st[i, 3])])
+    if blobs and p.get('out_mask'):
+        imwrite(p['out_mask'], cv2.dilate(keep, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (31, 31))))
+    return {'ok': True, 'white_frac': round(float((keep > 0).mean()), 4), 'blobs': blobs}
 
 
 def blank(job):
@@ -162,4 +190,4 @@ def blank(job):
 
 if __name__ == '__main__':
     job = json.load(open(sys.argv[1], encoding='utf-8-sig'))
-    print(json.dumps(paste(job) if job.get('paste') else blank(job) if job.get('blank') else run(job), ensure_ascii=False))
+    print(json.dumps(paste(job) if job.get('paste') else whitecheck(job) if job.get('white') else blank(job) if job.get('blank') else run(job), ensure_ascii=False))

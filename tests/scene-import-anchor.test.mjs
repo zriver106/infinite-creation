@@ -42,3 +42,11 @@ test('空壳描述按机位：正对／左右／背后分开写，背后的门�
   assert.deepEqual(SP.wallsInView({ yaw: 345 }), { front: 'north', right: 'east', back: 'south', left: 'west' });
   assert.equal(SP.openingsByView(M, null).back, '');
 });
+
+test('site_check ok:true＋reuse_from：借用同场已验收图记成本镜场景图；借的那张没验收就拒', () => {
+  const rec = SM.loadAccepted('p2', 'L02-店'); rec.shots = { s1: { file: 'scene_master/L02-店/mv/定稿/s1.png', size: 9, cam: { pos: [1, 1] }, site_ok: true }, s3: { file: 'x.png', site_ok: false } }; SM.saveAccepted('p2', 'L02-店', rec);
+  const r = SM.setSiteCheck('p2', 'L02-店', [{ id: 's2', ok: true, reuse_from: 's1', note: '同机位' }, { id: 's4', ok: true, reuse_from: 's3' }]);
+  assert.deepEqual(r.passed, ['s2']); assert.equal(r.rejected[0].id, 's4');
+  const s2 = SM.loadAccepted('p2', 'L02-店').shots.s2;
+  assert.equal(s2.file, 'scene_master/L02-店/mv/定稿/s1.png'); assert.equal(s2.reused_from, 's1'); assert.equal(s2.site_ok, true);
+});

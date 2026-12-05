@@ -42,9 +42,9 @@ export async function POST(req, { params }) {
     return withWriteContext('POST /api/projects/:id/scene-mv site_check', async () => {
       const r = setSiteCheck(id, sceneId, body.items, { Assets });
       let rerun = null;
-      if (r.rejected.length) {
+      if (r.rejected.some((x) => x.kind !== 'reuse_bad')) {
         if (j) return NextResponse.json({ ...r, rerun: null, note: '这个地点的多视角正在跑，退回的等它跑完再重提' });
-        const shotIds = r.rejected.filter((x) => x.id !== 'overview' && x.kind !== 'view' && x.kind !== 'anchor' && x.id !== 'furniture_ref').map((x) => x.id);
+        const shotIds = r.rejected.filter((x) => x.id !== 'overview' && x.kind !== 'view' && x.kind !== 'anchor' && x.kind !== 'reuse_bad' && x.id !== 'furniture_ref').map((x) => x.id);
         // 投影法锚点退回：按原机位、带意见重出（重出后又回到待验收）
         const anchors = r.rejected.filter((x) => x.kind === 'anchor' && x.cam && Array.isArray(x.cam.pos)).map((x) => ({ id: x.id, ...x.cam }));
         // 锚定视角退回：资产已恢复原图，按原机位带着意见重出，重出后又回到待验收
