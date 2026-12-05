@@ -221,7 +221,9 @@ test('没有自动承接开关（Andy 12-05）：没标衔接状态不接；衔�
   core.Shots.setCutIn(b.id, { state: 'none', reason: '切到另一场' });
   assert.equal(LC.leadInContext(p.id, core.Shots.get(b.id)).decision.on, false);
   core.Shots.setFrameAnchor(b.id, { first_frame_source: 'prev_clip22' });
-  assert.equal(LC.leadInContext(p.id, core.Shots.get(b.id)).decision.on, true, '手动接照常');
+  assert.equal(LC.leadInContext(p.id, core.Shots.get(b.id)).decision.on, false, '标了无需衔接：残留的旧开关 prev_clip22 不再压过衔接状态（跟进2 12-05 场头断链）');
+  core.Shots.setCutIn(b.id, null);
+  assert.equal(LC.leadInContext(p.id, core.Shots.get(b.id)).decision.on, true, '没标衔接状态时旧开关照常');
 });
 
 test('合并缺图单：同名同类替换、voids 标作废不留冲突行、写了戏份说明却没进缺图单的报出来', async () => {

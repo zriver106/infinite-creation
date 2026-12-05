@@ -78,3 +78,14 @@ test('HTTP：POST /chapters/:cid/link-states auto 补标、GET 列出每镜状�
   const get = await (await R.GET(new Request('http://x/'), prm)).json();
   assert.equal(get.shots.find((s) => s.idx === 2).head_label, '衔接首帧');
 });
+
+test('衔接状态压过旧开关：场头残留 prev_clip22 但标了无需衔接 → 不承接；标了衔接首帧、旧开关 none → 承接；没标才看旧开关', async () => {
+  const { leadInDecision } = await import('../lib/core/lead-in.js');
+  const prev = { id: 'p', chapter: '第1章', idx: 8, scene_ids: ['a'] };
+  const none = JSON.stringify({ state: 'none', reason: '换到第2场', auto: true });
+  const head = JSON.stringify({ state: 'head', reason: '同场相邻' });
+  assert.equal(leadInDecision({ chapter: '第1章', idx: 9, first_frame_source: 'prev_clip22', cut_in: none, scene_ids: ['a'] }, prev).on, false);
+  assert.equal(leadInDecision({ chapter: '第1章', idx: 9, first_frame_source: 'none', cut_in: head, scene_ids: ['a'] }, prev).on, true);
+  assert.equal(leadInDecision({ chapter: '第1章', idx: 9, first_frame_source: 'prev_clip22', scene_ids: ['a'] }, prev).on, true);
+  assert.equal(leadInDecision({ chapter: '第1章', idx: 9, first_frame_source: 'assets/x.png', cut_in: head, scene_ids: ['a'] }, prev).on, false, '用首帧图的镜不叠承接');
+});

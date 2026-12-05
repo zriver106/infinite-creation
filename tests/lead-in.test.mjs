@@ -48,7 +48,7 @@ test('何时承接（Andy 12-05：衔接状态）：衔接首帧接 22 帧；无
   assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s1'], visual: '江澈站起来' }, prev).on, false, '没标：同地点也不接（不按物理规则）');
   assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s1'], first_frame_source: 'prev_clip22' }, prev).on, true, '手动接');
   assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s2'], first_frame_source: 'prev_clip22' }, prev).on, false, '手动接但换了地点：不接（站位 12-04）');
-  assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s1'], first_frame_source: 'none', cut_in: L2('head') }, prev).on, false, '手动不接');
+  assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s1'], first_frame_source: 'none', cut_in: L2('head') }, prev).on, true, '衔接状态是唯一口径：标了衔接首帧就接，旧开关 none 不再压过它（手动不接现在会同时写成无需衔接）');
   assert.equal(L.leadInDecision({ idx: 2, scene_ids: ['s1'], first_frame_source: 'prev_shot' }, prev).on, false, '用了首帧图');
   assert.equal(L.leadInDecision({ idx: 1, scene_ids: ['s1'] }, null).on, false, '本章第一镜');
 });
@@ -108,9 +108,9 @@ test('分镜开关接口 lead_in：on / off / auto；列表接口带 lead_in 判
   let r = await call({ action: 'lead_in', value: 'off' });
   assert.equal(r.j.first_frame_source, 'none'); assert.equal(r.j.lead_in.on, false);
   r = await call({ action: 'lead_in', value: 'auto' });
-  assert.equal(r.j.first_frame_source, ''); assert.equal(r.j.lead_in.on, true); assert.equal(r.j.lead_in.mode, 'auto');
+  assert.equal(r.j.first_frame_source, ''); assert.equal(r.j.lead_in.on, false, 'off 已写成无需衔接，auto 只清旧开关、不动衔接状态');
   r = await call({ action: 'lead_in', value: 'on' });
-  assert.equal(r.j.first_frame_source, 'prev_clip22'); assert.equal(r.j.lead_in.mode, 'manual');
+  assert.equal(r.j.first_frame_source, 'prev_clip22'); assert.equal(r.j.lead_in.on, true); assert.match(r.j.lead_in.reason, /手动承接/);
   assert.equal((await call({ action: 'lead_in', value: 'maybe' })).status, 400);
   const { GET } = await import('../app/api/projects/[id]/shots/route.js');
   const list = await (await GET(new Request('http://x/'), { params: Promise.resolve({ id: p.id }) })).json();
