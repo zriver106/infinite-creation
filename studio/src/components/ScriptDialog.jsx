@@ -10,8 +10,8 @@ const LINK_ZH = { head: '衔接首帧', none: '无需衔接' };
 const linkOf = (s) => { try { const c = typeof s.cut_in === 'string' ? (s.cut_in ? JSON.parse(s.cut_in) : null) : s.cut_in; return c && c.state ? c : null; } catch { return null; } };
 const placeOf = (s) => String(s.scene_name || '').replace(/^【|】$/g, '').split('｜').pop() || '（没写地点）';
 
-// 章节「剧本/分镜」（需求定稿第四节）：剧本、分镜两个页签。AI 生成剧本/分镜一次出两样（起「写剧本/分镜」任务，结果由任务落库）；
-// 改写时可选只改剧本、只改分镜或两样一起。分镜页签按「分镜（场景）→ 子镜头」两层列出，可就地查看和改画面、机位、时长。
+// 章节「剧本 / 提示词」（需求「分镜并进提示词」第五节）：剧本页签写剧本（AI 生成剧本写完自动接生成提示词）；
+// 提示词页签按「场 → 生成段」列出时长、衔接、在场、台词、中文画面摘要、提示词全文，可就地查看和手动调整。
 export default function ScriptDialog({ projectId, chapter, running, onRefresh, onClose }) {
   const toast = useToast();
   const initial = chapter.script || '';
@@ -19,7 +19,6 @@ export default function ScriptDialog({ projectId, chapter, running, onRefresh, o
   const [text, setText] = useState(initial);
   const [saved, setSaved] = useState(initial);
   const [instruction, setInstruction] = useState('');
-  const [part, setPart] = useState('both');
   const [showNovel, setShowNovel] = useState(false);
   const [busy, setBusy] = useState(null);
   const [shots, setShots] = useState(null);
@@ -50,21 +49,26 @@ export default function ScriptDialog({ projectId, chapter, running, onRefresh, o
     return out;
   }, [shots]);
 
-  async function submitAi(p, requirement) {
+  async function submitScript(requirement) {
     if (running) return;
-    const what = p === 'script' ? '剧本' : p === 'storyboard' ? '分镜' : '剧本和分镜';
-    const exists = (p !== 'storyboard' && hasSaved) || (p !== 'script' && (shots || []).length);
-    if (exists && !(await toast.confirm('AI 会重新写本章' + what + '并覆盖现有内容（旧分镜标作废、不删除），继续？', { danger: true }))) return;
+    if (hasSaved && !(await toast.confirm('AI 会按原著重写本章剧本并覆盖现有内容，继续？', { danger: true }))) return;
     setBusy('正在提交…');
     try {
-      await api.post('/api/projects/' + projectId + '/chapters/' + chapter.id + '/script/rewrite', { part: p, ...(requirement ? { requirement } : {}) });
-      toast.info('已提交「写' + what + '」任务，写完会自动保存' + (p !== 'script' ? '，拆完分镜接着写提示词' : ''));
+      await api.post('/api/projects/' + projectId + '/chapters/' + chapter.id + '/script/rewrite', { ...(requirement ? { requirement } : {}) });
+      toast.info('已提交「生成剧本」，写完会自动保存' + ((shots || []).length ? '' : '，并接着生成提示词'));
       onRefresh && onRefresh();
-    } catch (e) {
-      toast.error(e.message);
-    } finally {
-      setBusy(null);
-    }
+    } catch (e) { toast.error(e.message); } finally { setBusy(null); }
+  }
+
+  async function submitPrompts(plan) {
+    if (running) return;
+    if (plan && (shots || []).length && !(await toast.confirm('按剧本重新拆段、重写本章全部提示词：现有 ' + shots.length + ' 个生成段写完后标作废（不删除、视频保留）。继续？', { danger: true, confirmLabel: '重做提示词' }))) return;
+    setBusy('正在提交…');
+    try {
+      const r = await api.post('/api/projects/' + projectId + '/chapters/' + chapter.id + '/write-prompts', plan ? { plan: true } : {});
+      toast.info(r && r.plan ? '已提交「生成提示词」：按剧本一场一场规划、装段、逐段写（共 ' + r.total + ' 场）' : '已提交提示词撰写（补写缺的 ' + ((r && r.missing) || 0) + ' 段）');
+      onRefresh && onRefresh();
+    } catch (e) { toast.error(e.message); } finally { setBusy(null); }
   }
 
   async function save() {
@@ -88,7 +92,7 @@ export default function ScriptDialog({ projectId, chapter, running, onRefresh, o
     if (!edit) return;
     setBusy('正在保存子镜头…');
     try {
-      await api.patch('/api/projects/' + projectId + '/shots/' + edit.id, { visual: edit.visual, camera: edit.camera, duration: Number(edit.duration) || 1 });
+      await api.patch('/api/projects/' + projectId + '/shots/' + edit.id, { visual: edit.visual, video_prompt: edit.video_prompt, duration: Number(edit.duration) || 1 });
       toast.success('已保存第 ' + edit.idx + ' 个子镜头');
       setEdit(null);
       loadShots();
@@ -103,8 +107,8 @@ export default function ScriptDialog({ projectId, chapter, running, onRefresh, o
     <Modal
       open
       onOpenChange={(o) => !o && !busy && onClose()}
-      title={'剧本/分镜 · ' + chapter.title}
-      description="剧本先写，分镜只照剧本拆；AI 生成会自动保存。"
+      title={'剧本 / 提示词 · ' + chapter.title}
+      description="先写剧本，再按剧本一场一场写提示词；AI 生成会自动保存。"
       size="xl"
       footer={
         <>
@@ -121,7 +125,7 @@ export default function ScriptDialog({ projectId, chapter, running, onRefresh, o
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Segmented value={tab} onChange={setTab} options={[{ value: 'script', label: '剧本' }, { value: 'storyboard', label: '分镜' + (shots && shots.length ? '（' + segments.length + '）' : '') }]} />
+          <Segmented value={tab} onChange={setTab} options={[{ value: 'script', label: '剧本' }, { value: 'storyboard', label: '提示词' + (shots && shots.length ? '（' + segments.length + ' 场）' : '') }]} />
           {tab === 'script' ? (
             <span className="inline-flex items-center gap-2 text-[11.5px] text-[var(--fg-3)]">
               <FileText size={12} className="opacity-70" />
@@ -142,7 +146,7 @@ export default function ScriptDialog({ projectId, chapter, running, onRefresh, o
               </div>
             ) : null}
             <Field label="剧本正文">
-              <LongText rows={18} value={text} onChange={(e) => setText(e.target.value)} placeholder="【第1场｜时段｜地点】……（也可以点下方 AI 生成剧本/分镜）" />
+              <LongText rows={18} value={text} onChange={(e) => setText(e.target.value)} placeholder="【第1场｜时段｜地点】……（也可以点下方 AI 生成剧本）" />
             </Field>
           </>
         ) : (
@@ -156,9 +160,9 @@ export default function ScriptDialog({ projectId, chapter, running, onRefresh, o
                 <div key={g.key} className="rounded-xl border border-[var(--line)] bg-white/[0.02]">
                   <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-left" onClick={() => setOpen((o) => ({ ...o, [g.key]: !isOpen }))}>
                     {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                    <span className="text-[12.5px] font-semibold text-[var(--fg)]">分镜 {g.no || gi + 1}</span>
+                    <span className="text-[12.5px] font-semibold text-[var(--fg)]">第 {g.no || gi + 1} 场</span>
                     <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--fg-3)]">{placeOf(g.shots[0])}</span>
-                    <span className="shrink-0 text-[11px] text-[var(--fg-4)]">{total} 秒 · {g.shots.length} 个子镜头</span>
+                    <span className="shrink-0 text-[11px] text-[var(--fg-4)]">{total} 秒 · {g.shots.length} 段 · 缺提示词 {g.shots.filter((x) => x.mode !== 'ui_insert' && !String(x.video_prompt || '').trim()).length}</span>
                   </button>
                   {isOpen ? (
                     <div className="flex flex-col gap-2 border-t border-[var(--line)] p-3">
@@ -168,25 +172,29 @@ export default function ScriptDialog({ projectId, chapter, running, onRefresh, o
                         return (
                           <div key={s.id} className="rounded-lg border border-[var(--line)] bg-black/20 p-2.5 text-[11.5px] leading-relaxed text-[var(--fg-2)]">
                             <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-[var(--fg-4)]">
-                              <span className="font-semibold text-[var(--fg-2)]">第 {s.idx} 个子镜头</span>
+                              <span className="font-semibold text-[var(--fg-2)]">第 {s.idx} 段</span>
                               <span>{s.duration} 秒</span>
                               <span>{link ? LINK_ZH[link.state] || link.state : '衔接未标'}</span>
                               {s.mode === 'ui_insert' ? <span>插入镜</span> : null}
                               <span className="min-w-0 flex-1 truncate">在场：{nameOf(s.character_ids).join('、') || '—'}</span>
-                              {!editing && !running ? <Button variant="ghost" size="xs" onClick={() => setEdit({ id: s.id, idx: s.idx, visual: s.visual || '', camera: s.camera || '', duration: s.duration })}>调整</Button> : null}
+                              {!editing && !running ? <Button variant="ghost" size="xs" onClick={() => setEdit({ id: s.id, idx: s.idx, visual: s.visual || '', video_prompt: s.video_prompt || '', duration: s.duration })}>调整</Button> : null}
                             </div>
                             {s.dialogue ? <div className="whitespace-pre-wrap text-[var(--fg)]">{s.dialogue}</div> : null}
                             {editing ? (
                               <div className="mt-2 flex flex-col gap-2">
-                                <Field label="画面"><Textarea rows={3} value={edit.visual} onChange={(e) => setEdit({ ...edit, visual: e.target.value })} /></Field>
-                                <Field label="景别运镜"><Textarea rows={2} value={edit.camera} onChange={(e) => setEdit({ ...edit, camera: e.target.value })} /></Field>
+                                <Field label="中文画面摘要"><Textarea rows={3} value={edit.visual} onChange={(e) => setEdit({ ...edit, visual: e.target.value })} /></Field>
+                                <Field label="提示词"><Textarea rows={12} value={edit.video_prompt} onChange={(e) => setEdit({ ...edit, video_prompt: e.target.value })} className="font-mono text-[11px]" /></Field>
                                 <Field label="时长（秒）"><Textarea rows={1} value={String(edit.duration)} onChange={(e) => setEdit({ ...edit, duration: e.target.value })} /></Field>
                                 <div className="flex gap-2"><Button variant="primary" size="xs" onClick={saveShot}>保存</Button><Button variant="ghost" size="xs" onClick={() => setEdit(null)}>取消</Button></div>
                               </div>
                             ) : (
                               <>
                                 <div className="mt-1 text-[var(--fg-3)]">画面：{s.visual || '—'}</div>
-                                <div className="text-[var(--fg-4)]">景别运镜：{s.camera || '—'}</div>
+                                {s.mode === 'ui_insert' ? <div className="text-[var(--fg-4)]">屏幕字插入镜，不写提示词</div> : (
+                                  <details className="mt-1"><summary className="cursor-pointer text-[var(--fg-4)]">提示词{String(s.video_prompt || '').trim() ? '（' + String(s.video_prompt).length + ' 字）' : '（还没写）'}</summary>
+                                    <pre className="mt-1 max-h-72 overflow-auto whitespace-pre-wrap rounded bg-black/30 p-2 font-mono text-[10.5px] text-[var(--fg-3)]">{s.video_prompt || ''}</pre>
+                                  </details>
+                                )}
                               </>
                             )}
                           </div>
@@ -201,20 +209,38 @@ export default function ScriptDialog({ projectId, chapter, running, onRefresh, o
         )}
 
         <div className="flex flex-col gap-3 rounded-xl border border-[var(--line)] bg-white/[0.02] p-3.5">
-          <div className="flex flex-col gap-0.5">
-            <strong className="text-[12.5px] font-semibold text-[var(--fg)]">AI 剧本/分镜</strong>
-            <span className="text-[11px] leading-relaxed text-[var(--fg-4)]">一次写剧本再拆分镜，写完自动保存，拆完接着写提示词。</span>
-          </div>
-          <Button variant="primary" size="sm" disabled={running || !!busy || !chapter.novel} onClick={() => submitAi('both', '')}>
-            <Sparkles size={13} /> AI 生成剧本/分镜
-          </Button>
-          <Field label="改写要求">
-            <Textarea rows={2} value={instruction} onChange={(e) => setInstruction(e.target.value)} placeholder="例如：第 2 场的冲突再强一点、分镜开场先拍进店…" />
-          </Field>
-          <Segmented value={part} onChange={setPart} options={[{ value: 'both', label: '两样一起' }, { value: 'script', label: '只改剧本' }, { value: 'storyboard', label: '只改分镜' }]} />
-          <Button variant="secondary" size="sm" disabled={running || !!busy || !instruction.trim() || (part === 'storyboard' && !hasSaved)} onClick={() => submitAi(part, instruction.trim())}>
-            <Wand2 size={13} /> AI 改写
-          </Button>
+          {tab === 'script' ? (
+            <>
+              <div className="flex flex-col gap-0.5">
+                <strong className="text-[12.5px] font-semibold text-[var(--fg)]">AI 剧本</strong>
+                <span className="text-[11px] leading-relaxed text-[var(--fg-4)]">按原著写本章剧本，写完自动保存{(shots || []).length ? '' : '，并接着生成提示词'}。</span>
+              </div>
+              <Button variant="primary" size="sm" disabled={running || !!busy || !chapter.novel} onClick={() => submitScript('')}>
+                <Sparkles size={13} /> AI 生成剧本
+              </Button>
+              <Field label="改写要求">
+                <Textarea rows={2} value={instruction} onChange={(e) => setInstruction(e.target.value)} placeholder="例如：第 2 场的冲突再强一点、台词更口语…" />
+              </Field>
+              <Button variant="secondary" size="sm" disabled={running || !!busy || !instruction.trim()} onClick={() => submitScript(instruction.trim())}>
+                <Wand2 size={13} /> AI 改写剧本
+              </Button>
+            </>
+          ) : (
+            <>
+              <div className="flex flex-col gap-0.5">
+                <strong className="text-[12.5px] font-semibold text-[var(--fg)]">AI 提示词</strong>
+                <span className="text-[11px] leading-relaxed text-[var(--fg-4)]">按剧本一场一场规划时刻、系统装段、逐段写提示词；不出图、不出片。</span>
+              </div>
+              <Button variant="primary" size="sm" disabled={running || !!busy || !hasSaved} onClick={() => submitPrompts(false)}>
+                <Sparkles size={13} /> {(shots || []).length ? '补写缺的提示词' : '生成提示词'}
+              </Button>
+              {(shots || []).length ? (
+                <Button variant="secondary" size="sm" disabled={running || !!busy || !hasSaved} onClick={() => submitPrompts(true)}>
+                  <Wand2 size={13} /> 重做提示词（按剧本重新拆段）
+                </Button>
+              ) : null}
+            </>
+          )}
         </div>
       </div>
 

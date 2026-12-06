@@ -167,18 +167,17 @@ export default function ChaptersPage({ projectId, chapters, onRefresh, running, 
   // 「生成剧本/分镜」（需求定稿：剧本和分镜合成一个环节）：起「写剧本/分镜」任务，先写剧本存盘再拆镜存盘，拆完接着写提示词。
   // 已有剧本或分镜先确认（旧分镜标作废、不删除）。本章有任务时按钮置灰，后端同章去重再挡一次（409）。
   async function submitStoryboard(c) {
-    if (String(c.script || '').trim() || c.shotCount > 0) {
+    if (String(c.script || '').trim()) {
       const ok = await toast.confirm(
-        '「' + c.title + '」已有' + (String(c.script || '').trim() ? '剧本' : '') + (c.shotCount > 0 ? (String(c.script || '').trim() ? '和 ' : ' ') + c.shotCount + ' 个子镜头' + (c.doneCount ? '（其中 ' + c.doneCount + ' 个已出视频）' : '') : '') + '。\n'
-          + '重新生成会按原著重写剧本，再照剧本重新拆分镜（旧分镜标作废、不删除；不出图、不出视频）。\n确定重新生成？',
-        { danger: true, confirmLabel: '重新生成剧本/分镜' },
+        '「' + c.title + '」已有剧本。重新生成会按原著重写剧本（不出图、不出视频）' + (c.shotCount > 0 ? '；本章已有 ' + c.shotCount + ' 个生成段，剧本写完后要在「剧本 / 提示词」里手动「重做提示词」' : '') + '。\n确定重新生成？',
+        { danger: true, confirmLabel: '重新生成剧本' },
       );
       if (!ok) return;
     }
     setSbSubmitting(c.title);
     try {
-      await api.post('/api/projects/' + projectId + '/chapters/' + c.id + '/script/rewrite', { part: 'both' });
-      toast.info('已提交「' + c.title + '」生成剧本/分镜（拆完接着写提示词，不出视频）');
+      await api.post('/api/projects/' + projectId + '/chapters/' + c.id + '/script/rewrite', {});
+      toast.info('已提交「' + c.title + '」生成剧本' + (c.shotCount ? '' : '（写完接着生成提示词，不出视频）'));
       onRefresh && onRefresh();
     } catch (e) {
       toast.error(e.message);
@@ -195,7 +194,7 @@ export default function ChaptersPage({ projectId, chapters, onRefresh, running, 
     const withVideo = Number(c.missingPromptWithVideo) || 0;
     const extra = withVideo ? '；另有 ' + withVideo + ' 镜已出视频但没有提示词，不补写' : '';
     if (isRunningChapter) return { label: n ? '提示词撰写（缺 ' + n + '）' : '提示词撰写', disabled: true, title: '本章有任务在跑，不能撰写提示词' };
-    if (!c.shotCount) return { label: '提示词撰写', disabled: true, title: '本章还没有分镜，先「生成剧本/分镜」' };
+    if (!c.shotCount) return { label: '生成提示词', disabled: !String(c.script || '').trim(), title: String(c.script || '').trim() ? '按剧本一场一场规划时刻、装段、逐段写提示词（不出视频）' : '本章还没有剧本，先「生成剧本」' };
     if (!n) return { label: '提示词已齐', disabled: true, title: '本章 ' + c.shotCount + ' 镜都已有视频提示词' + extra };
     return { label: '提示词撰写（缺 ' + n + '）', disabled: false, title: '只给本章缺提示词的 ' + n + ' 镜补写视频提示词（复用已有素材；不清分镜、不改剧本、不出视频）' + extra };
   }
@@ -476,12 +475,12 @@ export default function ChaptersPage({ projectId, chapters, onRefresh, running, 
                             variant="secondary"
                             size="xs"
                             className="min-w-[5.5rem] flex-1"
-                            title={isRunningChapter ? '本章有任务在跑，不能生成剧本/分镜' : !c.novel ? '本章没有原著正文' : '写剧本、拆分镜，拆完接着写提示词（不出视频）'}
+                            title={isRunningChapter ? '本章有任务在跑，不能生成剧本' : !c.novel ? '本章没有原著正文' : '按原著写剧本，写完接着生成提示词（不出视频）'}
                             loading={sbSubmitting === c.title}
                             disabled={isRunningChapter || loading || sbSubmitting === c.title || !c.novel}
                             onClick={() => submitStoryboard(c)}
                           >
-                            <Layers size={11} /> 生成剧本/分镜
+                            <Layers size={11} /> 生成剧本
                           </Button>
                           {(() => {
                             const pw = promptWriteState(c, isRunningChapter);
@@ -529,7 +528,7 @@ export default function ChaptersPage({ projectId, chapters, onRefresh, running, 
                       ) : null}
                       {canEdit ? (
                         <>
-                          <Button variant="secondary" size="iconSm" title="剧本/分镜" aria-label="剧本/分镜" onClick={() => setScripting(c)}>
+                          <Button variant="secondary" size="iconSm" title="剧本 / 提示词" aria-label="剧本 / 提示词" onClick={() => setScripting(c)}>
                             <FileText size={13} />
                           </Button>
                           <Button variant="secondary" size="iconSm" title="编辑章节" aria-label="编辑章节" onClick={() => openEdit(c)}>
