@@ -41,9 +41,11 @@ export async function POST(req, { params }) {
       } else if (action === 'lead_in') {
         const v = String(body.value || '');
         if (!['on', 'off', 'auto'].includes(v)) return NextResponse.json({ error: 'value 只能是 on / off / auto' }, { status: 400 });
-        // 旧开关并进衔接状态（唯一口径）：on＝衔接首帧、off＝无需衔接（手动），auto＝只清旧开关，衔接状态不动
-        Shots.setFrameAnchor(sid, { first_frame_source: v === 'on' ? LEAD_IN_SOURCE : v === 'off' ? LEAD_IN_OFF : '', first_frame_path: '', first_frame_from_shot_id: '', first_frame_from_video_id: '' });
-        if (v === 'on' || v === 'off') Shots.setCutIn(sid, { state: v === 'on' ? 'head' : 'none', reason: '手动' + (v === 'on' ? '承接' : '不承接') + (body.reason ? '：' + String(body.reason).slice(0, 200) : ''), at: Date.now() });
+        // 旧开关并进衔接状态（需求定稿第四节 12）：on＝衔接首帧、off＝无需衔接，只写衔接状态；首帧来源里不再存 prev_clip22 / none，残留的清掉
+        const cur = Shots.get(sid);
+        if (cur && (cur.first_frame_source === LEAD_IN_SOURCE || cur.first_frame_source === LEAD_IN_OFF)) Shots.setFrameAnchor(sid, { first_frame_source: '', first_frame_path: '', first_frame_from_shot_id: '', first_frame_from_video_id: '' });
+        if (v === 'on' || v === 'off') Shots.setCutIn(sid, { state: v === 'on' ? 'head' : 'none', reason: '手动' + (v === 'on' ? '承接' : '不承接') + (body.reason ? '：' + String(body.reason).slice(0, 200) : ''), at: Date.now() });
+
       } else if (action === 'link_state') {
         // 衔接状态（Andy 12-05）：{ state: 衔接首帧 | 无需衔接 | 衔接尾帧, reason }；衔接尾帧＝让下一镜衔接首帧
         const link = normalizeLink(body);

@@ -106,11 +106,11 @@ test('分镜开关接口 lead_in：on / off / auto；列表接口带 lead_in 判
   const { POST } = await import('../app/api/projects/[id]/shots/[sid]/first-frame/route.js');
   const call = async (body) => { const r = await POST(new Request('http://x/', { method: 'POST', body: JSON.stringify(body) }), { params: Promise.resolve({ id: p.id, sid: b.id }) }); return { status: r.status, j: await r.json() }; };
   let r = await call({ action: 'lead_in', value: 'off' });
-  assert.equal(r.j.first_frame_source, 'none'); assert.equal(r.j.lead_in.on, false);
+  assert.equal(r.j.first_frame_source, '', '只写衔接状态，不再存 none'); assert.equal(r.j.lead_in.on, false);
   r = await call({ action: 'lead_in', value: 'auto' });
   assert.equal(r.j.first_frame_source, ''); assert.equal(r.j.lead_in.on, false, 'off 已写成无需衔接，auto 只清旧开关、不动衔接状态');
   r = await call({ action: 'lead_in', value: 'on' });
-  assert.equal(r.j.first_frame_source, 'prev_clip22'); assert.equal(r.j.lead_in.on, true); assert.match(r.j.lead_in.reason, /手动承接/);
+  assert.equal(r.j.first_frame_source, '', '只写衔接状态，不再存 prev_clip22'); assert.equal(r.j.lead_in.on, true); assert.match(r.j.lead_in.reason, /手动承接/);
   assert.equal((await call({ action: 'lead_in', value: 'maybe' })).status, 400);
   const { GET } = await import('../app/api/projects/[id]/shots/route.js');
   const list = await (await GET(new Request('http://x/'), { params: Promise.resolve({ id: p.id }) })).json();
