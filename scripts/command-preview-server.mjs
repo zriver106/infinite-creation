@@ -630,9 +630,10 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/ws' || p.startsWith('/ws/')) return send(res, 404, { error: '预览不代理 WebSocket' });
     if (p.startsWith('/api/') || p.startsWith('/files/') || p.startsWith('/samples/')) return proxyGet(req, res);
-    // 裸路径 / 默认进入指挥系统总览
-    if (p === '/' && !url.searchParams.get('mode')) { res.writeHead(302, { location: '/?mode=command&sub=overview', 'cache-control': 'no-store' }); return res.end(); }
-    return serveStatic(req, res, p);
+    // 网页入口只留 4710（Andy 12-06「后台客户端没必要这么多入口」「保留4710」）：4620 只做接口，页面一律跳到 4710 同一路径
+    const ui = process.env.CMD_UI_URL || 'http://127.0.0.1:4710';
+    const q = url.search || (p === '/' ? '?mode=command&sub=overview' : '');
+    res.writeHead(302, { location: ui + p + q, 'cache-control': 'no-store' }); return res.end();
   } catch (e) {
     send(res, 500, { error: String(e.message || e) });
   }
