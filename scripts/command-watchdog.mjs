@@ -416,9 +416,13 @@ async function round() {
   for (const [pid, b] of Object.entries(state.backlog || {})) {
     if (!b || !b.total) continue;
     const lines = (b.groups || []).map((g) => g.count + ' 镜「' + g.reason + '」→ 找' + g.who + '（' + g.shots.slice(0, 4).join('、') + (g.count > 4 ? '…' : '') + '）');
-    backlogFound.push({ key: 'gpu_idle_backlog:' + pid.slice(0, 8), level: 'ERROR', check: 1, title: 'GPU 空转 ' + Math.round(idleMin) + ' 分钟，还有 ' + b.total + ' 镜待出', text: '项目 ' + pid.slice(0, 8) + ' 提示词齐、没出片的镜按原因：' + lines.join('；'), sig: JSON.stringify((b.groups || []).map((g) => g.reason)) });
+    // 去重和升级（总导 12-05：旧告警两小时刷了九百多条）：开始报一次（注意），之后每 30 分钟提醒一次，满 1 小时升为严重再推一次；
+    // 原因的种类变了才另报；卡点消失时 diffAlerts 报一次「已恢复」。签名里不放分钟数和镜数，标题里的分钟数照样刷新但不推送
+    const lv = idleMin >= 60 ? 'ERROR' : 'WARN';
+    backlogFound.push({ key: 'gpu_idle_backlog:' + pid.slice(0, 8), level: lv, check: 1, title: 'GPU 空转 ' + Math.round(idleMin) + ' 分钟，还有 ' + b.total + ' 镜待出', text: '项目 ' + pid.slice(0, 8) + ' 提示词齐、没出片的镜按原因：' + lines.join('；'), sig: JSON.stringify({ r: (b.groups || []).map((g) => g.reason), t: Math.floor(idleMin / 30) }) });
   }
-  const found = [...backlogFound, ...L.evaluate({ now, cfg, gpu, gpuEmptySinceMs: state.gpuEmptySince, idle: { sinceMs: state.idleSince, lastRender: lastIcRender(now) }, extPatches, voidChains: voids, chains: views, allChains: [...byName.values()], procs, sessions, deadlines, gateFlag, queueChapters })];
+  // 配了积压检查，旧的「GPU 空闲」告警就并进新告警，不再单报
+  const found = [...backlogFound, ...L.evaluate({ now, cfg, gpu, gpuEmptySinceMs: state.gpuEmptySince, idle: { sinceMs: state.idleSince, lastRender: lastIcRender(now) }, extPatches, voidChains: voids, chains: views, allChains: [...byName.values()], procs, sessions, deadlines, gateFlag, queueChapters }).filter((x) => !((bl.projects || []).length && x.key === 'gpu_idle'))];
   const events = L.diffAlerts(state, found, nowIso, cfg.resolveAfterRounds);
   // 自动恢复（只对白名单脚本、进程没了的链）
   const recov = [];
