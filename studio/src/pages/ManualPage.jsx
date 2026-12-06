@@ -4,6 +4,10 @@ import { api } from '../lib/api.js';
 import { Badge, Button, Textarea } from '../components/ui.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import { useToast } from '../components/toast.jsx';
+import { SKILL_PIPELINE_NODES, MANUAL_DOC_STAGES } from '@shared';
+
+const BOOK_ZH = { 'adapt-rules': '改编规则书', 'h3-prompt-writing': '提示词规则书', 'sd-storyboard-engine': '分镜规则书', 'scene-blocking-consistency': '站位一致性' };
+const docKey = (c, d) => (c.dir || c.title) + '/' + String(d.file || '').slice(0, 2);
 
 // ---- 极简 Markdown 渲染（标题 / 表格 / 引用 / 列表 / 代码块 / 加粗 / 行内代码），不引入依赖 ----
 function inline(text, keyBase) {
@@ -119,6 +123,22 @@ export default function ManualPage() {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
+  // 按环节看（默认）：每组先列 IC 本环节实际读的规则书（只读，直接读 skills 目录），再列归到这一环节的手册篇目（总导 12-06）
+  const [view, setView] = useState(() => (new URLSearchParams(window.location.search).get('mv') === 'cat' ? 'cat' : 'stage'));
+  const [rb, setRb] = useState(null);
+  const [book, setBook] = useState(null);
+  useEffect(() => { api.get('/api/rulebooks').then(setRb).catch(() => setRb(null)); }, []);
+  async function openBook(skill) {
+    if (dirty && !window.confirm('当前文档有未保存的修改，切换后会丢失。继续吗？')) return;
+    try {
+      const r = await fetch('/api/rulebooks/' + encodeURIComponent(skill));
+      if (!r.ok) throw new Error('读不到规则书 ' + skill);
+      const text = await r.text();
+      setBook({ skill, file: decodeURIComponent(r.headers.get('x-rulebook-file') || ''), text, version: (rb && rb.books && rb.books[skill] && rb.books[skill].version) || '' });
+      setSel({ cat: '', doc: '' });
+      setEditing(false);
+    } catch (e) { toast.error(e.message); }
+  }
 
   const loadList = useCallback(async () => {
     try {
@@ -162,6 +182,7 @@ export default function ManualPage() {
 
   function pick(catId, file) {
     if (dirty && !window.confirm('当前文档有未保存的修改，切换后会丢失。继续吗？')) return;
+    setBook(null);
     setSel({ cat: catId, doc: file });
     writeUrlSel(catId, file);
     loadDoc(catId, file);
@@ -218,6 +239,31 @@ export default function ManualPage() {
     }
   }
 
+  // 按环节分组：[{ node, books:[[skill, secs]], docs:[{c, d, note}] }]，没归到环节的放「未归类」
+  const stageGroups = useMemo(() => {
+    if (!data) return [];
+    const by = {}; const loose = [];
+    for (const c of data.categories) for (const d of c.docs) {
+      const m = MANUAL_DOC_STAGES[docKey(c, d)];
+      if (m) (by[m[0]] = by[m[0]] || []).push({ c, d, note: m[1] }); else loose.push({ c, d, note: '' });
+    }
+    const groups = SKILL_PIPELINE_NODES.map((n) => ({ id: n.id, title: n.label, books: (rb && rb.stages && rb.stages[n.id]) || [], docs: by[n.id] || [] }));
+    if (loose.length) groups.push({ id: '_loose', title: '未归类', books: [], docs: loose });
+    return groups;
+  }, [data, rb]);
+  const selNote = useMemo(() => {
+    if (!doc || !data) return '';
+    const c = data.categories.find((x) => x.id === doc.cat);
+    const m = c && MANUAL_DOC_STAGES[docKey(c, { file: doc.file })];
+    return m ? m[1] : '';
+  }, [doc, data]);
+  function switchView(v) {
+    setView(v);
+    const q = new URLSearchParams(window.location.search);
+    if (v === 'cat') q.set('mv', 'cat'); else q.delete('mv');
+    window.history.replaceState(null, '', '/?' + q.toString());
+  }
+
   const total = useMemo(() => (data ? data.categories.reduce((n, c) => n + c.docs.length, 0) : 0), [data]);
 
   return (
@@ -225,7 +271,7 @@ export default function ManualPage() {
       <PageHeader
         eyebrow="MANUAL"
         title="手册"
-        description="分镜、提示词、运镜、剪辑等制作规则。这里看到的和编辑的，就是磁盘上的同一份文件；写提示词时读的也是它。保存前旧版会自动备份。"
+        description="IC 每个环节实际读的是规则书（只读，和 skills 目录里的文件是同一份）；下面的手册篇目是给人看的制作说明，IC 写稿不读。标了「过时」「冲突」的以规则书为准。手册保存前旧版会自动备份。"
         actions={data ? <Badge tone="neutral">{data.categories.length} 类 · {total} 篇</Badge> : null}
       />
       {data ? (
@@ -235,7 +281,41 @@ export default function ManualPage() {
       {data ? (
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
           <div className="panel w-full shrink-0 p-2 lg:w-[290px]" data-testid="manual-tree">
-            {data.categories.map((c) => {
+            <div className="mb-2 flex gap-1">
+              <Button variant={view === 'stage' ? 'secondary' : 'ghost'} size="sm" className="flex-1" onClick={() => switchView('stage')}>按环节</Button>
+              <Button variant={view === 'cat' ? 'secondary' : 'ghost'} size="sm" className="flex-1" onClick={() => switchView('cat')}>按分类</Button>
+            </div>
+            {view === 'stage' ? stageGroups.map((g) => {
+              const isOpen = open['st_' + g.id] !== false;
+              return (
+                <div key={g.id} className="mb-1" data-testid={'manual-stage-' + g.id}>
+                  <button type="button" className="nav-item w-full" onClick={() => setOpen((o) => ({ ...o, ['st_' + g.id]: !isOpen }))}>
+                    {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                    <span className="flex-1 text-left font-semibold">{g.title}</span>
+                    <span className="text-[11px] text-[var(--fg-4)]">{g.books.length + g.docs.length}</span>
+                  </button>
+                  {isOpen ? (
+                    <div className="ml-3 mt-0.5 flex flex-col gap-0.5 border-l border-[var(--line)] pl-2">
+                      {g.books.map(([skill]) => (
+                        <button key={'b' + skill} type="button" data-active={!!book && book.skill === skill} className="nav-item items-start text-left" onClick={() => openBook(skill)} title={skill}>
+                          <span className="min-w-0 flex-1 text-[12px] leading-snug">{(BOOK_ZH[skill] || skill) + ' ' + skill}</span>
+                          <span className="shrink-0 rounded-full border border-[var(--success,#4ade80)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--success,#4ade80)]">IC 在读</span>
+                        </button>
+                      ))}
+                      {!g.books.length && !g.docs.length ? <p className="m-0 px-2 py-1 text-[11px] text-[var(--fg-4)]">暂无</p> : null}
+                      {g.docs.map(({ c, d, note }) => (
+                        <button key={c.id + d.file} type="button" data-active={!book && sel.cat === c.id && sel.doc === d.file} className="nav-item items-start text-left" onClick={() => pick(c.id, d.file)} title={note ? d.title + '\n' + note : d.title}>
+                          <span className="min-w-0 flex-1 text-[12px] leading-snug">{c.dir}/{d.title}</span>
+                          {note ? <span className="shrink-0 rounded-full border border-[var(--danger)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--danger)]">{/冲突/.test(note) ? '冲突' : '过时'}</span> : null}
+                          {d.status === '草案' ? <span className="shrink-0 rounded-full border border-[var(--accent)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--accent)]">草案</span> : null}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            }) : null}
+            {view === 'cat' ? data.categories.map((c) => {
               const isOpen = !!open[c.id];
               return (
                 <div key={c.id} className="mb-1">
@@ -274,14 +354,27 @@ export default function ManualPage() {
                   ) : null}
                 </div>
               );
-            })}
+            }) : null}
             <Button variant="ghost" size="sm" className="mt-1 w-full" onClick={newCat}>
               <FolderPlus size={14} className="mr-1.5" />新增分类
             </Button>
           </div>
 
           <div className="panel min-w-0 flex-1 p-5" data-testid="manual-doc">
-            {doc ? (
+            {book ? (
+              <Fragment>
+                <div className="mb-3 border-b border-[var(--line)] pb-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] text-[var(--fg-4)]">规则书 · IC 在读</span>
+                    <Badge tone="success">只读</Badge>
+                    {book.version ? <Badge tone="neutral">{book.version}</Badge> : null}
+                  </div>
+                  <h3 className="m-0 mt-1 text-[16px] font-semibold text-[var(--fg)]">{(BOOK_ZH[book.skill] || '') + ' ' + book.skill}</h3>
+                  <p className="m-0 mt-0.5 break-all text-[11px] text-[var(--fg-4)]">文件：skills/{book.skill}/{book.file}（改规则书走规则书合并流程，不在这里改）</p>
+                </div>
+                <div data-testid="manual-book"><Markdown text={book.text} /></div>
+              </Fragment>
+            ) : doc ? (
               <Fragment>
                 <div className="mb-3 flex flex-wrap items-start justify-between gap-3 border-b border-[var(--line)] pb-3">
                   <div className="min-w-0">
@@ -291,6 +384,7 @@ export default function ManualPage() {
                       {dirty ? <Badge tone="warn">未保存</Badge> : null}
                     </div>
                     <h3 className="m-0 mt-1 text-[16px] font-semibold text-[var(--fg)]">{doc.title}</h3>
+                    {selNote ? <p className="m-0 mt-1 text-[12px] text-[var(--danger)]" data-testid="manual-stale">⚠ {selNote}（以规则书为准）</p> : null}
                     {doc.source ? <p className="m-0 mt-1 text-[11px] text-[var(--fg-4)]">来源：{doc.source}</p> : null}
                     <p className="m-0 mt-0.5 break-all text-[11px] text-[var(--fg-4)]">文件：{doc.path}</p>
                   </div>

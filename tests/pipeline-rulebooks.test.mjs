@@ -42,3 +42,10 @@ test('规则书目录：每个环节引用的规则书都读得到；技能名�
   assert.equal(ruleBookFile('../config'), '');
   assert.equal(ruleBookFile('a/b'), '');
 });
+
+test('手册篇目归属：环节都存在；提示词/03、运镜/03、总则/10、11、13 标了冲突或过时', async () => {
+  const { MANUAL_DOC_STAGES } = await import('../lib/shared/index.js');
+  const ids = new Set(SKILL_PIPELINE_NODES.map((n) => n.id));
+  for (const [k, [st]] of Object.entries(MANUAL_DOC_STAGES)) assert.ok(ids.has(st), k + ' → ' + st);
+  for (const k of ['提示词/03', '运镜/03', '总则/10', '总则/11', '总则/13']) assert.ok(MANUAL_DOC_STAGES[k][1], k);
+});
