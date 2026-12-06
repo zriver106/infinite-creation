@@ -20,3 +20,12 @@
 - 校验：通话第一镜有拨打或接听；无屏幕朝镜头的句子。
 - 正例：`0-2s: he taps a contact and lifts the phone to his right ear; 2-3s: the call connects.` 看消息：`from behind <Name>, slightly above, the phone screen in his hands faces him and is in view, glowing`（要读屏上内容，按 L-001 绑屏幕道具），再切他的正面表情。
 - 反例：开场就举着手机、屏幕正对镜头在视频通话。
+- 系统配合（12-06）：本镜没有屏幕必见、不是屏幕插入镜时，系统只送手机参考图的背面那一格，标签写「屏幕朝向持机人，镜头只看到背面」；参考图定义句照标签写，不写成屏幕正面。出片后验收多核一项「屏幕朝向」。
+
+### 〔FX-013〕 【待测】【提示词】人物自己的道具按物主和位置写死，不用画面左右（2026-12-06 Andy：「主角去拿同事桌上的手机也不合理啊」）
+
+- 目的：画面左右是镜头视角，模型常把「左边」理解成别人那一侧；旁边有人放着同类道具时就拿错人的东西。
+- 做法：写「他自己的手机，放在他面前键盘旁、伸手就能拿到」这类物主加贴身位置；同一画面别人桌上有同类道具（手机、杯子、文件），写明「男同事的手机留在他自己桌上，江澈不碰」，或者干脆不写别人的同类道具。
+- 校验：提示词用左右定位道具（picks up … from the left side），存盘提示、出片前预检退回。
+- 正例：`Jiang Che picks up his own phone, lying in front of him next to his keyboard, within easy reach.`
+- 反例：`picks up his phone from the left side of the desk`，模型伸手拿了画面左边男同事桌上的手机。
