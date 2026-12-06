@@ -94,10 +94,11 @@ test('跨集首镜：只看上一章最后一个【衔接→下一章】的方�
   const { crossChapterLink } = await import('../lib/core/cut-type.js');
   const S = (way) => '【衔接→第2场】切前：x｜方式：明确跳时，硬切｜切后：y\n…\n【衔接→下一章】切前：a｜方式：' + way + '｜切后：b｜声音：c';
   assert.equal(crossChapterLink(S('承接（钉本章末 22 帧）'), {}).ok, true, '章内第2场的跳时不影响');
-  assert.equal(crossChapterLink(S('第2章接着这通电话就承接，跳了时间就硬切'), {}).ok, true, '条件句按默认衔接');
+  assert.equal(crossChapterLink(S('第2章接着这通电话就承接，跳了时间就硬切'), {}).ok, false, '条件句又看不出同场：不衔接（总导 12-06：写了承接才衔接）');
   assert.equal(crossChapterLink(S('跳时硬切'), { visual: '画面' }).ok, false);
   assert.equal(crossChapterLink(S('跳时硬切'), { visual: '接第1章末帧，江澈仍举着手机' }).ok, true, '分镜明写接上一章末帧以分镜为准');
-  assert.equal(crossChapterLink('', {}).ok, true, '没写按默认');
+  assert.equal(crossChapterLink('', {}).ok, false, '没写：不衔接');
+  assert.equal(crossChapterLink('【衔接→下一集】承接', {}).ok, true, '定稿格式：】后直接写方式');
 });
 
 test('跨集条件句：看本镜和上一章末镜是不是同一个场景；写了「承接上一章」照接', async () => {
