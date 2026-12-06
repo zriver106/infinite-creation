@@ -79,3 +79,18 @@ test('改了就作废：有提示词的镜改了绑定 / 站位 / 机位就标�
   core.Shots.setPlanFields(s.id, { plan_stale: '' });
   assert.equal(core.Shots.get(s.id).plan_stale, '');
 });
+
+test('拆镜时 get_chapter 带上一章最后一个子镜头的结尾状态；上一章没分镜标待出', async () => {
+  const p = core.Projects.create({ name: 'prevend' });
+  const c1 = core.Chapters.list(p.id)[0];
+  core.Chapters.update(c1.id, { script: '【第1场｜夜｜后厨】\n[画面：林远关灯。]\n【衔接→下一集】承接' });
+  const c2 = core.Chapters.create(p.id, { title: '第2章', script: '【第1场｜夜｜后厨】\n[画面：林远摸黑出门。]' });
+  const ctx = tools.createToolRuntime({ projectId: p.id, jobId: 'jpe', chapter: c2.title }); ctx.scriptPart = 'storyboard';
+  let r = JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: c2.title }));
+  assert.equal(r.prev_chapter_end.status, '待出'); assert.match(r.prev_chapter_end.last_scene_script, /林远关灯/);
+  const s = core.Shots.create(p.id, { chapter: c1.title, idx: 1, scene_name: '【第1场｜夜｜后厨】', camera: '中景；近景，门口', sub_shots: '0-3s：林远关灯' });
+  core.Shots.setPlanFields(s.id, { segment_no: 1, blocking: { start: [{ who: '林远', at: '灶台边' }], moves: [] } });
+  r = JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: c2.title }));
+  assert.equal(r.prev_chapter_end.status, '已出'); assert.equal(r.prev_chapter_end.camera, '近景，门口'); assert.match(r.prev_chapter_end.last_moment, /林远关灯/);
+  assert.equal(r.prev_chapter_end.blocking.start[0].at, '灶台边');
+});
