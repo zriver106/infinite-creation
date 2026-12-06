@@ -14,7 +14,7 @@ process.env.IC_CONFIG = cfgPath;
 let core; let SM; let SW;
 before(async () => { core = await import('../lib/core/index.js'); SM = await import('../lib/core/scene-master.js'); SW = await import('../lib/agent/script-write.js'); });
 
-test('列出 / 读场景母本；有母本时没读过不让存剧本，读过才放行；没有母本的项目照旧', () => {
+test('列出 / 读场景母本；剧本不写站位，有没有母本都能存剧本（总导 12-06）', () => {
   const p = core.Projects.create({ name: 'sm-1', auto_script: false });
   const ch = core.Chapters.create ? null : null;
   const ctx = { projectId: p.id, chapter: '第1章' };
@@ -27,11 +27,8 @@ test('列出 / 读场景母本；有母本时没读过不让存剧本，读过�
   const r = SM.getSceneMaster(p.id, 'L02-金店店内');
   assert.equal(r.master.name, '五缘金店·店内'); assert.ok(r.plan.endsWith('平面图_标注.png'));
   assert.equal(SM.getSceneMaster(p.id, 'nope'), null);
-  assert.throws(() => SW.guardScriptWrite(ctx, 'set_chapter_script', { script: 'x' }), /get_scene_master/);
-  ctx.sceneMasterRead = true;
   assert.equal(SW.guardScriptWrite(ctx, 'set_chapter_script', { script: 'x' }).overwrite, true);
   assert.ok(SW.SCRIPT_WRITE_EXTRA.has('get_scene_master') && SW.SCRIPT_WRITE_EXTRA.has('list_scene_masters'));
-  assert.match(SW.buildScriptWriteAgentPrompt({ project: { name: 'V3' }, chapter: '第1章' }), /get_scene_master[\s\S]*R-006 第 4 条/);
 });
 
 test('场景结构资产：绑了母本里的 _MV 资产，参考图按「人物 → 平面 → 正 → 左 → 右」，_MV 旧图不送；超 9 张先去平面图', async () => {

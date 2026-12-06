@@ -6,7 +6,7 @@ import PageHeader from '../components/PageHeader.jsx';
 import { useToast } from '../components/toast.jsx';
 import { SKILL_PIPELINE_NODES, MANUAL_DOC_STAGES } from '@shared';
 
-const BOOK_ZH = { 'adapt-rules': '改编规则书', 'h3-prompt-writing': '提示词规则书', 'sd-storyboard-engine': '分镜规则书', 'scene-blocking-consistency': '站位一致性' };
+const BOOK_ZH = { 'script-rules': '编剧规则书', 'adapt-rules': '改编规则书', 'h3-prompt-writing': '提示词规则书', 'sd-storyboard-engine': '分镜规则书', 'scene-blocking-consistency': '站位一致性' };
 const docKey = (c, d) => (c.dir || c.title) + '/' + String(d.file || '').slice(0, 2);
 
 // ---- 极简 Markdown 渲染（标题 / 表格 / 引用 / 列表 / 代码块 / 加粗 / 行内代码），不引入依赖 ----

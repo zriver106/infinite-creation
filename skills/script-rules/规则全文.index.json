@@ -1,0 +1,40 @@
+{
+ "skill": "script-rules",
+ "set": "编剧（原著→剧本）",
+ "version": "rules-99ffdf9773",
+ "file": "规则全文.md",
+ "file_md5": "97698EF236D233BA163DDB19F5EE3CA1",
+ "total_lines": 87,
+ "base_end_line": 87,
+ "base_chars": 1624,
+ "base_budget_chars": 40000,
+ "budget_chars": 92000,
+ "budget_mode": "total",
+ "section_max_chars": 20000,
+ "sections": [
+  {
+   "id": "MAP",
+   "title": "地图",
+   "tier": "map",
+   "start": 1,
+   "end": 16,
+   "when": [
+    "always"
+   ],
+   "chars": 363,
+   "checksum": "4B04E937"
+  },
+  {
+   "id": "W",
+   "title": "W 编剧（剧本写什么、怎么编、怎么写）",
+   "tier": "base",
+   "start": 18,
+   "end": 87,
+   "when": [
+    "always"
+   ],
+   "chars": 1260,
+   "checksum": "7E301335"
+  }
+ ]
+}

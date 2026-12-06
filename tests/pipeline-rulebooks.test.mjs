@@ -11,10 +11,10 @@ import { ruleBookOutline, ruleBookFile } from '../lib/core/rule-book-outline.js'
 const def = (id) => SKILL_PIPELINE_NODES.find((n) => n.id === id).defaultSkills;
 
 test('剧本/分镜默认技能是 IC 实际读的规则书，没有停用技能', () => {
-  assert.deepEqual(def('script').slice(0, 2), ['adapt-rules', 'sd-storyboard-engine']);
+  assert.deepEqual(def('script'), ['script-rules']);
   assert.ok(def('storyboard').includes('adapt-rules') && def('storyboard').includes('sd-storyboard-engine'));
   for (const n of SKILL_PIPELINE_NODES) for (const s of n.defaultSkills) assert.ok(!IC_EXCLUDED_SKILLS.has(s), n.id + ' 默认含停用技能 ' + s);
-  assert.ok(LEGACY_PIPELINE_DEFAULTS.script.includes('sd-script-engine'));
+  assert.ok(LEGACY_PIPELINE_DEFAULTS.script.some((o) => o.includes('sd-script-engine')));
 });
 
 test('停用技能不写进技能映射', () => {

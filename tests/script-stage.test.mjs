@@ -51,70 +51,49 @@ test('checkScriptDraft：旁白多 / 旁白长 / 没有 [画面：] / 心声第�
   assert.deepEqual(SG.checkScriptDraft('## 本章节拍表\n' + NT + '## 【第1场｜夜｜家】\n' + LOCK + '[画面：江澈站在窗边看着楼下的车流慢慢散开。]' + END, '').map((x) => x.code), [], '两个逗号以内、80 字以内不报');
 });
 
-test('get_chapter：本章还没剧本、规则没读完 → 不给原著正文；读完 adapt-rules + sd-storyboard-engine（开了表现开关还要 H2）才给', async () => {
+test('get_chapter：本章还没剧本、没读 script-rules → 不给原著正文；读完就给（总导 12-06：写剧本只读 script-rules）', async () => {
   const p = core.Projects.create({ name: 'sc', auto_script: true });
   const ch = core.Chapters.list(p.id)[0];
   core.Chapters.update(ch.id, { novel: NOVEL });
   const ctx = tools.createToolRuntime({ projectId: p.id, jobId: 'jsc' });
   const r1 = JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: ch.title }));
-  assert.equal(r1.novel, ''); assert.equal(r1.novel_chars, NOVEL.length); assert.match(r1.novel_withheld, /adapt-rules/);
-  SG.noteSkillServed(ctx, 'adapt-rules'); SG.noteSkillServed(ctx, 'sd-storyboard-engine');
-  // adapt-rules 带了剧本样稿：没读样稿也不给
-  const rs = JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: ch.title }));
-  assert.equal(rs.novel, ''); assert.match(rs.novel_withheld, /剧本样稿/);
-  await tools.runTool(ctx, 'skill_reference', { name: 'adapt-rules', ref: '剧本样稿.md' });
-  const rm = JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: ch.title }));
-  assert.equal(rm.novel, ''); assert.match(rm.novel_withheld, /叙述转换方法/);
-  await tools.runTool(ctx, 'skill_reference', { name: 'adapt-rules', ref: '叙述转换方法.md' });
-  const rp = JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: ch.title }));
-  assert.equal(rp.novel, ''); assert.match(rp.novel_withheld, /心理戏呈现手法/);
-  await tools.runTool(ctx, 'skill_reference', { name: 'adapt-rules', ref: '心理戏呈现手法.md' });
-  const r2 = JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: ch.title }));
-  const switchesOn = Object.values(core.Projects.get(p.id) ? (await import('../lib/shared/index.js')).expressionSwitchValues(core.Projects.get(p.id)) : {}).some(Boolean);
-  if (switchesOn) {
-    assert.equal(r2.novel, ''); assert.match(r2.novel_withheld, /H2/);
-    SG.noteSkillLinesServed(ctx, 'adapt-rules', ['H2']);
-    const r3 = JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: ch.title }));
-    assert.equal(r3.novel, NOVEL);
-  } else assert.equal(r2.novel, NOVEL);
+  assert.equal(r1.novel, ''); assert.equal(r1.novel_chars, NOVEL.length); assert.match(r1.novel_withheld, /script-rules/);
+  assert.ok(!/adapt-rules|sd-storyboard-engine|样稿/.test(r1.novel_withheld));
+  await tools.runTool(ctx, 'skill', { name: 'script-rules' });
+  assert.equal(JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: ch.title })).novel, NOVEL);
   // 已有剧本的章：照常给
   core.Chapters.update(ch.id, { script: 'x' });
   const ctx2 = tools.createToolRuntime({ projectId: p.id, jobId: 'jsc2' });
   assert.equal(JSON.parse(await tools.runTool(ctx2, 'get_chapter', { chapter: ch.title })).novel, NOVEL);
 });
 
-test('set_chapter_script：存盘照存，自检结果返回给写手并记 script_checks.jsonl', async () => {
+test('set_chapter_script：只要读过 script-rules；存盘照存，检查结果返回给写手并记 script_checks.jsonl', async () => {
   const p = core.Projects.create({ name: 'sc2', auto_script: true });
   const ch = core.Chapters.list(p.id)[0];
   core.Chapters.update(ch.id, { novel: NOVEL });
   const ctx = tools.createToolRuntime({ projectId: p.id, jobId: 'jsc3' });
-  SG.noteSkillServed(ctx, 'adapt-rules'); SG.noteSkillServed(ctx, 'sd-storyboard-engine');
+  await assert.rejects(tools.runTool(ctx, 'set_chapter_script', { chapter: ch.title, script: 'x' }), /script-rules/);
+  SG.noteSkillServed(ctx, 'script-rules');
   const r = JSON.parse(await tools.runTool(ctx, 'set_chapter_script', { chapter: ch.title, script: '【第1场｜上午｜办公室】\n旁白：江澈正坐在工位上发愣，脑海里忽然响起一个声音。' }));
   assert.ok(r.chars > 0); assert.ok(r.checks.some((c) => c.code === 'NO_PICTURE_LINE'));
+  assert.ok(r.checks.some((c) => c.code === 'HEAD_LACK'));
   assert.match(r.checks_rule, /overwrite=true/);
   assert.ok(core.Chapters.get(ch.id).script.includes('旁白'), '只报不拦：剧本已存');
   const log = fs.readFileSync(path.join(cfgMod.projectDir(p.id), 'script_checks.jsonl'), 'utf8');
   assert.match(log, /NO_PICTURE_LINE/);
 });
 
-test('一章一个写剧本回合：本任务存过一章剧本后，下一章的原著正文要再读一遍剧本样稿才给', async () => {
-  const p = core.Projects.create({ name: 'sc3', auto_script: true });
-  const c1 = core.Chapters.list(p.id)[0];
-  const c2 = core.Chapters.create(p.id, { title: '第2章', novel: NOVEL });
-  core.Chapters.update(c1.id, { novel: NOVEL });
-  const ctx = tools.createToolRuntime({ projectId: p.id, jobId: 'jsc4' });
-  SG.noteSkillServed(ctx, 'adapt-rules'); SG.noteSkillServed(ctx, 'sd-storyboard-engine'); SG.noteSkillLinesServed(ctx, 'adapt-rules', ['H2']);
-  await tools.runTool(ctx, 'skill_reference', { name: 'adapt-rules', ref: '剧本样稿.md' });
-  await tools.runTool(ctx, 'skill_reference', { name: 'adapt-rules', ref: '叙述转换方法.md' });
-  await tools.runTool(ctx, 'skill_reference', { name: 'adapt-rules', ref: '心理戏呈现手法.md' });
-  assert.equal(JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: c1.title })).novel, NOVEL);
-  await new Promise((r) => setTimeout(r, 5));
-  await tools.runTool(ctx, 'set_chapter_script', { chapter: c1.title, script: '## 【第1场｜上午｜办公室】\n[画面：x。]' });
-  const r = JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: c2.title }));
-  assert.equal(r.novel, ''); assert.match(r.novel_withheld, /再读一遍样稿/);
-  await new Promise((r2) => setTimeout(r2, 5));
-  await tools.runTool(ctx, 'skill_reference', { name: 'adapt-rules', ref: '剧本样稿.md' });
-  assert.equal(JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: c2.title })).novel, NOVEL);
+test('checkScriptW：五样之外的行、镜头语言、两个地点、缺在场/服装、超 3500 字、心声超 2 句都报；合格稿不报', async () => {
+  const good = ['【第1场｜白天｜饭馆·后厨】', '在场：林远、周经理', '服装：林远·学徒工服；周经理·西装', '[画面：周经理掀翻菜筐。林远低头。]', '周经理：扣三百！', '林远（小声）：系统，你在不在？', '系统：交易功能已开启。', '【必见：可交易物品 黄金】', '【衔接→下一集】'].join('\n');
+  assert.deepEqual(SG.checkScriptW(good), []);
+  const codes = (t) => SG.checkScriptW(t).map((x) => x.code);
+  assert.ok(codes(good + '\n本章节拍表：第一拍').includes('EXTRA_LINES'));
+  assert.ok(codes(good.replace('周经理掀翻菜筐', '特写，周经理掀翻菜筐')).includes('CAMERA_WORDS'));
+  assert.ok(codes(good.replace('饭馆·后厨', '饭馆·后厨⇄家')).includes('TWO_PLACES'));
+  assert.ok(codes(good.replace('服装：林远·学徒工服；周经理·西装\n', '')).includes('HEAD_LACK'));
+  assert.ok(codes(good + '\n' + '[画面：林远切菜。]\n'.repeat(400)).includes('TOO_LONG'));
+  assert.ok(codes(good.replace('周经理：扣三百！', '林远（OS）：完了。\n林远（OS）：走吧。\n林远（OS）：算了。')).includes('OS_TOTAL'));
+  assert.ok(codes(good.replace('【衔接→下一集】', '')).includes('NO_TRANSITION'));
 });
 
 test('只写剧本（重写模式）：只有要写的那一章不给旧剧本；上一章照常给剧本，好对末场（R-006 第6条）', async () => {
@@ -132,11 +111,14 @@ test('只写剧本（重写模式）：只有要写的那一章不给旧剧本�
   assert.equal(self.script, '');
 });
 
-test('只写剧本工具集：带读地点表和戏份说明（服装锁定照戏份说明抄）', async () => {
+test('只写剧本任务：只读 script-rules，不读 adapt-rules / sd-storyboard-engine / 参考文件；带读地点表和上一章', async () => {
   const SW = await import('../lib/agent/script-write.js');
   const names = SW.scriptWriteToolDefinitions(tools.TOOL_DEFINITIONS).map((t) => t.function.name);
-  for (const n of ['get_locations', 'list_scene_notes', 'get_scene_note', 'get_chapter', 'set_chapter_script']) assert.ok(names.includes(n), n);
-  assert.match(SW.buildScriptWriteAgentPrompt({ project: { name: 'x' }, chapter: '第2章' }), /get_scene_note[\s\S]*上一章/);
+  for (const n of ['get_locations', 'get_chapter', 'set_chapter_script', 'list_assets']) assert.ok(names.includes(n), n);
+  const t = SW.buildScriptWriteAgentPrompt({ project: { name: 'x' }, chapter: '第2章' });
+  assert.match(t, /skill\(name="script-rules"\)[\s\S]*get_locations[\s\S]*上一章/);
+  assert.ok(!/adapt-rules|sd-storyboard-engine|skill_reference|每句说出口的引号台词/.test(t));
+  assert.match(t, /删减只删过渡、重复、旁枝、议论/);
 });
 
 test('R-009 心声：每场超过 1 句报 OS_PER_SCENE，全章超过 3 句报 OS_TOTAL；心里的引号话不算漏台词', async () => {

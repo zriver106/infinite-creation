@@ -651,7 +651,7 @@ export default function SkillPipelinePanel({ cfg, setCfg, setSavedCfg, onlyNode 
   );
 }
 
-const BOOK_ZH = { 'adapt-rules': '改编规则书 adapt-rules', 'h3-prompt-writing': '提示词规则书 h3-prompt-writing', 'sd-storyboard-engine': '分镜规则书 sd-storyboard-engine', 'scene-blocking-consistency': '站位一致性 scene-blocking-consistency' };
+const BOOK_ZH = { 'script-rules': '编剧规则书', 'adapt-rules': '改编规则书 adapt-rules', 'h3-prompt-writing': '提示词规则书 h3-prompt-writing', 'sd-storyboard-engine': '分镜规则书 sd-storyboard-engine', 'scene-blocking-consistency': '站位一致性 scene-blocking-consistency' };
 /** 本环节对应的规则手册（只读）：规则书 → 分册 → 条目编号和标题；点分册展开条目。修改规则书走规则书合并流程，不在这里改。 */
 function StageRuleBooks({ nodeId, data }) {
   const [openSec, setOpenSec] = useState('');

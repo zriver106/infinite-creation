@@ -190,14 +190,14 @@ describe('brief / save（prompt-write MCP）', () => {
     const b1 = await brief(s1.id);
     assert.match(b1.chapter_novel, /站到队尾跟着练/);
     assert.equal(b1.chapter_script, '江澈：早。');
-    assert.match(b1.source_rule, /原著为准/);
-    assert.match(b1.source_rule, /镜头设计照分镜/);
+    assert.match(b1.source_rule, /以剧本和分镜为准/);
+    assert.match(b1.source_rule, /不按原著改剧情/);
     const b2 = await brief(s2.id);
     assert.equal(b2.chapter_novel, undefined);
     assert.match(b2.chapter_source, /get_chapter/);
-    assert.match(b2.source_rule, /原著为准/);
+    assert.match(b2.source_rule, /以剧本和分镜为准/);
     const prompt = PWM.buildPromptWriteAgentPrompt({ project: { name: 'x' }, chapter: '第1章', missing: 1 });
-    assert.ok(prompt.includes('chapter_novel') && prompt.includes('以原著为准'));
+    assert.ok(prompt.includes('chapter_novel') && prompt.includes('以剧本和分镜为准'));
     assert.equal(b1.protagonist_stage, undefined, '没有 protagonist_arc.json 时不给阶段');
   });
 
