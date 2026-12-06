@@ -91,7 +91,6 @@ test('checkScriptW：情绪、表演说明、表现不算说明；其余说明�
   assert.ok(codes(good.replace('周经理掀翻菜筐', '特写，周经理掀翻菜筐')).includes('CAMERA_WORDS'));
   assert.ok(codes(good.replace('饭馆·后厨', '饭馆·后厨⇄家')).includes('TWO_PLACES'));
   assert.ok(codes(good.replace('服装：林远·学徒工服；周经理·西装\n', '')).includes('HEAD_LACK'));
-  assert.ok(codes(good + '\n' + '[画面：林远切菜。]\n'.repeat(400)).includes('TOO_LONG'));
   assert.ok(codes(good.replace('周经理：扣三百！', '林远（OS）：完了。\n林远（OS）：走吧。\n林远（OS）：算了。')).includes('OS_TOTAL'));
   assert.ok(codes(good.replace('【衔接→下一集】', '')).includes('NO_TRANSITION'));
 });
@@ -250,4 +249,19 @@ test('总导 12-05 MONOLOGUE_RUN：同一人连说、中间没人或系统回应
   assert.ok(has(photo), '对着照片连说三句');
   const talk = ['本章节拍表', '【第1场｜白天｜门前】', '[画面：民警站在江澈两侧。]', '民警甲：怎么回事？', '江澈：几位警官，这位是我女朋友，她劈腿了，这小白脸几番挑衅我。', '江澈：他先拿那些话羞辱我，我动了手，他也打了我一拳。', '江澈：那边有监控，你们可以去查一下！'].join(NL);
   assert.ok(!has(talk), '对在场的人说不算');
+});
+
+test('旁白按处数跨章算（本章加前 9 章超过 2 处提示）；原著出现、剧本里消失的角色和地点提示', async () => {
+  const p = core.Projects.create({ name: 'sc-w2', auto_script: true });
+  const c1 = core.Chapters.list(p.id)[0];
+  core.Chapters.update(c1.id, { script: '【第1场｜白天｜后厨】\n在场：林远、周经理\n旁白：三年前。\n旁白：他还是学徒。\n周经理：扣三百！' });
+  const c2 = core.Chapters.create(p.id, { title: '第2章', novel: '林远去找周经理理论，小吴躲在大堂。' });
+  const ctx = tools.createToolRuntime({ projectId: p.id, jobId: 'jw2' });
+  SG.noteSkillServed(ctx, 'script-rules');
+  const script = ['【第1场｜白天｜后厨】', '在场：林远', '服装：林远·学徒工服', '道具：无', '情绪：憋屈→硬气', '旁白：一个月后。', '[画面：林远推门。]', '[画面：他停在门口。]', '旁白：他决定辞职。', '【衔接→下一集】'].join('\n');
+  const r = JSON.parse(await tools.runTool(ctx, 'set_chapter_script', { chapter: c2.title, script }));
+  const by = Object.fromEntries((r.checks || []).map((c) => [c.code, c.detail]));
+  assert.match(by.NARRATION_TOTAL || '', /本章 2 处、前 9 章 1 处/);
+  assert.match(by.NAMES_GONE || '', /这些角色或地点在剧本里消失了：周经理/);
+  assert.ok(!r.checks.some((c) => c.code === 'TOO_LONG'));
 });
