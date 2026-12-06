@@ -32,6 +32,8 @@ export const DEFAULT_CONFIG = {
   gpuIdleGraceSec: 60,
   gpuIdleWarnSec: 60,
   gpuIdleErrorSec: 180,
+  // 空转积压告警（总导 12-05：GPU 空了两小时、排片器在等退役的条件，没人知道卡在哪）：空闲满 idleMin 分钟，查这些项目还有多少镜提示词齐没出片、各卡在哪
+  backlog: { projects: [], chapters: [], idleMin: 20, everySec: 60 },
   idlePreparedHours: 3,
   icDb: 'C:\\tmp_infinite_creation\\infinite-creation\\data\\ic.db',
   patchCheckEverySec: 60,
@@ -400,7 +402,23 @@ async function round() {
   const extPatches = patchGroups();
   summary.extPatch = { lastCheckTs: state.patch?.lastTs ?? null, open: extPatches.reduce((n, g) => n + g.rows.length, 0) };
   const voids = voidChains(now);
-  const found = L.evaluate({ now, cfg, gpu, gpuEmptySinceMs: state.gpuEmptySince, idle: { sinceMs: state.idleSince, lastRender: lastIcRender(now) }, extPatches, voidChains: voids, chains: views, allChains: [...byName.values()], procs, sessions, deadlines, gateFlag, queueChapters });
+  // 空转积压：空闲满 backlog.idleMin 分钟，按项目查 4610 的待出片积压，按原因分组写成一条 ERROR（同一组原因不重复刷）
+  const bl = cfg.backlog || {};
+  const idleMin = state.idleSince != null ? (now - state.idleSince) / 60000 : 0;
+  if (idleNow && idleMin >= (bl.idleMin || 20) && (bl.projects || []).length && now - (state.backlogAt || 0) >= (bl.everySec || 60) * 1000) {
+    state.backlogAt = now; state.backlog = {};
+    for (const pid of bl.projects) {
+      try { const q = (bl.chapters || []).length ? '?chapters=' + encodeURIComponent(bl.chapters.join(',')) : ''; state.backlog[pid] = await httpGet('http://127.0.0.1:4610/api/projects/' + pid + '/render-backlog' + q, 8000); } catch (e) { errs.push('积压查询 ' + pid.slice(0, 8) + '：' + e.message); }
+    }
+  }
+  if (!idleNow) state.backlog = {};
+  const backlogFound = [];
+  for (const [pid, b] of Object.entries(state.backlog || {})) {
+    if (!b || !b.total) continue;
+    const lines = (b.groups || []).map((g) => g.count + ' 镜「' + g.reason + '」→ 找' + g.who + '（' + g.shots.slice(0, 4).join('、') + (g.count > 4 ? '…' : '') + '）');
+    backlogFound.push({ key: 'gpu_idle_backlog:' + pid.slice(0, 8), level: 'ERROR', check: 1, title: 'GPU 空转 ' + Math.round(idleMin) + ' 分钟，还有 ' + b.total + ' 镜待出', text: '项目 ' + pid.slice(0, 8) + ' 提示词齐、没出片的镜按原因：' + lines.join('；'), sig: JSON.stringify((b.groups || []).map((g) => g.reason)) });
+  }
+  const found = [...backlogFound, ...L.evaluate({ now, cfg, gpu, gpuEmptySinceMs: state.gpuEmptySince, idle: { sinceMs: state.idleSince, lastRender: lastIcRender(now) }, extPatches, voidChains: voids, chains: views, allChains: [...byName.values()], procs, sessions, deadlines, gateFlag, queueChapters })];
   const events = L.diffAlerts(state, found, nowIso, cfg.resolveAfterRounds);
   // 自动恢复（只对白名单脚本、进程没了的链）
   const recov = [];
