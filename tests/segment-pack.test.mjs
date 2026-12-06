@@ -94,3 +94,18 @@ test('拆镜时 get_chapter 带上一章最后一个子镜头的结尾状态；�
   assert.equal(r.prev_chapter_end.status, '已出'); assert.equal(r.prev_chapter_end.camera, '近景，门口'); assert.match(r.prev_chapter_end.last_moment, /林远关灯/);
   assert.equal(r.prev_chapter_end.blocking.start[0].at, '灶台边');
 });
+
+test('按名字回填：资产建好后，拆镜时记下的名字绑回子镜头，没建的照留', async () => {
+  const PN = await import('../lib/core/pending-names.js');
+  const p = core.Projects.create({ name: 'pend' });
+  const ch = core.Chapters.list(p.id)[0];
+  const s = core.Shots.create(p.id, { chapter: ch.title, idx: 1, visual: 'x' });
+  core.Shots.setPlanFields(s.id, { pending_names: { 人物: ['周经理', '小吴'], 场景: ['饭馆·后厨'] } });
+  const a = core.withWriteContext('t', () => core.Assets.create(p.id, { category: 'character', name: '周经理' }));
+  const sc = core.withWriteContext('t', () => core.Assets.create(p.id, { category: 'scene', name: '饭馆·后厨' }));
+  const r = PN.bindPendingNames(p.id);
+  assert.equal(r.bound.length, 1);
+  const after = core.Shots.get(s.id);
+  assert.deepEqual(after.character_ids, [a.id]); assert.deepEqual(after.scene_ids, [sc.id]);
+  assert.deepEqual(JSON.parse(after.pending_names), { 人物: ['小吴'] });
+});
