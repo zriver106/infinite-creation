@@ -19,6 +19,7 @@ const M = ENV.WD_M || 'C:\\Users\\usazr\\Documents\\moviePro';
 const U = path.join(M, '_');
 const G = ENV.WD_G || path.join(M, '运行记录', 'gpu生产');
 const WD = ENV.WD_DIR || path.join(M, 'Claude工作区', '指挥', '看门狗');
+const DEPLOY_HOLD = path.join(M, '_', 'deploy_hold.STOP');   // v7 上线时放的停手标记
 const CF = ENV.WD_CF || 'http://127.0.0.1:8189';
 const IC = ENV.WD_IC || 'http://127.0.0.1:4610';
 const ONCE = process.argv.includes('--once');
@@ -396,7 +397,12 @@ async function round() {
   const icBusy = !ic4610.error && ic4610.data && ((ic4610.data.running || 0) > 0 || (ic4610.data.waiting || 0) > 0);
   const submitters = L.anyChainOrSubmit(procs, null);
   const idleNow = gpu.ok && !gpu.running.length && !gpu.pending.length && !icBusy && procsOk && submitters.length === 0;
-  if (idleNow) { if (state.idleSince == null) state.idleSince = now; } else if (gpu.ok && procsOk) state.idleSince = null;
+  // 上线期间（deploy_hold.STOP 在、或 v7 部署脚本在跑）空转不计时（总导 12-05：22 分钟空转是上线窗口要求停手造成的）；
+  // 上线完成后从头计时，阈值改成 backlog.afterDeployMin（默认 10 分钟），过了还没恢复出片照常告警
+  const deploying = exists(cfg.deployHoldFile || DEPLOY_HOLD) || procs.some((p) => /deploy_4610_v\d+\.sh/i.test(p.cmd || ''));
+  if (deploying) { state.idleSince = null; state.lastDeployAt = now; }
+  else if (idleNow) { if (state.idleSince == null) state.idleSince = now; } else if (gpu.ok && procsOk) state.idleSince = null;
+  summary.deploying = deploying;
   summary.idle = { now: idleNow, sinceSec: state.idleSince != null ? Math.round((now - state.idleSince) / 1000) : null, submitters: submitters.map((p) => p.pid), ic4610Busy: !!icBusy };
   patchCheck(now, errs);
   const extPatches = patchGroups();
@@ -405,7 +411,10 @@ async function round() {
   // 空转积压：空闲满 backlog.idleMin 分钟，按项目查 4610 的待出片积压，按原因分组写成一条 ERROR（同一组原因不重复刷）
   const bl = cfg.backlog || {};
   const idleMin = state.idleSince != null ? (now - state.idleSince) / 60000 : 0;
-  if (idleNow && idleMin >= (bl.idleMin || 20) && (bl.projects || []).length && now - (state.backlogAt || 0) >= (bl.everySec || 60) * 1000) {
+  const afterDeploy = state.lastDeployAt && state.idleSince != null && state.idleSince >= state.lastDeployAt;
+  const needMin = afterDeploy ? (bl.afterDeployMin || 10) : (bl.idleMin || 20);
+  if (deploying) state.backlog = {};
+  if (!deploying && idleNow && idleMin >= needMin && (bl.projects || []).length && now - (state.backlogAt || 0) >= (bl.everySec || 60) * 1000) {
     state.backlogAt = now; state.backlog = {};
     for (const pid of bl.projects) {
       try { const q = (bl.chapters || []).length ? '?chapters=' + encodeURIComponent(bl.chapters.join(',')) : ''; state.backlog[pid] = await httpGet('http://127.0.0.1:4610/api/projects/' + pid + '/render-backlog' + q, 8000); } catch (e) { errs.push('积压查询 ' + pid.slice(0, 8) + '：' + e.message); }
@@ -419,8 +428,9 @@ async function round() {
     // 去重和升级（总导 12-05：旧告警两小时刷了九百多条）：开始报一次（注意），之后每 30 分钟提醒一次，满 1 小时升为严重再推一次；
     // 原因的种类变了才另报；卡点消失时 diffAlerts 报一次「已恢复」。签名里不放分钟数和镜数，标题里的分钟数照样刷新但不推送
     const lv = idleMin >= 60 ? 'ERROR' : 'WARN';
-    backlogFound.push({ key: 'gpu_idle_backlog:' + pid.slice(0, 8), level: lv, check: 1, title: 'GPU 空转 ' + Math.round(idleMin) + ' 分钟，还有 ' + b.total + ' 镜待出', text: '项目 ' + pid.slice(0, 8) + ' 提示词齐、没出片的镜按原因：' + lines.join('；'), sig: JSON.stringify({ r: (b.groups || []).map((g) => g.reason), t: Math.floor(idleMin / 30) }) });
+    backlogFound.push({ key: 'gpu_idle_backlog:' + pid.slice(0, 8), level: lv, check: 1, title: (afterDeploy ? '上线后 ' + Math.round(idleMin) + ' 分钟还没恢复出片' : 'GPU 空转 ' + Math.round(idleMin) + ' 分钟') + '，还有 ' + b.total + ' 镜待出', text: '项目 ' + pid.slice(0, 8) + ' 提示词齐、没出片的镜按原因：' + lines.join('；'), sig: JSON.stringify({ r: (b.groups || []).map((g) => g.reason), t: Math.floor(idleMin / 30) }) });
   }
+  if (deploying && (bl.projects || []).length) backlogFound.push({ key: 'deploying', level: 'INFO', check: 1, title: '部署中：空转计时暂停', text: '上线窗口要求各会话停手，GPU 空着属正常；上线完成后 ' + (bl.afterDeployMin || 10) + ' 分钟还没恢复出片就告警。', sig: 'deploying' });
   // 配了积压检查，旧的「GPU 空闲」告警就并进新告警，不再单报
   const found = [...backlogFound, ...L.evaluate({ now, cfg, gpu, gpuEmptySinceMs: state.gpuEmptySince, idle: { sinceMs: state.idleSince, lastRender: lastIcRender(now) }, extPatches, voidChains: voids, chains: views, allChains: [...byName.values()], procs, sessions, deadlines, gateFlag, queueChapters }).filter((x) => !((bl.projects || []).length && x.key === 'gpu_idle'))];
   const events = L.diffAlerts(state, found, nowIso, cfg.resolveAfterRounds);
