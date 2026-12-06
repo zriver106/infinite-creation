@@ -39,18 +39,17 @@ test('烧录滤镜带 WrapStyle=2，写入的是断过行的 SRT', () => {
   assert.match(src, /burnSubtitleStyle\(tw, th\)/);
 });
 
-test('烧录字号按 288 脚本单位：字高约画面高 4.5–5%，细黑边、底边距约 60px@1080，一行不超过 18 字（12-03）', () => {
+test('烧录字号（总导 12-06 Andy「字幕太小了」）：1080p 字号约画面高 7.5%（实测汉字字高约 58px≈5.4%），细黑边加淡阴影，底边距约 6%，一行最多 16 字', () => {
   for (const [w, h] of [[1280, 720], [854, 480], [1920, 1080], [720, 1280], [480, 854]]) {
     const st = burnSubtitleStyle(w, h);
-    const px = st.fontSize * h / 288;                       // libass 实际字号（像素）
-    assert.ok(px / Math.min(w, h) >= 0.045 && px / Math.min(w, h) <= 0.05, w + 'x' + h + ' 字高占短边 ' + (px / Math.min(w, h)).toFixed(3));
-    assert.ok(st.maxUnits >= 12 && st.maxUnits <= 18, w + 'x' + h + ' 一行 ' + st.maxUnits);
+    const px = st.fontSize * h / 288;                       // libass 字号（像素）
+    assert.ok(px / Math.min(w, h) >= 0.07 && px / Math.min(w, h) <= 0.08, w + 'x' + h + ' 字号占短边 ' + (px / Math.min(w, h)).toFixed(3));
+    assert.ok(st.maxUnits >= 8 && st.maxUnits <= 16, w + 'x' + h + ' 一行 ' + st.maxUnits);
   }
   const hd = burnSubtitleStyle(1920, 1080);
-  assert.equal(hd.fontSize, 13.6); assert.equal(hd.outline, 0.55); assert.equal(hd.marginV, 16); assert.equal(hd.maxUnits, 18);
-  assert.ok(Math.abs(hd.marginV * 1080 / 288 - 60) < 1);   // 1080 下底边距 60px
-  assert.ok(Math.abs(hd.outline * 1080 / 288 - 2) < 0.2);  // 1080 下描边约 2px
-  assert.ok(burnSubtitleStyle(720, 1280).fontSize < 13.6); // 竖屏按宽高比缩小
+  assert.equal(hd.fontSize, 21.5); assert.equal(hd.outline, 0.7); assert.equal(hd.marginV, 17); assert.equal(hd.maxUnits, 16);
+  assert.ok(Math.abs(hd.marginV * 1080 / 288 - 64) < 1);   // 1080 下底边距约 64px（6%）
+  assert.ok(burnSubtitleStyle(720, 1280).fontSize < 21.5); // 竖屏按宽高比缩小
   const fsx = burnForceStyle(hd);
-  assert.match(fsx, /FontName=Microsoft YaHei/); assert.match(fsx, /BorderStyle=1/); assert.match(fsx, /WrapStyle=2/); assert.doesNotMatch(fsx, /BorderStyle=3/);
+  assert.match(fsx, /FontName=Microsoft YaHei/); assert.match(fsx, /BorderStyle=1/); assert.match(fsx, /WrapStyle=2/); assert.match(fsx, /Shadow=0\.6/); assert.doesNotMatch(fsx, /BorderStyle=3/);
 });
