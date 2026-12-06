@@ -29,7 +29,7 @@ function setup() {
   const ctx = createToolRuntime({ projectId: p.id, jobId: job.id, chapter: '第1章', renderDisabled: true });
   return { p, ch, ctx, job };
 }
-const loadRules = async (ctx) => { await runTool(ctx, 'skill', { name: 'adapt-rules' }); await runTool(ctx, 'skill', { name: 'sd-storyboard-engine' }); };
+const loadRules = async (ctx) => { await runTool(ctx, 'skill', { name: 'script-rules' }); };
 const shot = (over = {}) => ({ chapter: '第1章', idx: 1, visual: '餐厅', duration: 8, characters: ['江澈'], costumes: ['江澈·衬衫'], dialogue: '江澈（OS）：滨海大学？还是学妹？', ...over });
 
 test('DB 在临时目录', () => { assert.ok(DB_PATH.startsWith(TMP)); });
@@ -51,16 +51,16 @@ test('纯函数：台词逐字对剧本；错字/剧本里没有的句子报错�
   assert.ok(costumeBindingError({ idx: 3, characters: ['江澈', '唐知夏'] }, ['c1aaaaaa', 'c2bbbbbb'], [], { costumeBase: base, chapter: '第4章' }), '别的章不豁免');
 });
 
-test('a：本任务没读 adapt-rules / sd-storyboard-engine → set_storyboard、set_chapter_script 拒；读了才放行，且 rule_usage 记 md5/字数', async () => {
+test('a：本任务没读 script-rules → set_storyboard、set_chapter_script 拒；读了才放行，且 rule_usage 记 md5/字数', async () => {
   const { p, ctx } = setup();
-  await assert.rejects(runTool(ctx, 'set_storyboard', { shots: [shot()] }), /还没读规则书.*adapt-rules.*sd-storyboard-engine/);
+  await assert.rejects(runTool(ctx, 'set_storyboard', { shots: [shot()] }), /还没读规则书.*script-rules/);
   await assert.rejects(runTool(ctx, 'set_chapter_script', { chapter: '第1章', script: 'x', overwrite: true }), /还没读规则书/);
   await loadRules(ctx);
   const out = await runTool(ctx, 'set_storyboard', { shots: [shot()] });
   assert.match(out, /分镜已写入/);
   const rows = fs.readFileSync(path.join(projectDir(p.id), 'rule_usage.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   const sk = rows.filter((r) => r.tool === 'skill').map((r) => r.skill);
-  assert.deepEqual(sk, ['adapt-rules', 'sd-storyboard-engine']);
+  assert.deepEqual(sk, ['script-rules']);
   for (const r of rows) { assert.ok(r.md5 && r.chars > 0); assert.equal(r.job_id, ctx.jobId); }
 });
 
@@ -87,14 +87,15 @@ test('b：改了内容、未出视频的旧镜，旧提示词存档后清空（�
   assert.match(hist, /旧提示词1/);
 });
 
-test('c/d：多人镜有人物没服装、错字、剧本里没有的句子 → 整批拒，一镜不写', async () => {
+test('c/d：错字、剧本里没有的句子 → 整批拒，一镜不写；多人镜没服装只提示不拒（需求定稿第 15 条）', async () => {
   const { p, ctx } = setup();
   await loadRules(ctx);
   withWriteContext('test', () => Assets.create(p.id, { category: 'character', name: '唐知夏' }));
-  await assert.rejects(runTool(ctx, 'set_storyboard', { shots: [shot({ characters: ['江澈', '唐知夏'], costumes: [] })] }), /costumes 为空/);
   await assert.rejects(runTool(ctx, 'set_storyboard', { shots: [shot(), shot({ idx: 2, dialogue: '经理：这位是老板的小舒子。' })] }), /剧本里找不到这句原话.*小舒子/);
   await assert.rejects(runTool(ctx, 'set_storyboard', { shots: [shot({ dialogue: '江澈（OS）：光这个背影，就能打九分。' })] }), /剧本里找不到/);
   assert.equal(Shots.list(p.id).length, 0);
+  const out = await runTool(ctx, 'set_storyboard', { shots: [shot({ characters: ['江澈', '唐知夏'], costumes: [] })] });
+  assert.match(out, /分镜已写入/); assert.match(out, /costumes 为空/);
 });
 
 test('c2：单人镜缺服装不拒整批，写入后提示补绑（2026-11-25 seq1923，缺图不等图）', async () => {

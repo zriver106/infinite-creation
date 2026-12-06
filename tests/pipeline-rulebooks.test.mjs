@@ -10,9 +10,10 @@ import { ruleBookOutline, ruleBookFile } from '../lib/core/rule-book-outline.js'
 
 const def = (id) => SKILL_PIPELINE_NODES.find((n) => n.id === id).defaultSkills;
 
-test('剧本/分镜默认技能是 IC 实际读的规则书，没有停用技能', () => {
+test('生成剧本/分镜只挂 script-rules，没有单独的分镜环节，没有停用技能', () => {
   assert.deepEqual(def('script'), ['script-rules']);
-  assert.ok(def('storyboard').includes('adapt-rules') && def('storyboard').includes('sd-storyboard-engine'));
+  assert.ok(!SKILL_PIPELINE_NODES.some((n) => n.id === 'storyboard'), '第 9 环节已并进生成剧本/分镜');
+  assert.equal(SKILL_PIPELINE_NODES.find((n) => n.id === 'script').label, '生成剧本/分镜');
   for (const n of SKILL_PIPELINE_NODES) for (const s of n.defaultSkills) assert.ok(!IC_EXCLUDED_SKILLS.has(s), n.id + ' 默认含停用技能 ' + s);
   assert.ok(LEGACY_PIPELINE_DEFAULTS.script.some((o) => o.includes('sd-script-engine')));
 });
@@ -48,4 +49,17 @@ test('手册篇目归属：环节都存在；提示词/03、运镜/03、总则/1
   const ids = new Set(SKILL_PIPELINE_NODES.map((n) => n.id));
   for (const [k, [st]] of Object.entries(MANUAL_DOC_STAGES)) assert.ok(ids.has(st), k + ' → ' + st);
   for (const k of ['提示词/03', '运镜/03', '总则/10', '总则/11', '总则/13']) assert.ok(MANUAL_DOC_STAGES[k][1], k);
+});
+
+test('旧配置里的 storyboard 环节读时丢掉，不报错', async () => {
+  const os = await import('node:os');
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ic-cfg-')), 'config.json');
+  fs.writeFileSync(f, JSON.stringify({ skillPipeline: { nodes: { script: { skills: ['adapt-rules', 'sd-storyboard-engine'], fallback: true }, storyboard: { skills: ['story-pipeline-cn'], fallback: true } } } }));
+  const old = process.env.IC_CONFIG; process.env.IC_CONFIG = f;
+  try {
+    const m = await import('../lib/core/config.js?t=' + Date.now());
+    const c = m.loadConfig();
+    assert.equal(c.skillPipeline.nodes.storyboard, undefined);
+    assert.deepEqual(c.skillPipeline.nodes.script.skills, ['script-rules']);
+  } finally { if (old === undefined) delete process.env.IC_CONFIG; else process.env.IC_CONFIG = old; }
 });
