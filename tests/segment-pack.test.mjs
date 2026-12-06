@@ -80,12 +80,12 @@ test('改了就作废：有提示词的镜改了绑定 / 站位 / 机位就标�
   assert.equal(core.Shots.get(s.id).plan_stale, '');
 });
 
-test('拆镜时 get_chapter 带上一章最后一个子镜头的结尾状态；上一章没分镜标待出', async () => {
+test('提示词按场做时 get_chapter 带上一章最后一个生成段的结尾状态；上一章没生成段标待出', async () => {
   const p = core.Projects.create({ name: 'prevend' });
   const c1 = core.Chapters.list(p.id)[0];
   core.Chapters.update(c1.id, { script: '【第1场｜夜｜后厨】\n[画面：林远关灯。]\n【衔接→下一集】承接' });
   const c2 = core.Chapters.create(p.id, { title: '第2章', script: '【第1场｜夜｜后厨】\n[画面：林远摸黑出门。]' });
-  const ctx = tools.createToolRuntime({ projectId: p.id, jobId: 'jpe', chapter: c2.title }); ctx.scriptPart = 'storyboard';
+  const ctx = tools.createToolRuntime({ projectId: p.id, jobId: 'jpe', chapter: c2.title }); ctx.planMode = true;
   let r = JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: c2.title }));
   assert.equal(r.prev_chapter_end.status, '待出'); assert.match(r.prev_chapter_end.last_scene_script, /林远关灯/);
   const s = core.Shots.create(p.id, { chapter: c1.title, idx: 1, scene_name: '【第1场｜夜｜后厨】', camera: '中景；近景，门口', sub_shots: '0-3s：林远关灯' });
@@ -129,4 +129,39 @@ test('分镜里有、剧本里没写到的人物、道具、地点：提示「�
   const out = SG.storyboardNotInScript(script, shots, assets).join('\n');
   assert.match(out, /人物「周经理」剧本里没有/); assert.match(out, /道具「金条」/); assert.match(out, /道具「算盘」/); assert.match(out, /地点「天台」/);
   assert.doesNotMatch(out, /林远的手机|「林远」|后厨/);
+});
+
+test('提示词按场做：plan_scene 一场一场落库，镜号接着排；剧本每场都规划过才作废旧镜，没写完就新段作废、旧镜挪回', async () => {
+  const PWM = await import('../lib/agent/prompt-write-mcp.js');
+  const PR = await import('../lib/agent/plan-run.js');
+  const mkp = (name) => {
+    const p = core.Projects.create({ name });
+    const ch = core.Chapters.list(p.id)[0];
+    core.Chapters.update(ch.id, { script: '【第1场｜白天｜后厨】\n林远：在吗？\n【第2场｜白天｜大堂】\n周经理：扣钱！' });
+    const old = core.Shots.create(p.id, { chapter: ch.title, idx: 1, visual: '旧镜' });
+    return { p, ch, old };
+  };
+  const moments = (line) => [mk(4, { dialogue: [line] }), mk(4)];
+  // 写完两场
+  let { p, ch, old } = mkp('plan-ok');
+  PWM._resetPromptWriteSession(); PWM.notePromptWriteToolCall('skill', { name: 'h3-prompt-writing' });
+  let ctx = tools.createToolRuntime({ projectId: p.id, jobId: 'jplan1', chapter: ch.title, renderDisabled: true }); ctx.planMode = true;
+  SG.noteSkillServed(ctx, 'h3-prompt-writing');
+  const r1 = JSON.parse(await PWM.runPromptWriteExtraTool(ctx, 'plan_scene', { scene_no: 1, scene_name: '【第1场｜白天｜后厨】', scene: '后厨', moments: moments('林远：在吗？') }));
+  assert.equal(r1.segments.length, 1); assert.equal(r1.segments[0].idx, 1);
+  assert.equal(core.Shots.get(old.id).idx, 1 + PR.PLAN_SHIFT, '旧镜先挪到后面');
+  const r2 = JSON.parse(await PWM.runPromptWriteExtraTool(ctx, 'plan_scene', { scene_no: 2, scene_name: '【第2场｜白天｜大堂】', scene: '大堂', moments: moments('周经理：扣钱！') }));
+  assert.equal(r2.segments[0].idx, 2);
+  const fin = PR.finishPlanRun(p.id, 'jplan1');
+  assert.equal(fin.complete, true); assert.equal(fin.retired, 1);
+  assert.deepEqual(core.Shots.list(p.id).filter((s) => s.chapter === ch.title).map((s) => [s.idx, s.segment_no]), [[1, 1], [2, 2]]);
+  // 只写了一场
+  ({ p, ch, old } = mkp('plan-partial'));
+  ctx = tools.createToolRuntime({ projectId: p.id, jobId: 'jplan2', chapter: ch.title, renderDisabled: true }); ctx.planMode = true;
+  SG.noteSkillServed(ctx, 'h3-prompt-writing');
+  await PWM.runPromptWriteExtraTool(ctx, 'plan_scene', { scene_no: 1, scene_name: '【第1场｜白天｜后厨】', scene: '后厨', moments: moments('林远：在吗？') });
+  const f2 = PR.finishPlanRun(p.id, 'jplan2');
+  assert.equal(f2.complete, false); assert.deepEqual(f2.missing, [2]);
+  const left = core.Shots.list(p.id).filter((s) => s.chapter === ch.title);
+  assert.deepEqual(left.map((s) => [s.id, s.idx]), [[old.id, 1]], '新段作废，旧镜挪回原号');
 });

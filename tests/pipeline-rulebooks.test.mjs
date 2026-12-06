@@ -13,7 +13,7 @@ const def = (id) => SKILL_PIPELINE_NODES.find((n) => n.id === id).defaultSkills;
 test('生成剧本/分镜只挂 script-rules，没有单独的分镜环节，没有停用技能', () => {
   assert.deepEqual(def('script'), ['script-rules']);
   assert.ok(!SKILL_PIPELINE_NODES.some((n) => n.id === 'storyboard'), '第 9 环节已并进生成剧本/分镜');
-  assert.equal(SKILL_PIPELINE_NODES.find((n) => n.id === 'script').label, '生成剧本/分镜');
+  assert.equal(SKILL_PIPELINE_NODES.find((n) => n.id === 'script').label, '生成剧本');
   for (const n of SKILL_PIPELINE_NODES) for (const s of n.defaultSkills) assert.ok(!IC_EXCLUDED_SKILLS.has(s), n.id + ' 默认含停用技能 ' + s);
   assert.ok(LEGACY_PIPELINE_DEFAULTS.script.some((o) => o.includes('sd-script-engine')));
 });

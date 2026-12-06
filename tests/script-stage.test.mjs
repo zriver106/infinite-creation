@@ -65,7 +65,7 @@ test('get_chapter：本章还没剧本、没读 script-rules → 不给原著正
   core.Chapters.update(ch.id, { script: 'x' });
   const ctx2 = tools.createToolRuntime({ projectId: p.id, jobId: 'jsc2' });
   const r2 = JSON.parse(await tools.runTool(ctx2, 'get_chapter', { chapter: ch.title }));
-  assert.equal(r2.novel, ''); assert.equal(r2.script, 'x');
+  assert.equal(r2.novel, NOVEL, '分镜并进提示词后撤回「拆镜不给原著」'); assert.equal(r2.script, 'x');
   const ctx3 = tools.createToolRuntime({ projectId: p.id, jobId: 'jsc3' }); ctx3.readNovel = true;
   assert.equal(JSON.parse(await tools.runTool(ctx3, 'get_chapter', { chapter: ch.title })).novel, NOVEL);
 });
@@ -108,7 +108,7 @@ test('只写剧本（重写模式）：只有要写的那一章不给旧剧本�
   ctx.scriptRewrite = true;
   const prev = JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: c1.title }));
   assert.equal(prev.script, '上一章末场：江澈在走廊接电话');
-  assert.equal(prev.novel, '', '上一章已有剧本：只给剧本');
+  assert.equal(prev.novel, NOVEL);
   const self = JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: c2.title }));
   assert.equal(self.script, '');
 });
@@ -120,10 +120,7 @@ test('只写剧本任务：只读 script-rules，不读 adapt-rules / sd-storybo
   const t = SW.buildScriptWriteAgentPrompt({ project: { name: 'x' }, chapter: '第2章' });
   assert.match(t, /skill\(name="script-rules"\)[\s\S]*get_locations[\s\S]*上一章/);
   assert.ok(!/adapt-rules|sd-storyboard-engine|skill_reference|每句说出口的引号台词/.test(t));
-  assert.match(t, /set_storyboard\(chapter="第2章", segments\)/);
-  const tS = SW.buildScriptWriteAgentPrompt({ project: { name: 'x' }, chapter: '第2章', part: 'storyboard' });
-  assert.ok(!/set_chapter_script|读原著/.test(tS) && /不给原著/.test(tS));
-  assert.ok(!/set_storyboard/.test(SW.buildScriptWriteAgentPrompt({ project: { name: 'x' }, chapter: '第2章', part: 'script' })));
+  assert.ok(!/set_storyboard/.test(t), '剧本任务只写剧本，拆段归提示词任务');
 });
 
 test('R-009 心声：每场超过 1 句报 OS_PER_SCENE，全章超过 3 句报 OS_TOTAL；心里的引号话不算漏台词', async () => {
@@ -272,22 +269,8 @@ test('旁白按处数跨章算（本章加前 9 章超过 2 处提示）；原�
   assert.ok(!r.checks.some((c) => c.code === 'TOO_LONG'));
 });
 
-test('写剧本/分镜：剧本存盘后 get_chapter 只给剧本不给原著；只拆分镜的任务一开始就不给原著；只改剧本不能拆镜、只改分镜不能动剧本', async () => {
+test('剧本任务只写剧本：不能拆镜；旧的 part=both / storyboard 一律按只写剧本', async () => {
   const SW = await import('../lib/agent/script-write.js');
-  const p = core.Projects.create({ name: 'sc-both', auto_script: true });
-  const ch = core.Chapters.list(p.id)[0];
-  core.Chapters.update(ch.id, { novel: NOVEL });
-  const ctx = tools.createToolRuntime({ projectId: p.id, jobId: 'jboth', chapter: ch.title });
-  ctx.scriptRewrite = true; ctx.scriptPart = 'both';
-  SG.noteSkillServed(ctx, 'script-rules');
-  assert.equal(JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: ch.title })).novel, NOVEL);
-  await tools.runTool(ctx, 'set_chapter_script', SW.guardScriptWrite(ctx, 'set_chapter_script', { script: '【第1场｜上午｜办公室】\n[画面：江澈发愣。]' }));
-  const after = JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: ch.title }));
-  assert.equal(after.novel, ''); assert.match(after.script, /江澈发愣/); assert.match(after.novel_withheld, /拆镜只看剧本/);
-  const sb = { projectId: p.id, chapter: ch.title, scriptPart: 'storyboard' };
-  assert.throws(() => SW.guardScriptWrite(sb, 'set_chapter_script', { script: 'x' }), /只改分镜/);
-  assert.equal(SW.guardScriptWrite(sb, 'set_storyboard', { shots: [{ chapter: '别的章', idx: 1 }] }).shots[0].chapter, ch.title);
-  assert.throws(() => SW.guardScriptWrite({ ...sb, scriptPart: 'script' }, 'set_storyboard', { shots: [] }), /只改剧本/);
-  const ctx2 = tools.createToolRuntime({ projectId: p.id, jobId: 'jsb', chapter: ch.title }); ctx2.scriptPart = 'storyboard';
-  assert.equal(JSON.parse(await tools.runTool(ctx2, 'get_chapter', { chapter: ch.title })).novel, '');
+  assert.equal(SW.normScriptPart('both'), 'script'); assert.equal(SW.normScriptPart('storyboard'), 'script');
+  assert.throws(() => SW.guardScriptWrite({ projectId: 'x', chapter: '第1章', scriptPart: 'both' }, 'set_storyboard', { shots: [] }), /只改剧本/);
 });
