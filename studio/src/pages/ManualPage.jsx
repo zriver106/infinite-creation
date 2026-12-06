@@ -35,7 +35,7 @@ function splitRow(line) {
 }
 
 function Markdown({ text }) {
-  const lines = text.split('\n');
+  const lines = String(text || '').split(/\r?\n/);
   const out = [];
   let i = 0;
   let k = 0;
@@ -85,7 +85,7 @@ function Markdown({ text }) {
       out.push(
         <ul key={k++} className="my-2 list-none space-y-1.5 p-0 text-[13px] leading-relaxed text-[var(--fg-2)]">
           {buf.map((b, bi) => {
-            const mm = /^\s*([-*]|\d+\.)\s+(.*)$/.exec(b);
+            const mm = /^\s*([-*]|\d+\.)\s+(.*)$/.exec(b) || ['', '-', b];
             return <li key={bi} className="flex gap-2"><span className="shrink-0 text-[var(--fg-4)]">{/\d/.test(mm[1]) ? mm[1] : '•'}</span><span className="min-w-0">{inline(mm[2], 'li' + bi)}</span></li>;
           })}
         </ul>,
