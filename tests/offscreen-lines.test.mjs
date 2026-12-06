@@ -88,10 +88,9 @@ describe('画外台词识别', () => {
     assert.match(note, /系统音把这句的完整原文写进 <d>/);
     assert.match(note, /An unseen synthetic system voice/);
     assert.match(note, /1–2 行短字/);
-    assert.match(note, /旁白（三天后。）不写进 <d>，后期配音/);
-    assert.ok(!/画外台词（[^）]*旁白/.test(note), '旁白不列进写 <d> 的画外台词');
-    const onlyNar = off.offscreenPromptNote('旁白：三天后。');
-    assert.ok(!onlyNar.includes('也写进 <d>'));
+    // 12-06：旁白也写进 <d> 由 H3 直出
+    assert.match(note, /旁白（三天后。）也写进 <d> 由 H3 直出/);
+    assert.match(note, /An unseen narrator voice/);
     assert.ok(!off.offscreenPromptNote('江澈（OS）：稳住。').includes('系统音'));
   });
   test('offscreenCheckMode：旧开关默认 off（出片前不再检查）', () => {
@@ -138,6 +137,9 @@ test('12-04 EP29：系统声没写进 <d> 要报（不再按后期配豁免）�
   const pwm = await import('../lib/agent/prompt-write-mcp.js');
   const r = pwm.checkVideoPrompt('Jiang Che (S1) says: <d>[Chinese] 好。</d> A soft chime.', 0, '江澈：好。\n系统：叮，交易完成。');
   assert.equal(r.ok, false);
+  // 12-06 起旁白也照查
   const r2 = pwm.checkVideoPrompt('Jiang Che (S1) says: <d>[Chinese] 好。</d>', 0, '江澈：好。\n旁白：三天后。');
-  assert.equal(r2.ok, true, r2.errors.join(' | '));
+  assert.equal(r2.ok, false, '旁白没进 <d> 要报');
+  const r3 = pwm.checkVideoPrompt('Jiang Che (S1) says: <d>[Chinese] 好。</d> An unseen narrator voice (S2) narrates <d>[Chinese] 三天后。</d>', 0, '江澈：好。\n旁白：三天后。');
+  assert.equal(r3.ok, true, r3.errors.join(' | '));
 });
