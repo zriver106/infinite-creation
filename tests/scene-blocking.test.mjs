@@ -64,12 +64,13 @@ test('sceneBlockingOf：单人镜只绑普通场景、地点有 _MV → 也带�
   assert.equal(both.length, 1); assert.equal(both[0].bound, true);
 });
 
-test('get_shot_prompt_brief 带 scene_blocking 字段和使用说明', async () => {
+test('get_shot_prompt_brief 的 scene_blocking 是本镜自己的站位（拆镜时定），_MV 资产描述里的旧站位不再用（需求定稿第四节 10）', async () => {
   const w = setup('blk-3');
   pwm._resetPromptWriteSession();
+  core.Shots.setPlanFields(w.multi.id, { blocking: { start: [{ who: '江澈', at: '柜台前', facing: '许曼宁', pose: '站' }], moves: [{ t: 3, who: '江澈', move: '走到门口' }] } });
   const b1 = JSON.parse(await pwm.runPromptWriteExtraTool(ctxOf(w.p), 'get_shot_prompt_brief', { shot_id: w.multi.id }));
-  assert.equal(b1.scene_blocking.length, 1); assert.equal(b1.scene_blocking[0].blocking, BLOCK);
-  assert.match(b1.scene_blocking_rule, /站位表/);
+  assert.equal(b1.scene_blocking, '开场：江澈在柜台前，朝许曼宁，站。移动：第3秒江澈走到门口。');
+  assert.match(b1.scene_blocking_rule, /拆镜时定/);
   const b3 = JSON.parse(await pwm.runPromptWriteExtraTool(ctxOf(w.p), 'get_shot_prompt_brief', { shot_id: w.none.id }));
-  assert.deepEqual(b3.scene_blocking, []);
+  assert.equal(b3.scene_blocking, '');
 });

@@ -131,7 +131,7 @@ test('④ get_shot_prompt_brief 带 scene_cast / speaker_voices / prev_shot；�
   assert.deepEqual(b.scene_cast.present, ['江澈', '许曼宁']);
   assert.equal(b.speaker_voices[0].gender, '女');
   assert.equal(b.prev_shot.idx, 1);
-  assert.equal(b.scene_blocking.length, 1); assert.match(b.scene_blocking[0].blocking, /展车左侧/); assert.equal(b.scene_blocking[0].bound, false);
+  assert.equal(b.scene_blocking, '', '旧镜没写站位：_MV 描述里的旧站位不再进 brief');
   assert.match(b.continuity_rule, /prev_shot/);
 });
 
