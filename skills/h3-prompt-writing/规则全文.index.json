@@ -1,9 +1,9 @@
 {
  "skill": "h3-prompt-writing",
  "set": "写视频提示词",
- "version": "rules-d5edc68f68",
+ "version": "rules-e6bc9dec32",
  "file": "规则全文.md",
- "file_md5": "2143582EA69AF805AE6F510B7781D43F",
+ "file_md5": "D5BBA85A93AC34D7FDAF1065B453025A",
  "total_lines": 1519,
  "base_end_line": 444,
  "base_chars": 35487,
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 3030,
-   "checksum": "57DAAACE"
+   "checksum": "2EAF038A"
   },
   {
    "id": "A",
@@ -349,8 +349,8 @@
    "when": [
     "plan"
    ],
-   "chars": 6166,
-   "checksum": "0D575267"
+   "chars": 5977,
+   "checksum": "DD32F8EB"
   }
  ]
 }
