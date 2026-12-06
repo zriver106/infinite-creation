@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-7794dc4309 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-80899ceb6f 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -16,34 +16,34 @@ compatibility: Portable to any agent that can read local files — no external A
 
 | 段 | 内容 | 层级 | 行号 | 什么时候读 |
 |---|---|---|---|---|
-| A | A 铁律与流程 | 基础（已在上面，必读） | L48–L101 | 每次 |
-| B | B 提示词格式与标签 | 基础（已在上面，必读） | L103–L159 | 每次 |
-| F | F 一致性（人物、服装、场景、道具、站位、人数） | 基础（已在上面，必读） | L161–L225 | 每次 |
-| C | C 心声 | 分册 | L230–L281 | 有心声 |
-| C2 | C2 心声闭嘴嘴形表 | 分册 | L283–L305 | 有心声 |
-| D | D 系统声与光幕 | 分册 | L307–L324 | 每次 |
-| E0 | E0 静默与人声背景（E-009、E-013） | 分册 | L326–L339 | 每次 |
-| E | E 人声与台词 | 分册 | L341–L425 | 有台词 |
-| E2 | E2 多人同镜（开口、视线） | 分册 | L427–L441 | 两人及以上、call |
-| FX | F9 一致性细则（待测：前景半截头肩、机位景别、座位姿态、桌面道具、背景人群、视线、开场状态句、关键道具） | 分册 | L443–L533 | 两人及以上、有道具、桌面、车、绑了场景 |
-| P | P 手机（FX-011、FX-012） | 分册 | L535–L565 | phone |
-| PC | PC 通话声音（E-002、E-005） | 分册 | L567–L575 | call |
-| F5V | F5 多人同场多视角定义图（_MV） | 分册 | L577–L598 | 两人及以上 |
-| F6V | F6 场景多视角总图与机位场景图 | 分册 | L600–L614 | 本镜地点有过审的场景多视角总图 |
-| H1 | H1 镜头、运镜与打戏节奏 | 分册 | L616–L665 | 有运镜、动作、打戏 |
-| H1W | H1W 行进中的戏与静态对话（H1-005） | 分册 | L667–L683 | walk |
-| H2C | H2C 表现通用 | 分册 | L685–L694 | 有【表现】行 |
-| H2 | H2 Q版与特效 | 分册 | L696–L758 | 【表现】Q版/特效 |
-| H2L | H2L 流行语与谐音 | 分册 | L760–L772 | 【表现】流行语/谐音/段子 |
-| H2G | H2G 开场画面与光幕位置（每镜必读） | 分册 | L774–L786 | 每次 |
-| J | J 资产与绑定 | 分册 | L788–L836 | 绑定、参考图有疑问、绑了场景 |
-| L | L 现实逻辑与剧情 | 分册 | L838–L867 | 有交易、冲突、回忆 |
-| B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L869–L910 | 用到时再查 |
-| Q | Q 审片 | 分册 | L912–L1039 | 用到时再查 |
-| X | X 导出、合成与交付 | 分册 | L1041–L1225 | 用到时再查 |
+| A | A 铁律与流程 | 基础（已在上面，必读） | L48–L100 | 每次 |
+| B | B 提示词格式与标签 | 基础（已在上面，必读） | L102–L158 | 每次 |
+| F | F 一致性（人物、服装、场景、道具、站位、人数） | 基础（已在上面，必读） | L160–L224 | 每次 |
+| C | C 心声 | 分册 | L229–L280 | 有心声 |
+| C2 | C2 心声闭嘴嘴形表 | 分册 | L282–L304 | 有心声 |
+| D | D 系统声与光幕 | 分册 | L306–L323 | 每次 |
+| E0 | E0 静默与人声背景（E-009、E-013） | 分册 | L325–L338 | 每次 |
+| E | E 人声与台词 | 分册 | L340–L424 | 有台词 |
+| E2 | E2 多人同镜（开口、视线） | 分册 | L426–L440 | 两人及以上、call |
+| FX | F9 一致性细则（待测：前景半截头肩、机位景别、座位姿态、桌面道具、背景人群、视线、开场状态句、关键道具） | 分册 | L442–L532 | 两人及以上、有道具、桌面、车、绑了场景 |
+| P | P 手机（FX-011、FX-012） | 分册 | L534–L564 | phone |
+| PC | PC 通话声音（E-002、E-005） | 分册 | L566–L574 | call |
+| F5V | F5 多人同场多视角定义图（_MV） | 分册 | L576–L597 | 两人及以上 |
+| F6V | F6 场景多视角总图与机位场景图 | 分册 | L599–L613 | 本镜地点有过审的场景多视角总图 |
+| H1 | H1 镜头、运镜与打戏节奏 | 分册 | L615–L664 | 有运镜、动作、打戏 |
+| H1W | H1W 行进中的戏与静态对话（H1-005） | 分册 | L666–L682 | walk |
+| H2C | H2C 表现通用 | 分册 | L684–L693 | 有【表现】行 |
+| H2 | H2 Q版与特效 | 分册 | L695–L757 | 【表现】Q版/特效 |
+| H2L | H2L 流行语与谐音 | 分册 | L759–L771 | 【表现】流行语/谐音/段子 |
+| H2G | H2G 开场画面与光幕位置（每镜必读） | 分册 | L773–L785 | 每次 |
+| J | J 资产与绑定 | 分册 | L787–L835 | 绑定、参考图有疑问、绑了场景 |
+| L | L 现实逻辑与剧情 | 分册 | L837–L866 | 有交易、冲突、回忆 |
+| B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L868–L909 | 用到时再查 |
+| Q | Q 审片 | 分册 | L911–L1038 | 用到时再查 |
+| X | X 导出、合成与交付 | 分册 | L1040–L1224 | 用到时再查 |
 
 地图结束。下面是基础规则。
-本段校验码：E194BCEF
+本段校验码：ECC78175
 
 ## A 铁律与流程
 
@@ -83,13 +83,12 @@ compatibility: Portable to any agent that can read local files — no external A
 - 正例：只改语气的重写，服装 ID、人数句、场景锁都在。
 - 反例：重写心声窗口时服装 ID 丢了，成片换了衣服。
 
-### 〔A-007〕 【待测】【通用】写提示词前读本章剧本和原著：剧情事实照原著、镜头设计照分镜、台词照剧本（2026-11-26 用户点出，主会话定口径）
+### 〔A-007〕 【待测】【通用】写提示词前读本章剧本和原著：演什么以剧本和分镜为准
 
-- 目的：用户原话：「写提示词的时候不光要看剧本，还要看原著」「剧本并不能很好地呈现原著表达的东西，这个时候就要去思考了」。
-- 做法：写或重写一镜前，读 brief 里的 `chapter_script`、`chapter_novel`（已在线上 brief 里，每章第一镜带上）和本镜的 `source_rule`，弄懂原著要读者感受到什么（惊讶、窘迫、得意、温情）。分三层写：①剧情事实以原著为准：谁在场、做什么动作、有什么反应、时间、天气；②镜头设计照分镜：景别、机位、时长、切点；③台词照剧本（`dialogue`，E-004）。
-- 要求：原著有、剧本没表达出来的感受，在不改镜头设计的前提下，用表情、动作和环境补上，不只把剧本一句翻成英文。剧本、分镜里的比喻和夸张说法（眼睛亮起来、眼冒金光、脸都绿了）翻成具体表演（pupils widen, brows lift, leans in），不写成 glow / light up / shine；只有本镜【表现】标了特效才写光效（存盘会提醒）。剧情事实与原著冲突时提示词按原著写，报告列镜号，由管理会话开 visual 重写任务把 visual、sub_shots 改齐（A-004 三处同改）；镜头设计或台词有问题退回分镜。
-- 校验：报告写「已读本章剧本与原著」，列出按原著改了哪些事实。
-- 正例：原著是清晨散步、见人打太极、他站到队尾跟练，就照这个写；原著写「换成以前早气喘如狗了」，就写他跑完轻松调匀呼吸、低头看手、嘴角带笑。反例：只看分镜一句写成边跑边看；只写「他在跑步，心声：……」。
+- 做法：写或重写一镜前，读 brief 里的 `chapter_script`、`chapter_novel`（每章第一镜带上）和本镜的 `source_rule`。分三层写：①这一镜演什么以剧本和分镜为准：谁在场、做什么动作、有什么反应；原著只用来理解人物、补剧本没写的细节（长相、天气）；②镜头设计照分镜：景别、机位、时长、切点；③台词照剧本（`dialogue`，E-004）。
+- 要求：剧本没写到的感受，在不改镜头设计的前提下，用表情、动作和环境补上，不只把剧本一句翻成英文。剧本、分镜里的比喻和夸张说法（眼睛亮起来、眼冒金光、脸都绿了）翻成具体表演（pupils widen, brows lift, leans in），不写成 glow / light up / shine；只有本镜【表现】标了特效才写光效（存盘会提醒）。
+- 校验：剧本和分镜有看不懂、接不上的地方，退回分镜环节，不自己按原著改。
+- 正例：剧本写他站到队尾跟着打太极，就照这个写；剧本写他跑完调匀呼吸、低头看手、嘴角带笑，就写这几个动作。反例：只看分镜一句写成边跑边看；只写「他在跑步，心声：……」；剧本没写的事按原著加进来。
 
 ### 〔L-005〕 【待测】日常动作按现实常识写，能力提升不改日常行为（2026-11-26 用户点出）
 
@@ -98,7 +97,7 @@ compatibility: Portable to any agent that can read local files — no external A
 - 要求：只有剧情明确交代的特殊能力或系统效果才可不同；能力提升不改日常行为。
 - 校验：自问现实里有人这样做吗。
 - 正例：升级后照常低头看手机、开门上车。反例：手机举到脸前屏幕朝外；车无故倒着进来。
-本段校验码：B5939915
+本段校验码：34736A7B
 
 ## B 提示词格式与标签
 
