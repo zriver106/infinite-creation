@@ -61,3 +61,21 @@ test('set_storyboard(segments)：装段写库，带分镜号、站位、衔接�
   assert.ok(pend['人物'].includes('周经理') && pend['场景'].includes('饭馆·后厨'));
   assert.ok(String(shots[1].cut_in || '').includes('head'), '分镜内第二段衔接首帧');
 });
+
+test('改了就作废：有提示词的镜改了绑定 / 站位 / 机位就标过期，出片口拦；重写提示词后放行', async () => {
+  const p = core.Projects.create({ name: 'stale' });
+  const ch = core.Chapters.list(p.id)[0];
+  const a = core.withWriteContext('t', () => core.Assets.create(p.id, { category: 'character', name: '甲' }));
+  const s = core.Shots.create(p.id, { chapter: ch.title, idx: 1, visual: 'x', video_prompt: '旧提示词', blocking: '' });
+  core.Shots.setPlanFields(s.id, { blocking: { start: [{ who: '甲', at: '门口' }] } });
+  assert.equal(core.Shots.get(s.id).plan_stale, '', '第一次写站位不算改');
+  core.Shots.update(s.id, { character_ids: [a.id] });
+  const st = JSON.parse(core.Shots.get(s.id).plan_stale);
+  assert.deepEqual(st.what, ['绑定']);
+  core.Shots.setPlanFields(s.id, { blocking: { start: [{ who: '甲', at: '窗边' }] } });
+  assert.deepEqual(JSON.parse(core.Shots.get(s.id).plan_stale).what, ['绑定', '站位']);
+  const ctx = tools.createToolRuntime({ projectId: p.id, jobId: 'jst' });
+  await assert.rejects(tools.prepareShotForRender(ctx, s.id), /绑定、站位改过/);
+  core.Shots.setPlanFields(s.id, { plan_stale: '' });
+  assert.equal(core.Shots.get(s.id).plan_stale, '');
+});
