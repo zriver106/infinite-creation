@@ -227,7 +227,7 @@ test('S-026 取景（总导 12-05）：有入画台词的镜画里绑了超过 3
     { idx: 4, dialogue: '系统：叮', character_ids: ['c0', 'c1', 'c2', 'c3'] },
   ];
   assert.deepEqual(speakCrowdShots(shots, byId).map((x) => x.idx), [1]);
-  assert.ok(storyboardContinuityNotes('', shots, A).some((n) => /SPEAK_CROWD/.test(n) && /第1镜/.test(n)));
+  assert.ok(storyboardContinuityNotes("", shots, A).some((n) => /超过 3 个/.test(n) && /第1镜/.test(n) && !/过肩/.test(n)));
 });
 
 test('R-009 第 6 条（总导 12-05）：原著决定、动机句在剧本正文里找不到落点，一章 ≥3 处报 MOTIVE_MISSING；表演说明不算落点', async () => {
