@@ -117,7 +117,10 @@ test('只写剧本任务：只读 script-rules，不读 adapt-rules / sd-storybo
   const t = SW.buildScriptWriteAgentPrompt({ project: { name: 'x' }, chapter: '第2章' });
   assert.match(t, /skill\(name="script-rules"\)[\s\S]*get_locations[\s\S]*上一章/);
   assert.ok(!/adapt-rules|sd-storyboard-engine|skill_reference|每句说出口的引号台词/.test(t));
-  assert.match(t, /删减只删过渡、重复、旁枝、议论/);
+  assert.match(t, /set_storyboard\(chapter="第2章", segments\)/);
+  const tS = SW.buildScriptWriteAgentPrompt({ project: { name: 'x' }, chapter: '第2章', part: 'storyboard' });
+  assert.ok(!/set_chapter_script|读原著/.test(tS) && /不给原著/.test(tS));
+  assert.ok(!/set_storyboard/.test(SW.buildScriptWriteAgentPrompt({ project: { name: 'x' }, chapter: '第2章', part: 'script' })));
 });
 
 test('R-009 心声：每场超过 1 句报 OS_PER_SCENE，全章超过 3 句报 OS_TOTAL；心里的引号话不算漏台词', async () => {
@@ -264,4 +267,24 @@ test('旁白按处数跨章算（本章加前 9 章超过 2 处提示）；原�
   assert.match(by.NARRATION_TOTAL || '', /本章 2 处、前 9 章 1 处/);
   assert.match(by.NAMES_GONE || '', /这些角色或地点在剧本里消失了：周经理/);
   assert.ok(!r.checks.some((c) => c.code === 'TOO_LONG'));
+});
+
+test('写剧本/分镜：剧本存盘后 get_chapter 只给剧本不给原著；只拆分镜的任务一开始就不给原著；只改剧本不能拆镜、只改分镜不能动剧本', async () => {
+  const SW = await import('../lib/agent/script-write.js');
+  const p = core.Projects.create({ name: 'sc-both', auto_script: true });
+  const ch = core.Chapters.list(p.id)[0];
+  core.Chapters.update(ch.id, { novel: NOVEL });
+  const ctx = tools.createToolRuntime({ projectId: p.id, jobId: 'jboth', chapter: ch.title });
+  ctx.scriptRewrite = true; ctx.scriptPart = 'both';
+  SG.noteSkillServed(ctx, 'script-rules');
+  assert.equal(JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: ch.title })).novel, NOVEL);
+  await tools.runTool(ctx, 'set_chapter_script', SW.guardScriptWrite(ctx, 'set_chapter_script', { script: '【第1场｜上午｜办公室】\n[画面：江澈发愣。]' }));
+  const after = JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: ch.title }));
+  assert.equal(after.novel, ''); assert.match(after.script, /江澈发愣/); assert.match(after.novel_withheld, /拆镜只看剧本/);
+  const sb = { projectId: p.id, chapter: ch.title, scriptPart: 'storyboard' };
+  assert.throws(() => SW.guardScriptWrite(sb, 'set_chapter_script', { script: 'x' }), /只改分镜/);
+  assert.equal(SW.guardScriptWrite(sb, 'set_storyboard', { shots: [{ chapter: '别的章', idx: 1 }] }).shots[0].chapter, ch.title);
+  assert.throws(() => SW.guardScriptWrite({ ...sb, scriptPart: 'script' }, 'set_storyboard', { shots: [] }), /只改剧本/);
+  const ctx2 = tools.createToolRuntime({ projectId: p.id, jobId: 'jsb', chapter: ch.title }); ctx2.scriptPart = 'storyboard';
+  assert.equal(JSON.parse(await tools.runTool(ctx2, 'get_chapter', { chapter: ch.title })).novel, '');
 });

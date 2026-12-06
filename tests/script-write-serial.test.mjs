@@ -28,8 +28,8 @@ test('同项目多章只写剧本：上一章写完才开下一章，不并发',
   const c2 = core.Chapters.create(p.id, { title: '第2章', novel: '二' });
   const log = []; let release; const hold = new Promise((x) => { release = x; });
   const fake = (ch, gate) => async () => { log.push('start ' + ch.title); await gate; core.Chapters.update(ch.id, { script: ch.title + ' 新稿' }); log.push('end ' + ch.title); };
-  const r1 = SW.submitScriptWriteJob({ projectId: p.id, chapter: core.Chapters.get(c1.id), runAgentFn: fake(c1, hold) });
-  const r2 = SW.submitScriptWriteJob({ projectId: p.id, chapter: core.Chapters.get(c2.id), runAgentFn: fake(c2, Promise.resolve()) });
+  const r1 = SW.submitScriptWriteJob({ projectId: p.id, part: 'script', chapter: core.Chapters.get(c1.id), runAgentFn: fake(c1, hold) });
+  const r2 = SW.submitScriptWriteJob({ projectId: p.id, part: 'script', chapter: core.Chapters.get(c2.id), runAgentFn: fake(c2, Promise.resolve()) });
   await new Promise((x) => setTimeout(x, 80));
   assert.deepEqual(log, ['start 第1章'], '第2章要等第1章写完');
   assert.match(core.Jobs.get(r2.job.id).detail || '', /等前一章/);
@@ -66,11 +66,11 @@ test('排队等前一章时取消：马上标已取消，这章能重交', async
   core.Chapters.update(c1.id, { novel: '一' });
   const c2 = core.Chapters.create(p.id, { title: '第2章', novel: '二' });
   let release; const hold = new Promise((x) => { release = x; });
-  const r1 = SW.submitScriptWriteJob({ projectId: p.id, chapter: core.Chapters.get(c1.id), runAgentFn: async () => { await hold; core.Chapters.update(c1.id, { script: '新' }); } });
-  const r2 = SW.submitScriptWriteJob({ projectId: p.id, chapter: core.Chapters.get(c2.id), runAgentFn: async () => { throw new Error('不该跑'); } });
+  const r1 = SW.submitScriptWriteJob({ projectId: p.id, part: 'script', chapter: core.Chapters.get(c1.id), runAgentFn: async () => { await hold; core.Chapters.update(c1.id, { script: '新' }); } });
+  const r2 = SW.submitScriptWriteJob({ projectId: p.id, part: 'script', chapter: core.Chapters.get(c2.id), runAgentFn: async () => { throw new Error('不该跑'); } });
   JR.stopJob(r2.job.id);
   assert.equal((await wait(r2.job.id, ['cancelled'])).status, 'cancelled');
-  const r3 = SW.submitScriptWriteJob({ projectId: p.id, chapter: core.Chapters.get(c2.id), runAgentFn: async () => { core.Chapters.update(c2.id, { script: '第2章 新稿' }); } });
+  const r3 = SW.submitScriptWriteJob({ projectId: p.id, part: 'script', chapter: core.Chapters.get(c2.id), runAgentFn: async () => { core.Chapters.update(c2.id, { script: '第2章 新稿' }); } });
   release();
   assert.equal((await wait(r1.job.id, ['done', 'failed'])).status, 'done');
   assert.equal((await wait(r3.job.id, ['done', 'failed'])).status, 'done');

@@ -178,7 +178,7 @@ test('只写剧本：只能写本章且强制覆盖；重写模式 get_chapter �
   assert.deepEqual(SW.guardScriptWrite(ctx, 'set_chapter_script', { script: 'x' }), { script: 'x', chapter: c1.title, overwrite: true });
   assert.throws(() => SW.guardScriptWrite(ctx, 'set_chapter_script', { chapter: '第9章', script: 'x' }), /只能重写/);
   const names = SW.scriptWriteToolDefinitions(TOOLS).map((t) => t.function.name);
-  assert.ok(names.includes('set_chapter_script') && names.includes('get_locations') && !names.includes('set_storyboard'));
+  assert.ok(names.includes('set_chapter_script') && names.includes('get_locations') && names.includes('set_storyboard') && !names.includes('generate_shot_video'));
   const rt = tools.createToolRuntime({ projectId: p.id, jobId: 'jsw', chapter: c1.title });
   rt.scriptRewrite = true;
   const r1 = JSON.parse(await tools.runTool(rt, 'get_chapter', { chapter: c1.title }));
@@ -188,9 +188,9 @@ test('只写剧本：只能写本章且强制覆盖；重写模式 get_chapter �
   assert.equal(r2.novel, '江澈走进五缘金店。'); assert.equal(r2.script, ''); assert.match(r2.script_note, /重写模式/);
   const wait = async (id) => { for (let i = 0; i < 150; i++) { const j = core.Jobs.get(id); if (['done', 'failed'].includes(j.status)) return j; await new Promise((x) => setTimeout(x, 20)); } return core.Jobs.get(id); };
   const ch = core.Chapters.get(c1.id);
-  const ok = SW.submitScriptWriteJob({ projectId: p.id, chapter: ch, runAgentFn: async () => { core.Chapters.update(c1.id, { script: '新剧本' }); } });
+  const ok = SW.submitScriptWriteJob({ projectId: p.id, part: 'script', chapter: ch, runAgentFn: async () => { core.Chapters.update(c1.id, { script: '新剧本' }); } });
   assert.equal((await wait(ok.job.id)).status, 'done');
-  const same = SW.submitScriptWriteJob({ projectId: p.id, chapter: core.Chapters.get(c1.id), runAgentFn: async () => {} });
+  const same = SW.submitScriptWriteJob({ projectId: p.id, part: 'script', chapter: core.Chapters.get(c1.id), runAgentFn: async () => {} });
   const j = await wait(same.job.id); assert.equal(j.status, 'failed'); assert.match(j.error, /没有写入新剧本/);
   assert.match(SW.buildScriptWriteAgentPrompt({ project: { name: 'V3' }, chapter: '第1章' }), /skill\(name="script-rules"\)/);
 });

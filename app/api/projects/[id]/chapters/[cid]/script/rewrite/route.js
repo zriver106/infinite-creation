@@ -17,12 +17,12 @@ export async function POST(req, { params }) {
   try { const t = await req.text(); body = t && t.trim() ? JSON.parse(t) : {}; } catch { return NextResponse.json({ error: '请求体不是合法 JSON' }, { status: 400 }); }
   if (body.requirement != null && typeof body.requirement !== 'string') return NextResponse.json({ error: 'requirement 必须是文本', code: 'BAD_REQUIREMENT' }, { status: 400 });
   try {
-    const r = submitScriptWriteJob({ projectId: id, chapter: ch, requirement: body.requirement, onProgress: (patch) => broadcast(patch) });
+    const r = submitScriptWriteJob({ projectId: id, chapter: ch, requirement: body.requirement, part: body.part, onProgress: (patch) => broadcast(patch) });
     try { logSubmitRequest(req, { route: 'POST /api/projects/:id/chapters/:cid/script/rewrite', projectId: id, chapter: ch.title, jobId: r.job.id }); } catch { /* 记录失败不影响 */ }
     return NextResponse.json({ chapter: ch.title, job: r.job, lane: r.lane });
   } catch (e) {
     if (e && e.code === 'CHAPTER_BUSY') return NextResponse.json({ error: e.message, code: e.code, job: e.job }, { status: 409 });
-    if (e && ['NO_AGENT', 'BAD_REQUIREMENT', 'NO_NOVEL'].includes(e.code)) return NextResponse.json({ error: e.message, code: e.code }, { status: 400 });
+    if (e && ['NO_AGENT', 'BAD_REQUIREMENT', 'NO_NOVEL', 'NO_SCRIPT'].includes(e.code)) return NextResponse.json({ error: e.message, code: e.code }, { status: 400 });
     throw e;
   }
 }
