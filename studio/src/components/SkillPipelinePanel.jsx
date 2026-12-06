@@ -23,7 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { api, uploadBinary } from '../lib/api.js';
-import { SKILL_PIPELINE_NODES, defaultSkillPipeline } from '@shared';
+import { SKILL_PIPELINE_NODES, defaultSkillPipeline, IC_EXCLUDED_SKILLS } from '@shared';
 import { Button, SearchInput, Spinner, Switch } from './ui.jsx';
 import { useToast } from './toast.jsx';
 
@@ -508,9 +508,10 @@ export default function SkillPipelinePanel({ cfg, setCfg, setSavedCfg, onlyNode 
                             list.map((s, idx) => (
                               <div key={s + idx} className="flex items-center gap-1 rounded-md border border-[var(--line)] bg-black/25 px-1.5 py-1">
                                 <span className="h-1 w-1 shrink-0 rounded-full bg-[color-mix(in_srgb,var(--accent)_70%,transparent)]" />
-                                <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-[var(--fg-2)]" title={s}>
+                                <span className={'min-w-0 flex-1 truncate font-mono text-[10.5px] ' + (IC_EXCLUDED_SKILLS.has(s) ? 'text-[var(--fg-4)] line-through' : 'text-[var(--fg-2)]')} title={IC_EXCLUDED_SKILLS.has(s) ? s + '：IC 已停用，不会加载' : s}>
                                   {s}
                                 </span>
+                                {IC_EXCLUDED_SKILLS.has(s) ? <span className="shrink-0 rounded bg-white/[0.06] px-1 text-[9.5px] text-[var(--fg-4)]">已停用</span> : null}
                                 <button
                                   type="button"
                                   aria-label="上移"
