@@ -1,12 +1,12 @@
 {
  "skill": "script-rules",
  "set": "编剧（原著→剧本）",
- "version": "rules-8d942320f4",
+ "version": "rules-16878bad26",
  "file": "规则全文.md",
- "file_md5": "8671FEDE5AEDC5191B6D75D968C9BAF0",
- "total_lines": 113,
- "base_end_line": 113,
- "base_chars": 2379,
+ "file_md5": "37650C265D0C0D040CE8E9F3B01735F9",
+ "total_lines": 441,
+ "base_end_line": 441,
+ "base_chars": 16760,
  "base_budget_chars": 40000,
  "budget_chars": 92000,
  "budget_mode": "total",
@@ -17,24 +17,36 @@
    "title": "地图",
    "tier": "map",
    "start": 1,
-   "end": 16,
+   "end": 17,
    "when": [
     "always"
    ],
-   "chars": 364,
-   "checksum": "2C562705"
+   "chars": 437,
+   "checksum": "629F5E32"
   },
   {
    "id": "W",
    "title": "W 编剧（剧本写什么、怎么编、怎么写）",
    "tier": "base",
-   "start": 18,
-   "end": 113,
+   "start": 19,
+   "end": 146,
    "when": [
     "always"
    ],
-   "chars": 2014,
-   "checksum": "376ACD0C"
+   "chars": 3301,
+   "checksum": "2F0BBA1B"
+  },
+  {
+   "id": "F",
+   "title": "F 分镜（拆镜：分镜、时刻、站位机位、衔接、字段）",
+   "tier": "base",
+   "start": 148,
+   "end": 441,
+   "when": [
+    "always"
+   ],
+   "chars": 13020,
+   "checksum": "461262EB"
   }
  ]
 }

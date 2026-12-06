@@ -1,3 +1,4 @@
 [
- {"file": "W_编剧.md", "id": "W", "title": "W 编剧（剧本写什么、怎么编、怎么写）", "tier": "base", "when": ["always"], "chars": 0}
+ {"file": "W_编剧.md", "id": "W", "title": "W 编剧（剧本写什么、怎么编、怎么写）", "tier": "base", "when": ["always"], "chars": 0},
+ {"file": "F_分镜.md", "id": "F", "title": "F 分镜（拆镜：分镜、时刻、站位机位、衔接、字段）", "tier": "base", "when": ["always"], "chars": 0}
 ]
