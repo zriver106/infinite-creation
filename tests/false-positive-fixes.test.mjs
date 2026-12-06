@@ -37,3 +37,13 @@ test('描述核对纳入场景和有实景的 UI 母版，场景按门窗、陈�
   await T.checkDescImage({}, list[0], { chat: async (c, m) => { asked = JSON.stringify(m); return { content: '{"items":[]}' }; }, imageDataUrl: () => 'data:x', buildVisionUserMessage: (t) => ({ t }), extractJson: JSON.parse });
   assert.match(asked, /门窗位置、主要陈设、材质颜色、光线时段/);
 });
+
+test('音轨核对：同音字听错（蟑螂→张了）、剧本和 <d> 说法不同（我cy→我去）不算漏句，也不借成重复', async () => {
+  const Q = await import('../lib/core/audio-qa.js');
+  const shots = [{ idx: 7, dialogue: '男同事：我cy，江澈你干嘛，吓我一跳！', video_prompt: 'blurts out <d>[Chinese] 我去，江澈你干嘛，吓我一跳！</d>' },
+    { idx: 8, dialogue: '女同事：啊，有蟑螂！在哪呢？\n江澈：呵呵，溜走了，没事了，没事了！', video_prompt: '<d>[Chinese] 啊，有蟑螂！在哪呢？</d> <d>[Chinese] 呵呵，溜走了，没事了，没事了！</d>' }];
+  const segs = [['我去', 64.9, 69], ['江车你干嘛', 69, 70.4], ['吓我一跳', 70.4, 71.6], ['有张了', 76, 78.7], ['在哪呢', 78.7, 80.2], ['溜走了', 80.2, 81.5], ['没事了', 81.5, 82.2], ['没事了', 82.2, 83.8]].map(([text, start, end]) => ({ text, start, end }));
+  const c = Q.compareAsr(segs, Q.expectedLines(shots));
+  assert.deepEqual(c.missing, []); assert.deepEqual(c.dup, []); assert.equal(c.block, false);
+  assert.equal(Q.compareAsr([{ text: '今天天气不错', start: 0, end: 2 }], Q.expectedLines(shots)).missing.length, 3, '真没说的照样报');
+});
