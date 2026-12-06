@@ -109,3 +109,9 @@ test('按名字回填：资产建好后，拆镜时记下的名字绑回子镜�
   assert.deepEqual(after.character_ids, [a.id]); assert.deepEqual(after.scene_ids, [sc.id]);
   assert.deepEqual(JSON.parse(after.pending_names), { 人物: ['小吴'] });
 });
+
+test('分镜第一段没标 link_state：不替写手填，存盘后按剧本【衔接】判；标了的以写手为准', () => {
+  const seg = (ls) => ({ no: 1, scene_name: 'x', scene: 'y', ...(ls ? { link_state: ls } : {}), moments: [mk(4)] });
+  assert.equal(SP.packSegments({ chapter: '第2章', segments: [seg(null)] }).shots[0].link_state, undefined);
+  assert.equal(SP.packSegments({ chapter: '第2章', segments: [seg({ state: '衔接首帧', reason: '接上一集' })] }).shots[0].link_state.state, '衔接首帧');
+});

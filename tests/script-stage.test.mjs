@@ -61,10 +61,13 @@ test('get_chapter：本章还没剧本、没读 script-rules → 不给原著正
   assert.ok(!/adapt-rules|sd-storyboard-engine|样稿/.test(r1.novel_withheld));
   await tools.runTool(ctx, 'skill', { name: 'script-rules' });
   assert.equal(JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: ch.title })).novel, NOVEL);
-  // 已有剧本的章：照常给
+  // 已有剧本的章：任务里只给剧本（分镜只拿剧本做，不留例外）；只读原著的任务（提示词、配乐、资产分析）照常给
   core.Chapters.update(ch.id, { script: 'x' });
   const ctx2 = tools.createToolRuntime({ projectId: p.id, jobId: 'jsc2' });
-  assert.equal(JSON.parse(await tools.runTool(ctx2, 'get_chapter', { chapter: ch.title })).novel, NOVEL);
+  const r2 = JSON.parse(await tools.runTool(ctx2, 'get_chapter', { chapter: ch.title }));
+  assert.equal(r2.novel, ''); assert.equal(r2.script, 'x');
+  const ctx3 = tools.createToolRuntime({ projectId: p.id, jobId: 'jsc3' }); ctx3.readNovel = true;
+  assert.equal(JSON.parse(await tools.runTool(ctx3, 'get_chapter', { chapter: ch.title })).novel, NOVEL);
 });
 
 test('set_chapter_script：只要读过 script-rules；存盘照存，检查结果返回给写手并记 script_checks.jsonl', async () => {
@@ -105,7 +108,7 @@ test('只写剧本（重写模式）：只有要写的那一章不给旧剧本�
   ctx.scriptRewrite = true;
   const prev = JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: c1.title }));
   assert.equal(prev.script, '上一章末场：江澈在走廊接电话');
-  assert.equal(prev.novel, NOVEL);
+  assert.equal(prev.novel, '', '上一章已有剧本：只给剧本');
   const self = JSON.parse(await tools.runTool(ctx, 'get_chapter', { chapter: c2.title }));
   assert.equal(self.script, '');
 });
