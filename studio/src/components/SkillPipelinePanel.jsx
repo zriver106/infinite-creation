@@ -53,6 +53,9 @@ export default function SkillPipelinePanel({ cfg, setCfg, setSavedCfg, onlyNode 
     [onlyNode],
   );
   const [skills, setSkills] = useState([]);
+  // 各环节实际读取的规则手册（只读展示，Andy 12-06）
+  const [rulebooks, setRulebooks] = useState(null);
+  useEffect(() => { api.get('/api/rulebooks').then(setRulebooks).catch(() => setRulebooks(null)); }, []);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -619,6 +622,8 @@ export default function SkillPipelinePanel({ cfg, setCfg, setSavedCfg, onlyNode 
                           />
                         </div>
 
+                        <StageRuleBooks nodeId={meta.id} data={rulebooks} />
+
                         {/* 指向节点的小箭头（落在气泡与节点之间的连接区，鼠标经过不会掉出） */}
                         <span
                           className={
@@ -641,6 +646,55 @@ export default function SkillPipelinePanel({ cfg, setCfg, setSavedCfg, onlyNode 
       <p className="m-0 text-[11px] leading-relaxed text-[var(--fg-4)]">
         轨道表示执行顺序：从左到右依次流转，超出一行时下折到下一行首个环节继续。每个环节按顺序优先加载你指定的技能；开启「自动匹配」后，指定的技能对不上时还会自动挑选目录里其它更合适的技能。导出会把当前编排（IC_CONFIG.json）与被引用的全部技能打包成 zip；导入包需包含 IC_CONFIG.json 作为格式识别标记。
       </p>
+    </div>
+  );
+}
+
+const BOOK_ZH = { 'adapt-rules': '改编规则书 adapt-rules', 'h3-prompt-writing': '提示词规则书 h3-prompt-writing', 'sd-storyboard-engine': '分镜规则书 sd-storyboard-engine', 'scene-blocking-consistency': '站位一致性 scene-blocking-consistency' };
+/** 本环节对应的规则手册（只读）：规则书 → 分册 → 条目编号和标题；点分册展开条目。修改规则书走规则书合并流程，不在这里改。 */
+function StageRuleBooks({ nodeId, data }) {
+  const [openSec, setOpenSec] = useState('');
+  const refs = (data && data.stages && data.stages[nodeId]) || [];
+  if (!data) return null;
+  return (
+    <div className="mt-2.5 border-t border-[var(--line)] pt-2">
+      <div className="mb-1 flex items-center justify-between text-[11.5px] font-semibold text-[var(--fg-2)]">
+        <span>规则手册</span>
+        <span className="text-[10px] font-normal text-[var(--fg-4)]">只读 · IC 本环节实际读取</span>
+      </div>
+      {!refs.length ? <div className="text-[11px] text-[var(--fg-4)]">本环节没有对应的规则书</div> : null}
+      <div className="max-h-[260px] overflow-y-auto pr-1">
+        {refs.map(([skill, ids]) => {
+          const book = data.books && data.books[skill];
+          if (!book) return <div key={skill} className="text-[11px] text-[var(--fg-4)]">{BOOK_ZH[skill] || skill}：没找到</div>;
+          const secs = ids.includes('*') ? book.sections : book.sections.filter((s) => ids.includes(s.id));
+          return (
+            <div key={skill} className="mb-1.5">
+              <div className="flex items-center justify-between text-[10.5px] text-[var(--fg-3)]">
+                <span className="truncate">{BOOK_ZH[skill] || skill} <span className="text-[var(--fg-4)]">{book.whole ? '整本 ' + book.file : book.version + ' · ' + book.sections.length + ' 段'}</span></span>
+                <a href={'/api/rulebooks/' + encodeURIComponent(skill)} target="_blank" rel="noreferrer" className="ml-2 shrink-0 text-[var(--accent,#7aa2ff)] hover:underline">看全文</a>
+              </div>
+              {secs.map((s) => {
+                const k = skill + ':' + s.id; const on = openSec === k;
+                return (
+                  <div key={k}>
+                    <button type="button" onClick={() => setOpenSec(on ? '' : k)} className="flex w-full items-center justify-between rounded px-1.5 py-0.5 text-left text-[11px] text-[var(--fg-2)] hover:bg-white/[0.05]">
+                      <span className="truncate">{on ? '▾ ' : '▸ '}{s.title}</span>
+                      <span className="ml-2 shrink-0 text-[10px] text-[var(--fg-4)]">{s.rules.length} 条</span>
+                    </button>
+                    {on ? (
+                      <ul className="mb-1 ml-4 list-none space-y-0.5 p-0">
+                        {s.rules.map((r) => <li key={r.id} className="text-[10.5px] leading-snug text-[var(--fg-3)]"><span className="font-mono text-[var(--fg-4)]">{r.id}</span> {r.title}</li>)}
+                        {!s.rules.length ? <li className="text-[10.5px] text-[var(--fg-4)]">（本分册是目录或说明，没有编号条目）</li> : null}
+                      </ul>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
