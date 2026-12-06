@@ -1,0 +1,63 @@
+// 分镜 + 时刻 → 子镜头装段（需求定稿第三节；总导 12-06 定格式）
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'ic-segpack-'));
+process.env.IC_DATA_DIR = TMP;
+process.env.IC_STAGE_GUARDS = '1';
+const SP = await import('../lib/core/segment-pack.js');
+const core = await import('../lib/core/index.js');
+const tools = await import('../lib/agent/tools.js');
+const SG = await import('../lib/agent/stage-guards.js');
+
+const mk = (s, extra = {}) => ({ seconds: s, visual: '画面' + s, camera: '中景，平视', characters: ['林远'], blocking: [{ who: '林远', at: '案板前', facing: '门', pose: '站' }], ...extra });
+
+test('段数 = 总秒数 ÷ 15 进一、平均分；只在时刻之间切；屏幕字必见单独成插入镜；分镜内后续段衔接首帧', () => {
+  const seg = { no: 1, scene_name: '【第1场｜白天｜后厨】', scene: '后厨', link_state: { state: '无需衔接', reason: '开场' },
+    moments: [mk(3, { costumes: { 林远: '学徒工服' } }), mk(4), mk(5), mk(4), mk(2, { must_see: '黄金', must_see_kind: 'screen', characters: [] }), mk(6), mk(6), mk(6), mk(2)] };
+  const r = SP.packSegments({ chapter: '第1章', segments: [seg] });
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.shots.map((s) => s.duration), [7, 9, 2, 12, 8]);
+  assert.equal(r.shots[2].mode, 'ui_insert'); assert.match(r.shots[2].visual, /^插入：黄金/);
+  assert.deepEqual(r.shots.map((s) => s.link_state.state), ['无需衔接', '衔接首帧', '无需衔接', '衔接首帧', '衔接首帧']);
+  assert.deepEqual(r.shots[3].costumes, ['学徒工服'], '服装同章继承');
+  assert.match(r.shots[0].sub_shots, /^0-3s：画面3｜中景，平视\n3-7s：画面4/);
+  assert.deepEqual(r.plans[0].blocking.start, [{ who: '林远', at: '案板前', facing: '门', pose: '站' }]);
+});
+
+test('碰到上限多拆一段：一段最多 2 个说话人', () => {
+  const seg = { no: 1, scene_name: 'x', scene: 'y', moments: [mk(4, { dialogue: ['甲：一'] }), mk(4, { dialogue: ['乙：二'] }), mk(4, { dialogue: ['丙：三'] })] };
+  const r = SP.packSegments({ chapter: '第1章', segments: [seg] });
+  assert.equal(r.shots.length, 2);
+  for (const s of r.shots) assert.ok(new Set(s.dialogue.split('\n').filter(Boolean).map((l) => l.split('：')[0])).size <= 2);
+});
+
+test('格式校验：时刻 1–6 秒、台词带说话人、每秒不超 5.5 字、must_see_kind', () => {
+  const e = SP.validateSegments([{ no: 1, scene_name: 'x', scene: 'y', moments: [{ seconds: 7, visual: 'a' }, { seconds: 2, visual: 'b', dialogue: ['没说话人'] }, { seconds: 1, visual: 'c', dialogue: ['甲：一二三四五六七八'] }, { seconds: 2, visual: 'd', must_see: '黄金' }] }]);
+  assert.equal(e.length, 4);
+});
+
+test('set_storyboard(segments)：装段写库，带分镜号、站位、衔接；资产库没有的名字记进 pending_names，不拒', async () => {
+  const p = core.Projects.create({ name: 'seg' });
+  const ch = core.Chapters.list(p.id)[0];
+  core.Chapters.update(ch.id, { script: '【第1场｜白天｜后厨】\n周经理：发什么呆？工钱扣三百！' });
+  core.withWriteContext('t', () => core.Assets.create(p.id, { category: 'character', name: '林远' }));
+  const ctx = tools.createToolRuntime({ projectId: p.id, jobId: 'jseg', chapter: ch.title, renderDisabled: true });
+  SG.noteSkillServed(ctx, 'script-rules');
+  const out = await tools.runTool(ctx, 'set_storyboard', { chapter: ch.title, segments: [
+    { no: 1, scene_name: '【第1场｜白天｜后厨】', scene: '饭馆·后厨', link_state: { state: '无需衔接', reason: '本集第一场' },
+      moments: [mk(4), mk(6, { characters: ['林远', '周经理'], dialogue: ['周经理：发什么呆？工钱扣三百！'] }), mk(6), mk(4)] },
+  ] });
+  assert.match(out, /1 个分镜装成 2 个子镜头/);
+  assert.match(out, /资产库还没有/);
+  const shots = core.Shots.list(p.id).filter((s) => s.chapter === ch.title);
+  assert.equal(shots.length, 2);
+  assert.ok(shots.every((s) => s.segment_no === 1));
+  assert.match(shots[0].blocking, /案板前/);
+  const pend = JSON.parse(shots[0].pending_names);
+  assert.ok(pend['人物'].includes('周经理') && pend['场景'].includes('饭馆·后厨'));
+  assert.ok(String(shots[1].cut_in || '').includes('head'), '分镜内第二段衔接首帧');
+});
