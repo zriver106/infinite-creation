@@ -1,12 +1,12 @@
 {
  "skill": "h3-prompt-writing",
  "set": "写视频提示词",
- "version": "rules-80899ceb6f",
+ "version": "rules-d5edc68f68",
  "file": "规则全文.md",
- "file_md5": "58E09D531E31408EC46F1D765CCDF750",
- "total_lines": 1224,
- "base_end_line": 225,
- "base_chars": 27056,
+ "file_md5": "2143582EA69AF805AE6F510B7781D43F",
+ "total_lines": 1519,
+ "base_end_line": 444,
+ "base_chars": 35487,
  "base_budget_chars": 40000,
  "budget_chars": 92000,
  "budget_mode": "total",
@@ -17,19 +17,19 @@
    "title": "地图",
    "tier": "map",
    "start": 1,
-   "end": 46,
+   "end": 48,
    "when": [
     "always"
    ],
-   "chars": 2887,
-   "checksum": "ECC78175"
+   "chars": 3030,
+   "checksum": "57DAAACE"
   },
   {
    "id": "A",
    "title": "A 铁律与流程",
    "tier": "base",
-   "start": 48,
-   "end": 100,
+   "start": 50,
+   "end": 102,
    "when": [
     "always"
    ],
@@ -40,32 +40,44 @@
    "id": "B",
    "title": "B 提示词格式与标签",
    "tier": "base",
-   "start": 102,
-   "end": 158,
+   "start": 104,
+   "end": 172,
    "when": [
     "always"
    ],
-   "chars": 9332,
-   "checksum": "AFDEAB9D"
+   "chars": 9643,
+   "checksum": "ADDA9922"
+  },
+  {
+   "id": "G",
+   "title": "G 规划与拆段（一场：时刻 → 生成段 → 逐段写）",
+   "tier": "base",
+   "start": 174,
+   "end": 365,
+   "when": [
+    "always"
+   ],
+   "chars": 7203,
+   "checksum": "C05B3F4A"
   },
   {
    "id": "F",
    "title": "F 一致性（人物、服装、场景、道具、站位、人数）",
    "tier": "base",
-   "start": 160,
-   "end": 224,
+   "start": 367,
+   "end": 443,
    "when": [
     "always"
    ],
-   "chars": 11550,
-   "checksum": "6FCF681D"
+   "chars": 12323,
+   "checksum": "BA2E058F"
   },
   {
    "id": "C",
    "title": "C 心声",
    "tier": "volume",
-   "start": 229,
-   "end": 280,
+   "start": 448,
+   "end": 499,
    "when": [
     "os"
    ],
@@ -76,8 +88,8 @@
    "id": "C2",
    "title": "C2 心声闭嘴嘴形表",
    "tier": "volume",
-   "start": 282,
-   "end": 304,
+   "start": 501,
+   "end": 523,
    "when": [
     "os"
    ],
@@ -88,8 +100,8 @@
    "id": "D",
    "title": "D 系统声与光幕",
    "tier": "volume",
-   "start": 306,
-   "end": 323,
+   "start": 525,
+   "end": 542,
    "when": [
     "always"
    ],
@@ -100,8 +112,8 @@
    "id": "E0",
    "title": "E0 静默与人声背景（E-009、E-013）",
    "tier": "volume",
-   "start": 325,
-   "end": 338,
+   "start": 544,
+   "end": 557,
    "when": [
     "always"
    ],
@@ -112,8 +124,8 @@
    "id": "E",
    "title": "E 人声与台词",
    "tier": "volume",
-   "start": 340,
-   "end": 424,
+   "start": 559,
+   "end": 643,
    "when": [
     "dialogue"
    ],
@@ -124,8 +136,8 @@
    "id": "E2",
    "title": "E2 多人同镜（开口、视线）",
    "tier": "volume",
-   "start": 426,
-   "end": 440,
+   "start": 645,
+   "end": 659,
    "when": [
     "multi",
     "call"
@@ -137,8 +149,8 @@
    "id": "FX",
    "title": "F9 一致性细则（待测：前景半截头肩、机位景别、座位姿态、桌面道具、背景人群、视线、开场状态句、关键道具）",
    "tier": "volume",
-   "start": 442,
-   "end": 532,
+   "start": 661,
+   "end": 751,
    "when": [
     "multi",
     "prop",
@@ -151,8 +163,8 @@
    "id": "P",
    "title": "P 手机（FX-011、FX-012）",
    "tier": "volume",
-   "start": 534,
-   "end": 564,
+   "start": 753,
+   "end": 783,
    "when": [
     "phone"
    ],
@@ -163,8 +175,8 @@
    "id": "PC",
    "title": "PC 通话声音（E-002、E-005）",
    "tier": "volume",
-   "start": 566,
-   "end": 574,
+   "start": 785,
+   "end": 793,
    "when": [
     "call"
    ],
@@ -175,8 +187,8 @@
    "id": "F5V",
    "title": "F5 多人同场多视角定义图（_MV）",
    "tier": "volume",
-   "start": 576,
-   "end": 597,
+   "start": 795,
+   "end": 816,
    "when": [
     "multi"
    ],
@@ -187,8 +199,8 @@
    "id": "F6V",
    "title": "F6 场景多视角总图与机位场景图",
    "tier": "volume",
-   "start": 599,
-   "end": 613,
+   "start": 818,
+   "end": 832,
    "when": [
     "scene_mv"
    ],
@@ -199,8 +211,8 @@
    "id": "H1",
    "title": "H1 镜头、运镜与打戏节奏",
    "tier": "volume",
-   "start": 615,
-   "end": 664,
+   "start": 834,
+   "end": 883,
    "when": [
     "motion"
    ],
@@ -211,8 +223,8 @@
    "id": "H1W",
    "title": "H1W 行进中的戏与静态对话（H1-005）",
    "tier": "volume",
-   "start": 666,
-   "end": 682,
+   "start": 885,
+   "end": 901,
    "when": [
     "walk"
    ],
@@ -223,8 +235,8 @@
    "id": "H2C",
    "title": "H2C 表现通用",
    "tier": "volume",
-   "start": 684,
-   "end": 693,
+   "start": 903,
+   "end": 912,
    "when": [
     "expression_any"
    ],
@@ -235,8 +247,8 @@
    "id": "H2",
    "title": "H2 Q版与特效",
    "tier": "volume",
-   "start": 695,
-   "end": 757,
+   "start": 914,
+   "end": 976,
    "when": [
     "expression_qv"
    ],
@@ -247,8 +259,8 @@
    "id": "H2L",
    "title": "H2L 流行语与谐音",
    "tier": "volume",
-   "start": 759,
-   "end": 771,
+   "start": 978,
+   "end": 990,
    "when": [
     "expression_slang"
    ],
@@ -259,8 +271,8 @@
    "id": "H2G",
    "title": "H2G 开场画面与光幕位置（每镜必读）",
    "tier": "volume",
-   "start": 773,
-   "end": 785,
+   "start": 992,
+   "end": 1004,
    "when": [
     "always"
    ],
@@ -271,8 +283,8 @@
    "id": "J",
    "title": "J 资产与绑定",
    "tier": "volume",
-   "start": 787,
-   "end": 835,
+   "start": 1006,
+   "end": 1054,
    "when": [
     "binding",
     "scene"
@@ -284,8 +296,8 @@
    "id": "L",
    "title": "L 现实逻辑与剧情",
    "tier": "volume",
-   "start": 837,
-   "end": 866,
+   "start": 1056,
+   "end": 1085,
    "when": [
     "logic"
    ],
@@ -296,8 +308,8 @@
    "id": "B2",
    "title": "B2 生成模式、全参考与多段（冷门）",
    "tier": "volume",
-   "start": 868,
-   "end": 909,
+   "start": 1087,
+   "end": 1128,
    "when": [
     "rare"
    ],
@@ -308,8 +320,8 @@
    "id": "Q",
    "title": "Q 审片",
    "tier": "volume",
-   "start": 911,
-   "end": 1038,
+   "start": 1130,
+   "end": 1257,
    "when": [
     "rare"
    ],
@@ -320,13 +332,25 @@
    "id": "X",
    "title": "X 导出、合成与交付",
    "tier": "volume",
-   "start": 1040,
-   "end": 1224,
+   "start": 1259,
+   "end": 1443,
    "when": [
     "rare"
    ],
    "chars": 8157,
    "checksum": "0655C532"
+  },
+  {
+   "id": "G9",
+   "title": "G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词",
+   "tier": "volume",
+   "start": 1445,
+   "end": 1519,
+   "when": [
+    "plan"
+   ],
+   "chars": 6166,
+   "checksum": "0D575267"
   }
  ]
 }

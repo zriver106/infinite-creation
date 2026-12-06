@@ -20,6 +20,16 @@
   "chars": 8840
  },
  {
+  "file": "G_规划与拆段.md",
+  "id": "G",
+  "title": "G 规划与拆段（一场：时刻 → 生成段 → 逐段写）",
+  "tier": "base",
+  "when": [
+   "always"
+  ],
+  "chars": 0
+ },
+ {
   "file": "C_心声.md",
   "id": "C",
   "title": "C 心声",
@@ -250,6 +260,16 @@
   "tier": "volume",
   "when": [
    "rare"
+  ],
+  "chars": 0
+ },
+ {
+  "file": "G9_样例.md",
+  "id": "G9",
+  "title": "G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词",
+  "tier": "volume",
+  "when": [
+   "plan"
   ],
   "chars": 0
  }
