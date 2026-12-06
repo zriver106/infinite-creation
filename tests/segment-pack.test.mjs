@@ -115,3 +115,18 @@ test('分镜第一段没标 link_state：不替写手填，存盘后按剧本【
   assert.equal(SP.packSegments({ chapter: '第2章', segments: [seg(null)] }).shots[0].link_state, undefined);
   assert.equal(SP.packSegments({ chapter: '第2章', segments: [seg({ state: '衔接首帧', reason: '接上一集' })] }).shots[0].link_state.state, '衔接首帧');
 });
+
+test('屏幕字插入镜：时长压到 2 秒，时间轴也按 2 秒写（验收 12-06）', () => {
+  const r = SP.packSegments({ chapter: '第1章', segments: [{ no: 1, scene_name: 'x', scene: 'y', moments: [mk(4), mk(4, { must_see: '黄金', must_see_kind: 'screen', characters: [] })] }] });
+  const ins = r.shots.find((s) => s.mode === 'ui_insert');
+  assert.equal(ins.duration, 2); assert.match(ins.sub_shots, /^0-2s：/);
+});
+
+test('分镜里有、剧本里没写到的人物、道具、地点：提示「剧本里没有」（只报不拦）', () => {
+  const script = '【第1场｜白天｜后厨】\n在场：林远\n[画面：林远拿起手机。]';
+  const assets = [{ id: 'a', name: '林远' }, { id: 'b', name: '周经理' }, { id: 'c', name: '林远的手机' }, { id: 'd', name: '金条' }];
+  const shots = [{ idx: 1, scene_name: '【第1场｜白天｜后厨】', character_ids: ['a', 'b'], prop_ids: ['c', 'd'], pending_names: JSON.stringify({ 道具: ['算盘'] }) }, { idx: 2, scene_name: '【第2场｜夜｜天台】', character_ids: ['a'], prop_ids: [] }];
+  const out = SG.storyboardNotInScript(script, shots, assets).join('\n');
+  assert.match(out, /人物「周经理」剧本里没有/); assert.match(out, /道具「金条」/); assert.match(out, /道具「算盘」/); assert.match(out, /地点「天台」/);
+  assert.doesNotMatch(out, /林远的手机|「林远」|后厨/);
+});
