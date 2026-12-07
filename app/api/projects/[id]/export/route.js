@@ -92,9 +92,11 @@ export async function POST(req, { params }) {
         if (gateRes.warnings.length) emit({ phase: '台词门提醒', detail: assembleGateWarnText(gateRes.warnings) });
         { const nu = newerUnselected(done); if (nu.length) emit({ phase: '选用提醒', detail: newerUnselectedText(nu) }); }
         emit({ phase: '合并', detail: '合成成片' + (subtitles ? '（烧录字幕）' : '') });
-        await mergeVideos(inputs, resolveProjectPath(id, outRel), { music, subtitles });
+        // 项目 context.export_canvas='source'（验证项目 480p 预出片）：按片段原尺寸合成，不放大到 1080（和 assemble_video 同口径）
+        const canvas = ((p && p.context) || {}).export_canvas === 'source' ? 'source' : '1080';
+        await mergeVideos(inputs, resolveProjectPath(id, outRel), { music, subtitles, canvas });
         if (subtitles) {
-          await mergeVideos(inputs, resolveProjectPath(id, nosubRel), { music });
+          await mergeVideos(inputs, resolveProjectPath(id, nosubRel), { music, canvas });
           // 附带一份 SRT 字幕文件：不进成片列表，只作为「下载字幕」按钮的素材
           fs.writeFileSync(resolveProjectPath(id, srtRel), subtitles, 'utf8');
         }
