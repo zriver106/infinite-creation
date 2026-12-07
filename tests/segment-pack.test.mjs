@@ -165,3 +165,12 @@ test('提示词按场做：plan_scene 一场一场落库，镜号接着排；剧
   const left = core.Shots.list(p.id).filter((s) => s.chapter === ch.title);
   assert.deepEqual(left.map((s) => [s.id, s.idx]), [[old.id, 1]], '新段作废，旧镜挪回原号');
 });
+
+test('装段：一段要读的规则超预算（too_dense）就在时刻之间多切一段（验收 12-06 第 7 段）', () => {
+  const seg = { no: 1, scene_name: 'x', scene: 'y', moments: [mk(5, { visual: '【表现】Q版小火车' }), mk(5, { visual: '系统声响起' }), mk(5, { visual: '他心想' })] };
+  const ruleCost = (shot) => /Q版/.test(shot.visual) && /系统/.test(shot.visual);
+  assert.equal(SP.packSegments({ chapter: '第1章', segments: [seg] }).shots.length, 1, '不算规则时 15 秒一段');
+  const r = SP.packSegments({ chapter: '第1章', segments: [seg] }, undefined, { ruleCost });
+  assert.equal(r.shots.length, 2);
+  assert.ok(r.shots.every((s) => !(/Q版/.test(s.visual) && /系统/.test(s.visual))));
+});

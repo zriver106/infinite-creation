@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-e6bc9dec32 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-be4aa762e5 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -45,7 +45,7 @@ compatibility: Portable to any agent that can read local files — no external A
 | G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1445–L1519 | 规划一场时读一次 |
 
 地图结束。下面是基础规则。
-本段校验码：2EAF038A
+本段校验码：FED6DEE3
 
 ## A 铁律与流程
 
@@ -303,7 +303,7 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 
 ### 〔G-006〕 站位和机位意图
 
-**站位（blocking）**：每个有人的时刻写每人 at（对着地标：灶台前、门边、桌子左端；有固定座位的地方写成「第三排靠过道」这样的说法，不写座位编号）、facing（朝谁或朝什么）、pose（站、坐、蹲、躺）、move（这一刻里从哪到哪、经过什么）。左右写画面左右。
+**站位（blocking）**：规划站位前，先读这一场场景资产的布局描述和母本（谁的工位在哪、门在哪一侧），站位照它写，不自己摆。每个有人的时刻写每人 at（对着地标：灶台前、门边、桌子左端；有固定座位的地方写成「第三排靠过道」这样的说法，不写座位编号）、facing（朝谁或朝什么）、pose（站、坐、蹲、躺）、move（这一刻里从哪到哪、经过什么）。左右写画面左右。
 - 时刻开头的站位和上一时刻结尾一致；坐站变化写出起身、坐下的动作。
 - 路线走得通，不穿栏杆、墙、柜台、家具、车身和人。楼梯、扶梯、旋转门、窄过道剧情不用就不让人走；要走就写清脚踩台阶、扶手在身体外侧。
 - 人、车、物移动写方向和起止，不倒退（剧情要求除外）。车只在路面、车位上；国内左舵；写清谁坐哪个座位，手和头只从自己座位旁的窗出；前排没对话时面朝前。
@@ -362,7 +362,7 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 | continuous | 和下一时刻之间不剪写 true |
 
 名字都写资产名，系统换成资产；资产库还没有的照写，系统记下交资产线。
-本段校验码：C05B3F4A
+本段校验码：E143D2A1
 
 ## F 一致性（人物、服装、场景、道具、站位、人数）
 
