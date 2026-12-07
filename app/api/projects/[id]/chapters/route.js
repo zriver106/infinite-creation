@@ -54,7 +54,7 @@ export async function GET(_req, { params }) {
     let missingPromptCount = 0;
     let missingPromptWithVideo = 0;
     for (const s of shots) {
-      if (String(s.video_prompt ?? '').trim()) continue;
+      if (String(s.video_prompt ?? '').trim() || s.mode === 'ui_insert') continue;
       if (s.status === 'done' && s.video_path) missingPromptWithVideo++;
       else missingPromptCount++;
     }

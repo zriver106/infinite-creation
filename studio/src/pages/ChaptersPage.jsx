@@ -15,11 +15,12 @@ const GEN_LABEL = { empty: '无分镜', pending: '待生成', running: '生成�
 
 // 主按钮三种状态：全部完成（仍显示「生成」，提示去重新生成）/ 有进度或上次中断 → 「继续」/ 其余 → 从头「生成」
 function runButtonState(c) {
-  if (c.genStatus === 'done') return { label: '生成', title: '本章已全部完成；要重做请用『生成操作』里的重新生成' };
+  // 总导 12-07：「生成/继续」是整条流水线（缺什么补什么），和「只出片」分开写清楚
+  if (c.genStatus === 'done') return { label: '全流程·生成', title: '本章已全部完成；只想重出视频用『生成操作』里的「只出片」' };
   if (c.shotCount > 0 || c.hasScript || c.doneCount > 0 || c.lastJobStatus === 'failed' || c.lastJobStatus === 'cancelled') {
-    return { label: '继续', title: '从上次中断的地方接着做，已有的剧本、分镜和视频都会保留' };
+    return { label: '全流程·继续', title: '整条流水线接着做：缺剧本写剧本、缺提示词写提示词、缺资产出资产、缺视频出片，最后合成；已有的剧本、提示词和视频都保留。只想出片用『生成操作』里的「只出片」' };
   }
-  return { label: '生成', title: '从头生成本章' };
+  return { label: '全流程·生成', title: '整条流水线从头做本章：剧本 → 提示词 → 资产 → 出片 → 合成' };
 }
 
 export default function ChaptersPage({ projectId, chapters, onRefresh, running, runningChapter, runningChapters, readOnly = false, canEdit = true, canGenerate = true, features = {}, onRun, onStop, onGoLogs }) {

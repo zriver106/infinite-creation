@@ -209,3 +209,14 @@ test('屏幕字 UI 母版自动合成：没绑有图母版的插入镜，合成�
   assert.equal(UM.ensureUiMaster(p.id, core.Shots.get(s.id), { run }).composed, false, '有图了不再合成');
   assert.equal(UM.kindOf({ visual: '插入：【交易系统】。光幕上的字。' }, []), 'panel');
 });
+
+test('屏幕字插入镜不写提示词：write_shot_video_prompt、update_shot、缺提示词计数都跳过（总导 12-07）', async () => {
+  const PW = await import('../lib/agent/prompt-write.js');
+  const p = core.Projects.create({ name: 'uiskip' });
+  const ch = core.Chapters.list(p.id)[0];
+  const s = core.Shots.create(p.id, { chapter: ch.title, idx: 1, mode: 'ui_insert', duration: 2, visual: '插入：黄金。' });
+  const ctx = tools.createToolRuntime({ projectId: p.id, jobId: 'jui' });
+  await assert.rejects(tools.runTool(ctx, 'write_shot_video_prompt', { shot_id: s.id }), /不写视频提示词/);
+  await assert.rejects(tools.runTool(ctx, 'update_shot', { shot_id: s.id, video_prompt: 'Semi-realistic 3D animated' }), /不写视频提示词/);
+  assert.equal(PW.chapterPromptGap([core.Shots.get(s.id)]).missing, 0);
+});

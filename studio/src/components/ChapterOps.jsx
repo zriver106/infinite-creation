@@ -119,7 +119,7 @@ export default function ChapterOps({ projectId, chapter, running, runningChapter
         ? '将清空「' + chapter.title + '」当前的分镜，按小说重新拆分分镜（只跑 LLM 文本，不生成图片 / 视频；素材保留）。确定继续？'
         : '将清空「' + chapter.title + '」已生成的视频，按现有分镜重新生成全部视频（分镜与素材保留）。确定继续？';
     if (!(await toast.confirm(msg, { danger: true }))) return;
-    setBusy(mode === 'storyboard' ? '正在提交重新生成分镜…' : '正在提交重新生成视频…');
+    setBusy(mode === 'storyboard' ? '正在提交重跑文本…' : '正在提交只出片…');
     try {
       await api.post('/api/projects/' + projectId + '/chapters/' + chapter.id + '/regenerate' + (mode === 'storyboard' ? '?mode=full' : ''));
       submittedToast('已重新生成「' + chapter.title + '」' + (mode === 'storyboard' ? '分镜' : '视频') + '并立即开始，进度可在「运行日志」查看');
@@ -192,14 +192,14 @@ export default function ChapterOps({ projectId, chapter, running, runningChapter
           </Button>
         ) : (
           <Button variant="primary" size="md" disabled={!chapter || running} onClick={startRun}>
-            <Play size={13} /> 生成 / 继续
+            <Play size={13} /> 全流程 · 生成/继续
           </Button>
         )}
         <Button variant="secondary" size="md" disabled={!chapter || running} onClick={() => regenChapter('storyboard')}>
-          <Layers size={13} /> 重新生成分镜
+          <Layers size={13} /> 重跑文本（清空分镜重写）
         </Button>
         <Button variant="secondary" size="md" disabled={!chapter || running} onClick={() => regenChapter('videos')}>
-          <Film size={13} /> 重新生成视频
+          <Film size={13} /> 只出片（重出本章视频）
         </Button>
         <Button
           variant="dangerSolid"
@@ -213,8 +213,8 @@ export default function ChapterOps({ projectId, chapter, running, runningChapter
       </div>
 
       <p className="m-0 text-[11.5px] leading-relaxed text-[var(--fg-3)]">
-        点「生成 / 继续」会接着上次进度跑，已完成的内容自动跳过，中断或失败后可继续。
-        「重新生成分镜」只重跑 LLM 文本；「重新生成视频」保留分镜，仅重做本章视频。「清理」先归档再清空本章分镜、视频提示词和已出视频，素材和剧本保留。
+        「全流程 · 生成/继续」是整条流水线（剧本、提示词、资产、出片、合成）缺什么补什么，已完成的自动跳过，中断或失败后可继续。
+        「重跑文本」清空本章分镜，重写文本，不出视频；「只出片」保留剧本和提示词，只重出本章视频；章节卡片上的「全流程·继续」是整条流水线缺什么补什么。「清理」先归档再清空本章分镜、视频提示词和已出视频，素材和剧本保留。
       </p>
 
       <div className="hairline" />
