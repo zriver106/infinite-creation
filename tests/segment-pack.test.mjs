@@ -174,3 +174,38 @@ test('装段：一段要读的规则超预算（too_dense）就在时刻之间�
   assert.equal(r.shots.length, 2);
   assert.ok(r.shots.every((s) => !(/Q版/.test(s.visual) && /系统/.test(s.visual))));
 });
+
+test('too_dense 自动拆段：段内时刻之间拆成两段，后一段新 shot 衔接首帧，后面的段镜号顺延，别的段不动', async () => {
+  const SS = await import('../lib/core/shot-split.js');
+  const p = core.Projects.create({ name: 'split' });
+  const ch = core.Chapters.list(p.id)[0];
+  const s7 = core.Shots.create(p.id, { chapter: ch.title, idx: 7, duration: 15, visual: 'x', dialogue: '系统：主人我在！\n江澈（OS）：默念也行。',
+    sub_shots: '0-5s：【表现】Q版小火车｜近景\n5-10s：系统声响起，光幕浮出｜中景｜系统：主人我在！\n10-15s：江澈抿嘴｜近景｜江澈（OS）：默念也行。' });
+  const s8 = core.Shots.create(p.id, { chapter: ch.title, idx: 8, visual: '下一段', video_path: 'shots/x.mp4', status: 'done' });
+  const cost = (x) => /Q版/.test(x.visual) && /系统/.test(x.visual);
+  const r = SS.splitTooDenseShot(p.id, core.Shots.get(s7.id), cost);
+  assert.ok(r);
+  assert.equal(r.first.duration, 5); assert.equal(r.second.duration, 10); assert.equal(r.second.idx, 8);
+  assert.match(r.second.sub_shots, /^0-5s：系统声响起/);
+  assert.equal(r.first.dialogue, ''); assert.match(r.second.dialogue, /主人我在[\s\S]*默念也行/);
+  assert.match(r.second.cut_in, /head/);
+  const after = core.Shots.get(s8.id);
+  assert.equal(after.idx, 9); assert.equal(after.video_path, 'shots/x.mp4', '别的段不作废');
+});
+
+test('屏幕字 UI 母版自动合成：没绑有图母版的插入镜，合成一张、建成 UI 母版资产并绑上；光幕 / 手机版式按画面判断', async () => {
+  const UM = await import('../lib/core/ui-master-compose.js');
+  const p = core.Projects.create({ name: 'uicomp' });
+  const ch = core.Chapters.list(p.id)[0];
+  const phone = core.withWriteContext('t', () => core.Assets.create(p.id, { category: 'prop', name: '江澈的手机' }));
+  const s = core.Shots.create(p.id, { chapter: ch.title, idx: 1, mode: 'ui_insert', duration: 2, visual: '插入：肥肠盖浇饭 ¥8。手机屏幕停在最便宜的一家。', prop_ids: [phone.id] });
+  const calls = [];
+  const run = (py, args) => { calls.push(args); fs.mkdirSync(path.dirname(args[4]), { recursive: true }); fs.writeFileSync(args[4], 'png'); };
+  const r = UM.ensureUiMaster(p.id, core.Shots.get(s.id), { run });
+  assert.equal(r.composed, true); assert.equal(r.kind, 'phone');
+  assert.deepEqual(calls[0].slice(5), ['肥肠盖浇饭', '¥8']);
+  assert.equal(r.asset.name, '江澈的手机·屏幕·肥肠盖浇饭¥8·正视UI母版');
+  assert.ok(core.Shots.get(s.id).prop_ids.includes(r.asset.id));
+  assert.equal(UM.ensureUiMaster(p.id, core.Shots.get(s.id), { run }).composed, false, '有图了不再合成');
+  assert.equal(UM.kindOf({ visual: '插入：【交易系统】。光幕上的字。' }, []), 'panel');
+});

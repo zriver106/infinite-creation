@@ -177,7 +177,7 @@ describe('brief / save（prompt-write MCP）', () => {
     const names = PWM.promptWriteToolDefinitions(tools.TOOL_DEFINITIONS).map((t) => t.function.name);
     assert.ok(names.includes('skill_lines') && names.includes('report_rule_gap'));
     const prompt = PWM.buildPromptWriteAgentPrompt({ project: { name: 'x' }, chapter: '第1章', missing: 1 });
-    assert.ok(prompt.includes('required_ranges') && prompt.includes('ranges_ack') && prompt.includes('report_rule_gap') && prompt.includes('7–8 秒'));
+    assert.ok(prompt.includes('required_ranges') && prompt.includes('ranges_ack') && prompt.includes('report_rule_gap') && prompt.includes('auto_split'));
   });
 
   // 2026-11-26（Andy「写提示词的时候不光要看剧本，还要看原著」）：brief 带本章剧本和原著，每章本任务只给一次全文
