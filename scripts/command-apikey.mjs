@@ -1,4 +1,5 @@
 // Claude API 密钥入口（只存在 agent1 本机；任何接口只回 {set, last4}，不回密钥、不写日志）
+import { globalSwitch, claudeRouteView } from '../lib/core/claude-route.js';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -39,7 +40,8 @@ export async function recordFallback(sessionId, role, kind) {
   const cur = await readJson(ROUTE_FILE, {});
   const sessions = { ...(cur.sessions || {}) }; const roles = { ...(cur.roles || {}) };
   const fb = { ...(cur.fallback || {}) };
-  const prev = sessions[sessionId] === 'api' ? { session: sessionId } : roles[role === 'main' ? 'main' : 'aux'] === 'api' ? { role: role === 'main' ? 'main' : 'aux' } : null;
+  const rk = role === 'main' ? 'main' : 'aux';
+  const prev = sessions[sessionId] === 'api' ? { session: sessionId } : roles[rk] === 'api' ? { role: rk } : globalSwitch(cur) === 'api' ? { global: true } : null;
   if (prev && prev.session) sessions[sessionId] = 'cc';
   if (prev && prev.role) roles[prev.role] = 'cc';
   const log = [...(fb.log || []), { at: new Date().toISOString(), session: sessionId, kind }].slice(-200);
@@ -55,6 +57,7 @@ async function restoreApi() {
   const cur = await readJson(ROUTE_FILE, {}); const fb = cur.fallback || {};
   const sessions = { ...(cur.sessions || {}) }; const roles = { ...(cur.roles || {}) };
   for (const x of fb.restore || []) { if (x.session) sessions[x.session] = 'api'; if (x.role) roles[x.role] = 'api'; }
+  // 统一开关回落不改开关本身（回落期间由 fallback.active 让 IC 走本机），恢复时只清回落标记
   await writeJson(ROUTE_FILE, { ...cur, roles, sessions, fallback: { ...fb, active: false, restore: [], restoredAt: new Date().toISOString() } });
 }
 // 回落期间每 15 分钟用测试连接探一次：通了只提示，不自动切回
@@ -76,12 +79,17 @@ export async function status() {
 }
 export async function routing() {
   const r = await readJson(ROUTE_FILE, {});
-  return { default: 'cc', roles: { main: r.roles?.main === 'api' ? 'api' : 'cc', aux: r.roles?.aux === 'api' ? 'api' : 'cc' }, sessions: Object.fromEntries(Object.entries(r.sessions || {}).filter(([, v]) => v === 'api' || v === 'cc')), changedAt: r.changedAt || null, changedBy: r.changedBy || null };
+  const one = (v) => (v === 'api' || v === 'cc' ? v : 'follow');
+  const globalFallback = !!(r.fallback && r.fallback.active && (r.fallback.restore || []).some((x) => x && x.global));
+  // Andy 12-06「ic 统一入口」：global 是 IC 所有 Claude 调用的开关；指挥系统主会话、辅助会话默认跟随它（旧的单独设置照留，可改回「跟随」）
+  return { global: globalSwitch(r), globalFallback, globalSet: r.global === 'api' || r.global === 'cc', default: 'follow', roles: { main: one(r.roles?.main), aux: one(r.roles?.aux) }, sessions: Object.fromEntries(Object.entries(r.sessions || {}).filter(([, v]) => v === 'api' || v === 'cc')), changedAt: r.changedAt || null, changedBy: r.changedBy || null };
 }
 export async function modeFor(sessionId, role) {
   const r = await routing();
-  const m = r.sessions[sessionId] || r.roles[role === 'main' ? 'main' : 'aux'] || 'cc';
+  const rm = r.roles[role === 'main' ? 'main' : 'aux'];
+  const m = r.sessions[sessionId] || (rm === 'api' || rm === 'cc' ? rm : r.global) || 'cc';
   if (m !== 'api') return 'cc';
+  if (r.globalFallback) return 'cc';
   return (await getKey()) ? 'api' : 'cc'; // 选了 API 但没存密钥：照旧走 Claude Code
 }
 export async function recordUsage(sessionId, usage) {
@@ -112,7 +120,7 @@ async function testConn() {
 // 路由：/api/command/settings/claude-api[/key|/clear|/test|/routing]
 export async function handleApiKey(req, res, sub, send) {
   const act = sub.replace(/^settings\/claude-api\/?/, '');
-  if (req.method === 'GET' && !act) return send(res, 200, { key: await status(), routing: await routing(), usage: await usageView(), fallback: await fallbackView(), apiBase: API_BASE === 'https://api.anthropic.com' ? '官方' : '测试地址' });
+  if (req.method === 'GET' && !act) return send(res, 200, { key: await status(), routing: await routing(), ic: claudeRouteView(), usage: await usageView(), fallback: await fallbackView(), apiBase: API_BASE === 'https://api.anthropic.com' ? '官方' : '测试地址' });
   if (req.method !== 'POST') return send(res, 405, { error: '不支持' });
   const b = await readBody(req);
   if (act === 'key') {
@@ -128,9 +136,13 @@ export async function handleApiKey(req, res, sub, send) {
   if (act === 'routing') {
     const cur = await readJson(ROUTE_FILE, {});
     const roles = { ...(cur.roles || {}) }; const sessions = { ...(cur.sessions || {}) };
-    if (b.role && ['main', 'aux'].includes(b.role) && ['api', 'cc'].includes(b.mode)) roles[b.role] = b.mode;
+    if (b.role && ['main', 'aux'].includes(b.role) && ['api', 'cc', 'follow'].includes(b.mode)) { if (b.mode === 'follow') delete roles[b.role]; else roles[b.role] = b.mode; }
+    let global = cur.global === 'api' || cur.global === 'cc' ? cur.global : globalSwitch(cur);
+    if (['api', 'cc'].includes(b.global)) global = b.global;
+    // 第一次设统一开关：旧的角色设置改成「跟随」（Andy 12-06 统一入口）
+    if (!(cur.global === 'api' || cur.global === 'cc')) { if (!b.role) { delete roles.main; delete roles.aux; } }
     if (b.session && /^[A-Za-z0-9_\-]{1,60}$/.test(b.session) && ['api', 'cc', 'default'].includes(b.mode)) { if (b.mode === 'default') delete sessions[b.session]; else sessions[b.session] = b.mode; }
-    await writeJson(ROUTE_FILE, { roles, sessions, changedAt: new Date().toISOString(), changedBy: String(b.operator || 'Andy').slice(0, 20) });
+    await writeJson(ROUTE_FILE, { ...cur, global, roles, sessions, changedAt: new Date().toISOString(), changedBy: String(b.operator || 'Andy').slice(0, 20) });
     return send(res, 200, await routing());
   }
   return send(res, 404, { error: '没有这个操作' });

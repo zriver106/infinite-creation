@@ -1273,13 +1273,15 @@ export function ApiKeyCard() {
   const act = async (fn) => { setBusy(true); setMsg(null); try { await fn(); load(); } catch (e) { setMsg('✖ ' + e.message); } finally { setBusy(false); } };
   const k = data?.key; const rt = data?.routing;
   const save = () => act(async () => { await postJson('/api/command/settings/claude-api/key', { key: val }); setVal(''); setEditing(false); setMsg('✔ 已保存'); });
-  const modeSel = (cur, onChange, withDefault) => (
+  const modeSel = (cur, onChange, withDefault, withFollow) => (
     <select className="rounded border border-[var(--line)] bg-transparent px-1 text-xs" value={cur} disabled={busy} onChange={(e) => act(() => onChange(e.target.value))}>
       {withDefault ? <option value="default">跟角色默认</option> : null}
-      <option value="cc">Claude Code（照旧）</option>
+      {withFollow ? <option value="follow">跟随统一设置</option> : null}
+      <option value="cc">本机（Claude Code 登录）</option>
       <option value="api">API</option>
     </select>
   );
+  const ic = data?.ic;
   return (
     <Card title="Claude API 密钥">
       {error ? <p className="text-xs text-red-400">{error}</p> : null}
@@ -1303,13 +1305,24 @@ export function ApiKeyCard() {
         </div>}
         {msg ? <div>{msg}</div> : null}
         <div className="text-[10px] text-[var(--fg-4)]">密钥只存在 agent1 本机：{k.file}（不在任何 git 仓库里{k.acl ? `；文件夹权限：${k.acl}` : ''}）。页面和接口只回「有没有」和末 4 位；不写日志、聊天记录、会话登记表。测试连接只在服务端调 Anthropic 的模型列表接口，只显示通不通和 HTTP 状态码。</div>
-        <div className="mt-2 font-semibold text-[var(--fg-3)]">哪些会话走 API（默认全部照旧走 Claude Code；选了 API 但没存密钥时也照旧走 Claude Code）</div>
+        <div className="mt-2 font-semibold text-[var(--fg-3)]">IC 所有 Claude 调用走哪种（写剧本、写提示词、资产分析、审图、配乐、纯文本调用、指挥系统会话）</div>
+        <div className="flex flex-wrap items-center gap-3" data-ic-route="1">
+          <span>统一设置：
+            <select className="rounded border border-[var(--line)] bg-transparent px-1 text-xs" value={rt.global} disabled={busy} onChange={(e) => act(() => postJson('/api/command/settings/claude-api/routing', { global: e.target.value }))}>
+              <option value="api">API</option>
+              <option value="cc">本机（Claude Code 登录）</option>
+            </select>
+          </span>
+          {ic ? <span data-ic-route-actual={ic.mode}>当前实际：<b className={ic.mode === 'api' ? 'text-green-500' : ''}>{ic.mode === 'api' ? 'API' : '本机登录'}</b><span className="ml-1 text-[var(--fg-4)]">（{ic.reason}）</span></span> : null}
+        </div>
+        <div className="text-[10px] text-[var(--fg-4)]">选 API 时，IC 起 Claude 子进程把密钥只放进那个子进程的环境变量，不写日志、不进 config.json、不进任务记录；每个任务记录里标明这次走的是 API 还是本机。额度用完或报 401/429：先提示，再自动切本机继续跑。</div>
+        <div className="mt-2 font-semibold text-[var(--fg-3)]">指挥系统会话单独覆盖（默认跟随统一设置）</div>
         <div className="flex flex-wrap items-center gap-3">
-          <span>主会话：{modeSel(rt.roles.main, (v) => postJson('/api/command/settings/claude-api/routing', { role: 'main', mode: v }))}</span>
-          <span>辅助会话（默认）：{modeSel(rt.roles.aux, (v) => postJson('/api/command/settings/claude-api/routing', { role: 'aux', mode: v }))}</span>
+          <span>主会话：{modeSel(rt.roles.main, (v) => postJson('/api/command/settings/claude-api/routing', { role: 'main', mode: v }), false, true)}</span>
+          <span>辅助会话（默认）：{modeSel(rt.roles.aux, (v) => postJson('/api/command/settings/claude-api/routing', { role: 'aux', mode: v }), false, true)}</span>
         </div>
         {(sess.data?.sessions || []).filter((s) => s.provider === 'claude' && s.status !== 'stopped').map((s) => <div key={s.id} className="flex items-center gap-2"><span className="w-[280px] truncate">{s.title}</span><span className="text-[var(--fg-4)]">{s.id}</span>{modeSel(rt.sessions[s.id] || 'default', (v) => postJson('/api/command/settings/claude-api/routing', { session: s.id, mode: v }), true)}</div>)}
-        <div className="text-[10px] text-[var(--fg-4)]">已接通：指挥系统聊天页新发的每一轮都会按这里的选择决定走 API 还是 Claude Code（下一条消息起生效）。别的机器人和 4610 那边的任务不受这里影响。{rt.changedAt ? `最后改动：${ptHM(rt.changedAt)} ${rt.changedBy || ''}` : ''}</div>
+        <div className="text-[10px] text-[var(--fg-4)]">已接通：指挥系统聊天页新发的每一轮都会按这里的选择决定走 API 还是 Claude Code（下一条消息起生效）。IC 任务按上面的统一设置走。{rt.changedAt ? `最后改动：${ptHM(rt.changedAt)} ${rt.changedBy || ''}` : ''}</div>
         <div className="mt-2 font-semibold text-[var(--fg-3)]">API 用量（我们自己记的 token 数）</div>
         {data.usage.days.length ? <table className="text-[11px]"><thead><tr className="text-left text-[var(--fg-3)]"><th className="pr-4">日期（太平洋）</th><th className="pr-4">次数</th><th className="pr-4">输入 token</th><th>输出 token</th></tr></thead><tbody>{data.usage.days.map((d) => <tr key={d.day} className="border-t border-[var(--line)]"><td className="pr-4">{d.day}</td><td className="pr-4">{d.calls}</td><td className="pr-4">{fmtN(d.input)}</td><td>{fmtN(d.output)}</td></tr>)}</tbody></table> : <div className="text-[var(--fg-3)]">还没有走 API 的调用</div>}
         <div className="text-[10px] text-[var(--fg-4)]">{data.usage.note}</div>

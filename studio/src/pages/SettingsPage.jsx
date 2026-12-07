@@ -59,7 +59,7 @@ const CATEGORIES = [
   { id: 'agent', label: 'Agent 运行时', desc: 'Agent 大脑 · CLI / OpenAI 兼容接口 · 改写', icon: Bot },
   { id: 'upscale2k', label: '升级2K', desc: '火山 / 本地 · 成片超分', icon: Film },
   { id: 'subtitle', label: '字幕与语音识别', desc: 'Whisper 模型 · 本地环境', icon: Captions },
-  { id: 'claudeapi', label: 'Claude API 密钥', desc: '指挥系统会话 · 只存本机', icon: KeyRound },
+  { id: 'claudeapi', label: 'Claude API 密钥', desc: 'IC 所有 Claude 调用 · 只存本机', icon: KeyRound },
   { id: 'skills', label: '技能库', desc: '全局技能包管理', icon: Wand2 },
   { id: 'pipeline', label: '流水线编排', desc: '技能节点 · 导入导出', icon: Workflow, beta: true },
 ];
