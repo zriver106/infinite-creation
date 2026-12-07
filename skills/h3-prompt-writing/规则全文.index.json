@@ -3,10 +3,10 @@
  "set": "写视频提示词",
  "version": "rules-be4aa762e5",
  "file": "规则全文.md",
- "file_md5": "42B7D3635EA8FE5752BAD6EF91727848",
+ "file_md5": "EB0D321E46EA442CA32321226752FE0E",
  "total_lines": 1519,
  "base_end_line": 444,
- "base_chars": 35536,
+ "base_chars": 35550,
  "base_budget_chars": 40000,
  "budget_chars": 92000,
  "budget_mode": "total",
@@ -21,8 +21,8 @@
    "when": [
     "always"
    ],
-   "chars": 3030,
-   "checksum": "FED6DEE3"
+   "chars": 3044,
+   "checksum": "93CD938F"
   },
   {
    "id": "A",

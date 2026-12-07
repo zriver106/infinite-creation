@@ -12,7 +12,7 @@ compatibility: Portable to any agent that can read local files — no external A
 3. 拿不准、遇到新情况、或觉得「应该这样写」时，先回本地图查；有规则一律以规则为准。
 4. 查过确实没有规则，才凭判断做，并调用 `report_rule_gap` 登记（什么情况、怎么做的、为什么），不自己编一套固定写法。
 5. 每段最后一行是「本段校验码」。保存时把读过各段的校验码放进 `ranges_ack`，IC 核对，对不上不收。
-6. 一镜要读的规则（基础+本镜分卷）合计超过 80,000 字（brief 里 `too_dense`），说明这一镜太满：不写，报回分镜层拆成两镜（各 7–8 秒），不删规则。
+6. 一段要读的规则超预算（brief 里 `too_dense`）时，系统会自动在段内时刻之间拆成两段（brief 里有 `auto_split`），两段都照常写；拆不开时才不写，在总结里报回，不删规则。
 
 | 段 | 内容 | 层级 | 行号 | 什么时候读 |
 |---|---|---|---|---|
@@ -45,7 +45,7 @@ compatibility: Portable to any agent that can read local files — no external A
 | G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1445–L1519 | 规划一场时读一次 |
 
 地图结束。下面是基础规则。
-本段校验码：FED6DEE3
+本段校验码：93CD938F
 
 ## A 铁律与流程
 
