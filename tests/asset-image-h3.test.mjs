@@ -35,6 +35,32 @@ test('缺省有三条 H3 线程（人物 / 场景 / 道具UI），am 只当备�
   assert.deepEqual(H.h3Threads({ assetImage: { h3: false } }), []);
 });
 
+test('UI 改写保留原文自带括号，不能与审图的逐字要求相反', async () => {
+  const text = '系统角色 UI 母版，每个【】一行，标记符号照原著保留：\n母版字：【交易系统】\n母版字：【当前累计交易次数：100】\n母版字：【祛病丸】服之可消灾除病。';
+  let instruction = '';
+  const output = 'The screen shows exactly: 【交易系统】\n【当前累计交易次数：100】\n【祛病丸】服之可消灾除病。';
+  const result = await H.h3Render({ text, outFile: 'workspace/ic_out/literal_ui.png', kind: 'prop' }, {
+    chat: async (messages) => { instruction = messages[1].content; return { content: output }; },
+    generateTask: async (_cfg, wf) => {
+      assert.ok(JSON.stringify(wf).includes('【当前累计交易次数：100】'), '原文符号传入生图工作流');
+      return { outputs: [{ filename: 'literal.png' }] };
+    },
+    downloadTaskOutput: async () => fs.readFileSync(png(path.join(tmp, 'literal.png'))),
+  });
+  assert.ok(instruction.endsWith(text), '派单正文没有被预处理删除标点');
+  assert.match(instruction, /必须保留正文中的这些符号，不能删掉/);
+  assert.doesNotMatch(instruction, /绝不加引号、书名号、方括号/);
+  assert.equal(result.prompt, output);
+  assert.equal(fs.readFileSync(result.file + '.prompt.txt', 'utf8'), output);
+});
+
+test('普通 UI 仍排除派单和审核的包装符号，非 UI 仍不画文字', () => {
+  const req = H.promptRequest('UI 母版；屏幕字：余额 / 779180；标记符号不入图。\n【退回】余额照写。', { kind: 'prop' });
+  assert.match(req, /默认不把派单标题.*标记画进图/);
+  assert.match(req, /不额外添加引号、书名号或方括号/);
+  assert.match(H.promptRequest('无字竹茶盘', { kind: 'prop' }), /不写任何画面里的文字/);
+});
+
 test('工作区：put / list / get，路径不许出工作区', () => {
   const src = png(path.join(tmp, 'w.png'));
   assert.equal(H.h3Put(src, 'workspace/ic_refs/a.png').ok, true);
