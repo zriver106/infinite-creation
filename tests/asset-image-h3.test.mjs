@@ -11,6 +11,8 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ic-aimg-h3-'));
 const cfgPath = path.join(tmp, 'config.json');
 fs.writeFileSync(cfgPath, JSON.stringify({ llm: { baseUrl: 'http://127.0.0.1:9/v1', model: 'mock' }, comfyui: { baseUrl: 'http://127.0.0.1:9' }, agent: { runtime: 'claude' } }));
 process.env.IC_DATA_DIR = path.join(tmp, 'data');
+process.env.IC_MEDIA_DIR = path.join(tmp, 'data', 'projects');
+process.env.IC_DB_SQLITE_PATH = path.join(tmp, 'data', 'ic.db');
 process.env.IC_CONFIG = cfgPath;
 
 let core; let W; let AI; let H; let G; let RV;
@@ -53,12 +55,24 @@ test('出图：没附图走文生图（16:9）；附两张走编辑，第二张�
   const r1 = await H.h3Render({ text: '【要画什么】江澈', outFile: 'workspace/ic_out/A_r1_江澈.png', images: [], kind: 'character' }, deps);
   assert.ok(fs.existsSync(r1.file)); assert.ok(fs.existsSync(r1.file + '.prompt.txt'));
   const t2i = wfs[0]; const cond = Object.values(t2i).find((n) => n.class_type === 'MiniMaxH3ImageConditioning');
-  assert.equal(cond.inputs.width, 1344); assert.equal(cond.inputs.height, 768);
+  assert.equal(cond.inputs.width * 9, cond.inputs.height * 16, '文生图画布必须精确 16:9');
+  assert.equal(cond.inputs.width % 32, 0); assert.equal(cond.inputs.height % 32, 0);
   const a = png(path.join(tmp, 'ref1.png')); const b = png(path.join(tmp, 'ref2.png'));
   await H.h3Render({ text: 'x', outFile: 'workspace/ic_out/B_r2.png', images: [a, b], kind: 'scene' }, deps);
   const ed = wfs[1];
   assert.ok(ed['32'].inputs['images.image_2'], '第二张接进条件节点');
-  assert.equal(ed['56'].inputs['resize_type.megapixels'], 1.0);
+  const resize = ed['56'].inputs;
+  assert.equal(resize.resize_type, 'scale dimensions');
+  assert.equal(resize['resize_type.width'], cond.inputs.width);
+  assert.equal(resize['resize_type.height'], cond.inputs.height);
+  assert.equal(resize['resize_type.crop'], 'disabled', '底图完整保留，不能裁掉空间锚点');
+  assert.equal(resize['resize_type.megapixels'], undefined);
+  assert.deepEqual(ed['48'].inputs.input, ['56', 0]);
+  assert.equal(resize['resize_type.width'] % ed['48'].inputs['resize_type.multiple'], 0);
+  assert.equal(resize['resize_type.height'] % ed['48'].inputs['resize_type.multiple'], 0);
+  assert.deepEqual(ed['50'].inputs.image, ['48', 0]);
+  assert.deepEqual(ed['32'].inputs.width, ['50', 0]);
+  assert.deepEqual(ed['32'].inputs.height, ['50', 1]);
 });
 
 test('编排：缺省派给 H3 线程，参考图走本机路径不传 am；回图在 H3 工作区，下一拍收图审图写回', async () => {
