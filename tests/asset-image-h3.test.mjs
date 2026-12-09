@@ -27,6 +27,26 @@ before(async () => {
 const png = (f, color = 'gray') => { fs.mkdirSync(path.dirname(f), { recursive: true }); execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=' + color + ':s=64x36', '-frames:v', '1', f]); return f; };
 const waitFor = async (fn) => { for (let i = 0; i < 200; i++) { const v = fn(); if (v) return v; await new Promise((r) => setTimeout(r, 20)); } return fn(); };
 
+test('无字手机视频派单不把已审资产名称生成为屏幕标题，内置和技能模板一致', () => {
+  const row = { name: '江澈的手机·饭局视频（UI母版）', kind: 'prop', requirement: '手机外观照已审「江澈的手机·屏幕·银行到账短信·正视UI母版」；屏幕＝竖拍短视频，是图像，不是字。屏幕上不写任何可读字（无字幕、无标题、无说明）；只留进度条和暂停图标。' };
+  for (const template of ['', '只画「{名称}」\n{要画什么}']) {
+    const dispatch = W.buildDispatchText(row, { step: 'main', round: 4, template, kind: 'prop' });
+    assert.match(dispatch, /这是无字 UI 母版/);
+    assert.match(dispatch, /手机竖放/);
+    assert.doesNotMatch(dispatch, /屏幕字（不带引号）|屏幕字逐字照写|顶部标题栏/);
+  }
+  assert.equal(W.uiElementHint(row.requirement), '');
+});
+
+test('有字 UI 排除底图名称，保留实际余额、付款正文和正文中的方括号', () => {
+  const requirement = '手机外观照已审「江澈的手机·银行短信」；以「旧手机」为底；参照「手机正面」。顶部大字「付款成功」，金额「398.00」，正文「【灵石+100】」连【】一起写。';
+  assert.equal(W.screenTextLine(requirement), '屏幕字（不带引号）：付款成功 / 398.00 / 【灵石+100】');
+  const dispatch = W.buildDispatchText({ name: '手机付款（UI母版）', kind: 'prop', requirement }, { step: 'main', round: 1 });
+  assert.match(dispatch, /屏幕字逐字照写/);
+  assert.match(dispatch, /付款成功 \/ 398.00 \/ 【灵石\+100】/);
+  assert.equal(W.uiElementHint('照已审「手机A」，参考「手机B」'), '');
+});
+
 test('缺省有三条 H3 线程（人物 / 场景 / 道具UI），am 只当备用', () => {
   const t = H.h3Threads();
   assert.deepEqual(t.map((x) => x.lane), ['person', 'scene', 'prop']);
@@ -59,6 +79,15 @@ test('普通 UI 仍排除派单和审核的包装符号，非 UI 仍不画文字
   assert.match(req, /默认不把派单标题.*标记画进图/);
   assert.match(req, /不额外添加引号、书名号或方括号/);
   assert.match(H.promptRequest('无字竹茶盘', { kind: 'prop' }), /不写任何画面里的文字/);
+});
+
+test('无字视频 UI 不把引用资产名强制变成标题，仍保留原始派单供模型辨别', () => {
+  const source = 'UI母版：手机外观照已审「江澈的手机·屏幕·银行到账短信·正视UI母版」。屏幕是饭局视频，只留进度条和暂停图标，不写任何可读字。';
+  const req = H.promptRequest(source, { kind: 'prop' });
+  assert.ok(req.endsWith(source));
+  assert.match(req, /资产名称、参考图名称、文件名和角色名.*不是要显示的文字/);
+  assert.match(req, /必须按无字 UI 执行/);
+  assert.doesNotMatch(req, /（「屏幕字：」那一行，或【】「」里的字）/);
 });
 
 test('工作区：put / list / get，路径不许出工作区', () => {

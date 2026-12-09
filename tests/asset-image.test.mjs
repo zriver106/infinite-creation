@@ -405,7 +405,7 @@ test('派单展开「见「X」」引用的资产描述；UI 母版逐字写【�
   assert.equal(W.isUiRow({ name: '江澈', requirement: '看着光幕' }), false);
 });
 
-test('手机屏幕类 UI 母版也是横版 16:9：派单写手机特写、真实背景，H3 文生图 1344x768（Andy 12-04 否掉竖版）', async () => {
+test('手机屏幕类 UI 母版也是精确横版 16:9：派单写手机特写、真实背景', async () => {
   assert.equal(W.isPhoneUiRow({ name: '江澈的手机·屏幕·付款成功·正视UI母版' }), true);
   assert.equal(W.isPhoneUiRow({ name: '系统·光幕A版' }), false);
   const t = W.buildDispatchText({ name: '江澈的手机·屏幕·付款成功·正视UI母版', requirement: '【付款成功】【398.00】' }, { step: 'main', round: 1, outFile: 'o.png', kind: 'prop' });
@@ -415,7 +415,7 @@ test('手机屏幕类 UI 母版也是横版 16:9：派单写手机特写、真�
   const fakeGen = async (_cfg, w) => { wf = w; return { outputs: [] }; };
   await assert.rejects(() => H.h3Render({ text: t, outFile: path.join(tmp, 'x.png'), images: [], kind: 'prop', portrait: true }, { chat: async () => ({ content: 'a phone screen' }), generateTask: fakeGen, cfg: {} }), /没有产出图片/);
   const sizes = Object.values(wf || {}).map((n) => n && n.inputs).filter((i) => i && i.width && i.height);
-  assert.ok(sizes.length && sizes.every((i) => i.width === 1344 && i.height === 768), JSON.stringify(sizes).slice(0, 200));
+  assert.ok(sizes.length && sizes.every((i) => i.width === 1536 && i.height === 864 && i.width * 9 === i.height * 16), JSON.stringify(sizes).slice(0, 200));
 });
 
 test('UI 母版屏幕字：「」里的字拎成一行、写明记号不入图；改写请求不再示范「…」（站位 12-05：余额、付款成功两张把「」画上屏幕）', async () => {
