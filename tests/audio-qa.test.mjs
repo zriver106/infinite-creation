@@ -33,7 +33,7 @@ test('SRT 解析', () => {
 
 // 12-10 第4、9章误报回归
 test('重复：别的台词已认领的识别段不拿来凑（第4章第1镜「我，我报的警」+「怎么回事儿」）', () => {
-  const L4 = expectedLines([{ idx: 1, dialogue: '民警甲：谁报的警？怎么回事？\n许曼宁：我，我报的警！\n民警甲：怎么回事儿？' }, { idx: 2, dialogue: '许曼宁：他动手打人！' }]);
+  const L4 = expectedLines([{ idx: 1, dialogue: '民警甲：谁报的警？怎么回事？\n许曼宁：我，我报的警！\n民警甲：怎么回事儿？', video_prompt: 'says <d>[Chinese] 谁报的警？怎么回事？</d> says <d>[Chinese] 我，我报的警！</d> says <d>[Chinese] 怎么回事儿？</d>' }, { idx: 2, dialogue: '许曼宁：他动手打人！' }]);
   const segs = [{ start: 0, end: 6.5, text: '谁报的警' }, { start: 6.5, end: 7.8, text: '怎么回事' }, { start: 7.8, end: 10.3, text: '我 我报的警' }, { start: 10.3, end: 13.9, text: '怎么回事' }, { start: 13.9, end: 19.2, text: '他动手打人' }];
   const r = compareAsr(segs, L4);
   assert.equal(r.dup.length, 0, r.reasons.join('；'));
@@ -58,4 +58,18 @@ test('分段识别：重叠区按中点只算一次、时间换成整片时间',
   const said = [{ t: 5, text: 'a' }, { t: 52, text: 'b' }, { t: 55, text: 'c' }, { t: 100, text: 'd' }];
   const segs = await chunkedAsr(110, async (s0, d) => said.filter((x) => x.t >= s0 && x.t + 1 <= s0 + d).map((x) => ({ start: x.t - s0, end: x.t - s0 + 1, text: x.text })));
   assert.deepEqual(segs.map((x) => x.text + '@' + x.start), ['a@5', 'b@52', 'c@55', 'd@100']);
+});
+
+test('多出的人声：whisper 已知幻听短语（优优独播剧场、字幕由…提供等）不算', () => {
+  const L1 = expectedLines([{ idx: 1, dialogue: '江澈：原来我还该谢谢你。' }]);
+  const r = compareAsr([{ start: 1, end: 3, text: '原来我还该谢谢你' }, { start: 300, end: 310, text: '优优独播剧场——YoYo Television Series Exclusive' }, { start: 320, end: 330, text: '请不吝点赞 订阅 转发 打赏支持明镜与点点栏目' }], L1);
+  assert.equal(r.extra.length, 0); assert.equal(r.block, false);
+});
+
+test('交集计秒：重叠区间合并后再算（片尾 2 秒乱码被两边各切几段，不累加成 4 秒）', async () => {
+  const { intersectQa } = await import('../lib/core/audio-qa.js');
+  const a = { missing: [], dup: [], extra: [{ start: 328.7, end: 332, text: 'x' }] };
+  const b = { missing: [], dup: [], extra: [{ start: 330, end: 332, text: 'y' }, { start: 330.1, end: 332, text: 'z' }] };
+  const k = intersectQa(a, b);
+  assert.equal(k.extraSec, 2); assert.equal(k.block, false);
 });
