@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server';
 import path from 'node:path';
 import {
   Projects, withWriteContext, readDeliverySettings, readDeliveryLog,
-  DELIVERY_DIR_KEY, DELIVERY_ENABLED_KEY,
+  DELIVERY_DIR_KEY, DELIVERY_ENABLED_KEY, DELIVERY_PREVIEW_KEY,
 } from '@/lib/core/index.js';
 import { validateDeliveryDir } from '@/lib/core/delivery-copy.js';
 
@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 
 function payload(id) {
   const p = Projects.get(id);
-  return { ...readDeliverySettings(p), log: readDeliveryLog(id, 10) };
+  return { ...readDeliverySettings(p), canvas: ((p && p.context) || {}).export_canvas === 'source' ? 'source' : '1080', log: readDeliveryLog(id, 10) };
 }
 
 export async function GET(_req, { params }) {
@@ -22,7 +22,9 @@ export async function GET(_req, { params }) {
   return NextResponse.json(payload(id));
 }
 
-// body: { dir?: string（空串 = 清空，不交付）, enabled?: boolean }
+// body: { dir?: string（空串 = 清空，不交付）, enabled?: boolean,
+//         preview?: string（预出片标签如 '480p'：交到 交付目录\预出片\EP<N>_<标签>.mp4、原尺寸；空串 = 正式交付 EP<N>.mp4 1080/30）,
+//         canvas?: 'source' | '1080'（导出合成画布：source 按片段原尺寸，1080 放大到 1920×1080） }
 export async function PUT(req, { params }) {
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
@@ -43,7 +45,15 @@ export async function PUT(req, { params }) {
     if (typeof body.enabled !== 'boolean') return NextResponse.json({ error: 'enabled 只能是 true / false' }, { status: 400 });
     writes.push([DELIVERY_ENABLED_KEY, body.enabled]);
   }
-  if (!writes.length) return NextResponse.json({ error: '缺少 dir 或 enabled' }, { status: 400 });
+  if (body && body.preview !== undefined) {
+    if (typeof body.preview !== 'string' || !/^([0-9a-z]{1,12})?$/i.test(body.preview.trim())) return NextResponse.json({ error: 'preview 是 1–12 位字母数字标签（如 480p），空串 = 正式交付' }, { status: 400 });
+    writes.push([DELIVERY_PREVIEW_KEY, body.preview.trim()]);
+  }
+  if (body && body.canvas !== undefined) {
+    if (body.canvas !== 'source' && body.canvas !== '1080') return NextResponse.json({ error: "canvas 只能是 'source' / '1080'" }, { status: 400 });
+    writes.push(['export_canvas', body.canvas]);
+  }
+  if (!writes.length) return NextResponse.json({ error: '缺少 dir / enabled / preview / canvas' }, { status: 400 });
   return withWriteContext('PUT /api/projects/:id/delivery', () => {
     for (const [k, v] of writes) Projects.setContextKey(id, k, v);
     return NextResponse.json(payload(id));

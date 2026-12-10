@@ -56,3 +56,20 @@ test('指挥系统：第一次设统一开关后主会话、辅助会话改成�
   await call({ global: 'api' });
   assert.equal(await K.modeFor('s1', 'aux'), 'api');
 });
+
+test('外部 Agent 退出码报错：去掉 CLI 固定提示，认出本机额度用完', async () => {
+  const { exitCodeMessage, stripCliNoise } = await import('../lib/agent/external/runner.js');
+  const err = 'Denying Bash also turns off the PowerShell tool, so Claude has neither. To use PowerShell, set CLAUDE_CODE_USE_POWERSHELL_TOOL=1.\nWarning: this sign-in can end at any time from now until 2026-12-11. Renewing it does not move that date.';
+  assert.equal(stripCliNoise(err), '');
+  const m = exitCodeMessage(1, "You've hit your weekly limit · resets 4am (America/Los_Angeles)", err, { mode: 'cc' });
+  assert.match(m, /本机登录额度用完/); assert.doesNotMatch(m, /Denying Bash/);
+  assert.match(exitCodeMessage(1, 'a\nb\nboom', err, { mode: 'cc' }), /boom/);
+});
+
+test('回落满 1 小时先试 API，不满还走本机', () => {
+  put('claude_api_routing.json', { global: 'api', fallback: { active: true, kind: '额度不足', at: new Date(Date.now() - 10 * 60 * 1000).toISOString() } });
+  put('claude_api.json', { key: 'sk-ant-test-fake' });
+  assert.equal(CR.claudeRouteView().mode, 'cc');
+  put('claude_api_routing.json', { global: 'api', fallback: { active: true, kind: '额度不足', at: new Date(Date.now() - 61 * 60 * 1000).toISOString() } });
+  const v = CR.claudeRouteView(); assert.equal(v.mode, 'api'); assert.match(v.reason, /先试 API/);
+});

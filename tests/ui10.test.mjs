@@ -37,8 +37,10 @@ test('自动续章设置：缺省不勾、到第 13 章为止；非法值回退 
 });
 
 test('交付设置：启用缺省为 true，目录缺省为空', () => {
-  assert.deepEqual(readDeliverySettings({ context: {} }), { dir: '', enabled: true });
-  assert.deepEqual(readDeliverySettings({ context: { delivery_dir: ' C:\\x ', delivery_enabled: false } }), { dir: 'C:\\x', enabled: false });
+  assert.deepEqual(readDeliverySettings({ context: {} }), { dir: '', enabled: true, preview: '' });
+  assert.equal(readDeliverySettings({ context: { delivery_preview: '480p' } }).preview, '480p');
+  assert.equal(readDeliverySettings({ context: { delivery_preview: '../x' } }).preview, '');
+  assert.deepEqual(readDeliverySettings({ context: { delivery_dir: ' C:\\x ', delivery_enabled: false } }), { dir: 'C:\\x', enabled: false, preview: '' });
 });
 
 test('get_project 交给模型前剔掉界面键', () => {
