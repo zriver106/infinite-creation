@@ -87,6 +87,21 @@ test('b：改了内容、未出视频的旧镜，旧提示词存档后清空（�
   assert.match(hist, /旧提示词1/);
 });
 
+test('b2：已出片的旧镜改了内容也作废旧提示词（旧片留着、待重出），结果点名镜号；没改的已出片镜不动（12-10 第5章第4镜字幕对不上）', async () => {
+  const { p, ctx } = setup();
+  await loadRules(ctx);
+  await runTool(ctx, 'set_storyboard', { shots: [shot(), shot({ idx: 2 })] });
+  for (const s of Shots.list(p.id)) Shots.update(s.id, { video_prompt: '旧提示词' + s.idx, video_prompt_used: '旧提示词' + s.idx, status: 'done', video_path: 'v' + s.idx + '.mp4' });
+  const out = await runTool(ctx, 'set_storyboard', { shots: [shot({ visual: '餐厅·改' }), shot({ idx: 2 })], replace_chapter: false });
+  const by = Object.fromEntries(Shots.list(p.id).map((s) => [s.idx, s]));
+  assert.equal(by[1].video_prompt, '');
+  assert.equal(by[1].video_path, 'v1.mp4');
+  assert.equal(by[2].video_prompt, '旧提示词2');
+  assert.match(String(out), /第1镜已出片、这次改了内容/);
+  const hist = fs.readFileSync(path.join(projectDir(p.id), 'prompt_history.jsonl'), 'utf8');
+  assert.match(hist, /已出片，旧片留作候选/);
+});
+
 test('c/d：错字、剧本里没有的句子 → 整批拒，一镜不写；多人镜没服装只提示不拒（需求定稿第 15 条）', async () => {
   const { p, ctx } = setup();
   await loadRules(ctx);
