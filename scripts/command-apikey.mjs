@@ -1,5 +1,5 @@
 // Claude API 密钥入口（只存在 agent1 本机；任何接口只回 {set, last4}，不回密钥、不写日志）
-import { globalSwitch, claudeRouteView } from '../lib/core/claude-route.js';
+import { globalSwitch, claudeRouteView, autoFallbackOn, setAutoFallback } from '../lib/core/claude-route.js';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -120,7 +120,7 @@ async function testConn() {
 // 路由：/api/command/settings/claude-api[/key|/clear|/test|/routing]
 export async function handleApiKey(req, res, sub, send) {
   const act = sub.replace(/^settings\/claude-api\/?/, '');
-  if (req.method === 'GET' && !act) return send(res, 200, { key: await status(), routing: await routing(), ic: claudeRouteView(), usage: await usageView(), fallback: await fallbackView(), apiBase: API_BASE === 'https://api.anthropic.com' ? '官方' : '测试地址' });
+  if (req.method === 'GET' && !act) return send(res, 200, { key: await status(), routing: await routing(), ic: claudeRouteView(), autoFallback: autoFallbackOn(), usage: await usageView(), fallback: await fallbackView(), apiBase: API_BASE === 'https://api.anthropic.com' ? '官方' : '测试地址' });
   if (req.method !== 'POST') return send(res, 405, { error: '不支持' });
   const b = await readBody(req);
   if (act === 'key') {
@@ -132,6 +132,8 @@ export async function handleApiKey(req, res, sub, send) {
   }
   if (act === 'clear') { await writeJson(KEY_FILE, { key: null, clearedAt: new Date().toISOString() }); return send(res, 200, await status()); }
   if (act === 'test') return send(res, 200, await testConn());
+  // API 出问题时自动切本机（缺省关：Andy 12-10 本机登录用不了，API 出问题就暂停 Claude 任务）
+  if (act === 'auto-fallback') { setAutoFallback(b.on === true); return send(res, 200, { autoFallback: autoFallbackOn(), ic: claudeRouteView() }); }
   if (act === 'restore') { await restoreApi(); return send(res, 200, { routing: await routing(), fallback: await fallbackView() }); }
   if (act === 'routing') {
     const cur = await readJson(ROUTE_FILE, {});

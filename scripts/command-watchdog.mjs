@@ -12,6 +12,7 @@ import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import * as L from './command-watchdog-lib.mjs';
+import { claudeRouteView } from '../lib/core/claude-route.js';
 
 const ENV = process.env;
 const TEST = ENV.IC_CONFIG === ':9' || ENV.WD_TEST === '1';
@@ -430,6 +431,11 @@ async function round() {
     const lv = idleMin >= 60 ? 'ERROR' : 'WARN';
     backlogFound.push({ key: 'gpu_idle_backlog:' + pid.slice(0, 8), level: lv, check: 1, title: (afterDeploy ? '上线后 ' + Math.round(idleMin) + ' 分钟还没恢复出片' : 'GPU 空转 ' + Math.round(idleMin) + ' 分钟') + '，还有 ' + b.total + ' 镜待出', text: '项目 ' + pid.slice(0, 8) + ' 提示词齐、没出片的镜按原因：' + lines.join('；'), sig: JSON.stringify({ r: (b.groups || []).map((g) => g.reason), t: Math.floor(idleMin / 30) }) });
   }
+  // Claude API 暂停（Andy 12-10「使用api先用着」：API 额度用完不切本机，Claude 任务暂停）：在 GPU 报警里一起报
+  try {
+    const v = (!TEST || ENV.CMD_SECRET_DIR) ? claudeRouteView() : { mode: 'n/a' };
+    if (v.mode === 'paused') backlogFound.push({ key: 'claude_api_paused', level: 'ERROR', check: 1, title: 'Claude API ' + (v.kind || '额度不足') + '：Claude 任务已暂停', text: v.reason + '。充值后 10 分钟内自动试探恢复；要切本机登录在设置页打开「API 出问题时自动切本机」。', sig: 'claude_api_paused:' + (v.kind || '') });
+  } catch { /* 读不到不影响其它检查 */ }
   if (deploying && (bl.projects || []).length) backlogFound.push({ key: 'deploying', level: 'INFO', check: 1, title: '部署中：空转计时暂停', text: '上线窗口要求各会话停手，GPU 空着属正常；上线完成后 ' + (bl.afterDeployMin || 10) + ' 分钟还没恢复出片就告警。', sig: 'deploying' });
   // 配了积压检查，旧的「GPU 空闲」告警就并进新告警，不再单报
   const found = [...backlogFound, ...L.evaluate({ now, cfg, gpu, gpuEmptySinceMs: state.gpuEmptySince, idle: { sinceMs: state.idleSince, lastRender: lastIcRender(now) }, extPatches, voidChains: voids, chains: views, allChains: [...byName.values()], procs, sessions, deadlines, gateFlag, queueChapters }).filter((x) => !((bl.projects || []).length && x.key === 'gpu_idle'))];

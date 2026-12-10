@@ -1313,9 +1313,10 @@ export function ApiKeyCard() {
               <option value="cc">本机（Claude Code 登录）</option>
             </select>
           </span>
-          {ic ? <span data-ic-route-actual={ic.mode}>当前实际：<b className={ic.mode === 'api' ? 'text-green-500' : ''}>{ic.mode === 'api' ? 'API' : '本机登录'}</b><span className="ml-1 text-[var(--fg-4)]">（{ic.reason}）</span></span> : null}
+          {ic ? <span data-ic-route-actual={ic.mode}>当前实际：<b className={ic.mode === 'api' ? 'text-green-500' : ic.mode === 'paused' ? 'text-red-500' : ''}>{ic.mode === 'api' ? 'API' : ic.mode === 'paused' ? 'API 暂停（Claude 任务在等）' : '本机登录'}</b><span className="ml-1 text-[var(--fg-4)]">（{ic.reason}）</span></span> : null}
         </div>
-        <div className="text-[10px] text-[var(--fg-4)]">选 API 时，IC 起 Claude 子进程把密钥只放进那个子进程的环境变量，不写日志、不进 config.json、不进任务记录；每个任务记录里标明这次走的是 API 还是本机。额度用完或报 401/429：先提示，再自动切本机继续跑。</div>
+        <div className="text-[10px] text-[var(--fg-4)]">选 API 时，IC 起 Claude 子进程把密钥只放进那个子进程的环境变量，不写日志、不进 config.json、不进任务记录；每个任务记录里标明这次走的是 API 还是本机。额度用完或报 401/429：下面的开关关着时，Claude 任务暂停等 API 恢复（每 10 分钟试一次，成功自动继续），不切本机；开着才切本机继续跑。</div>
+        <label className="flex items-center gap-2" data-auto-fallback="1"><input type="checkbox" checked={!!data.autoFallback} disabled={busy} onChange={(e) => act(() => postJson('/api/command/settings/claude-api/auto-fallback', { on: e.target.checked }))} />API 出问题时自动切本机登录（本机登录能用时再打开）</label>
         <div className="mt-2 font-semibold text-[var(--fg-3)]">指挥系统会话单独覆盖（默认跟随统一设置）</div>
         <div className="flex flex-wrap items-center gap-3">
           <span>主会话：{modeSel(rt.roles.main, (v) => postJson('/api/command/settings/claude-api/routing', { role: 'main', mode: v }), false, true)}</span>
