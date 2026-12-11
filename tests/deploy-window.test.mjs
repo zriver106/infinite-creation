@@ -27,7 +27,9 @@ after(close);
 test('窗口文件坏了、缺到点时间、过期、时间过长 → 当没开', () => {
   const w = (s) => fs.writeFileSync(dw.deployWindowFile(), s);
   for (const s of ['{', '{}', JSON.stringify({ until: Date.now() - 1 }), JSON.stringify({ until: Date.now() + 9e9 })]) { w(s); assert.equal(dw.deployWindow(), null, s); }
-  open(); assert.ok(dw.deployWindow()); close(); assert.equal(dw.deployWindow(), null);
+  open(); assert.ok(dw.deployWindow()); assert.equal(dw.deployWindowFinal(), false, '等整章出片时出图照常');
+  w(JSON.stringify({ until: Date.now() + 60000, final: true })); assert.equal(dw.deployWindowFinal(), true);
+  close(); assert.equal(dw.deployWindowFinal(), false); assert.equal(dw.deployWindow(), null);
 });
 
 test('窗口打开：在跑的跑完、排着的不开始；别的任务和借显卡不受影响；关掉后按原顺序跑', async () => {

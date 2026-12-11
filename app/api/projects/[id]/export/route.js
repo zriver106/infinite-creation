@@ -4,6 +4,7 @@ import { newerUnselected, newerUnselectedText } from '@/lib/core/newer-candidate
 import fs from 'node:fs';
 import { Shots, ShotVideos, Projects, Chapters, Assets, resolveProjectPath, slugify, uid, mergeVideos, resolveSubtitles, deliverChapterExport, chapterMusicForMerge, logSubmitRequest } from '@/lib/core/index.js';
 import { assemblyInputsFor } from '@/lib/core/lead-in.js';
+import { devoiceSilentShots } from '@/lib/core/silent-voice.js';
 import { runInlineJob } from '@/lib/agent/index.js';
 import { finalizeExport } from '@/lib/core/fps-finalize.js';
 import { startExportInterp, exportNeedsInterp } from '@/lib/agent/export-interp.js';
@@ -48,7 +49,7 @@ export async function POST(req, { params }) {
     // v6：闸挪到「没有已完成的镜头」检查之前（整章没出完时按章报 409）；原来的 400 文字不变。
     if (!done.length) return NextResponse.json({ error: chapter ? ('章节「' + chapter + '」没有已完成的镜头') : ('没有已完成的分镜' + (gateRes.pendingChapters.length ? '。' + pendingChaptersText(gateRes.pendingChapters) : '')) }, { status: 400 });
     // 承接上一镜 22 帧的候选：先剪掉开头 22 帧再合（lib/core/lead-in.js）
-    const inputs = (await assemblyInputsFor(done, (rel) => resolveProjectPath(id, rel), (s) => ShotVideos.leadInOfShot(s))).filter(Boolean);
+    let inputs = (await assemblyInputsFor(done, (rel) => resolveProjectPath(id, rel), (s) => ShotVideos.leadInOfShot(s))).filter(Boolean);
     const p = Projects.get(id);
     const base = chapter ? slugify(p.name) + '_' + slugify(chapter) : slugify(p.name);
     const outRel = 'exports/' + base + '_' + uid().slice(0, 8) + '.mp4';
@@ -74,6 +75,8 @@ export async function POST(req, { params }) {
     await runInlineJob(
       { projectId: id, type: 'export', checkpoint: { subject: chapter || '' }, onProgress: (p) => broadcast(p) },
       async (emit) => {
+        // 无台词镜里模型自带的人声：合成前去掉（与 hAssembleVideo 同一个函数），原片不动
+        inputs = (await devoiceSilentShots({ projectId: id, chapter, shots: done, inputs, exportRel: outRel, report: (d) => emit({ phase: '无台词镜去人声', detail: d }) })).inputs;
         if (p.enable_subtitles !== false) {
           const r = await resolveSubtitles({
             projectId: id,
