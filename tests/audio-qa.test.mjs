@@ -73,3 +73,39 @@ test('交集计秒：重叠区间合并后再算（片尾 2 秒乱码被两边�
   const k = intersectQa(a, b);
   assert.equal(k.extraSec, 2); assert.equal(k.block, false);
 });
+
+// 12-10 第2章：59.2–62.4s 跨第6镜尾（音效）和第7镜头（无台词镜）
+const ch2 = (clipWords, over = {}) => {
+  const asr = [{ start: 4, end: 8, text: '总得时间久了才看得出来嘛' }, { start: 10, end: 13.2, text: '成了新不是吧' }];
+  const asked = [];
+  return { asked, args: { projectId: 'x', chapterTitle: 'c', srcAbs: 'x.mp4', deps: {
+    cfg: { delivery: { audioQa: 'block' } }, shots: [{ idx: 6, status: 'done', dialogue: '江澈：总得时间久了才看得出来嘛。' }, { idx: 7, status: 'done', dialogue: '' }],
+    asr: async () => asr, sliceAsr: async () => asr, durationSec: 17, dropSilent: async (_s, g) => g,
+    clips: [{ idx: 6, abs: 'a', duration: 12, lead: 1 }, { idx: 7, abs: 'b', duration: 6, lead: 0 }],
+    clipAsr: async (r) => { asked.push(r.idx); return clipWords[r.idx] || []; }, ...over } } };
+};
+const line6 = { start: 5, end: 9, text: '总得时间久了才看得出来吗' };
+test('分镜外人声：碰到的每一镜原片都没识别出人声 → 放行，记疑似音效', async () => {
+  const { runAudioQa } = await import('../lib/core/audio-qa.js');
+  const c = ch2({ 6: [{ start: 0, end: 0.8, text: '承接上一镜的话' }, line6] });
+  const r = await runAudioQa(c.args);
+  assert.deepEqual(c.asked, [6, 7]);
+  assert.equal(r.block, false, r.reasons.join('；')); assert.equal(r.report.extraSec, 0);
+  assert.match(r.report.sfx_suspect[0].note, /疑似音效/); assert.deepEqual(r.report.sfx_suspect[0].shots, [6, 7]);
+});
+test('分镜外人声：只要有一镜原片也听到（跨镜时在后一镜）→ 照旧拦，秒数不缩短', async () => {
+  const { runAudioQa } = await import('../lib/core/audio-qa.js');
+  const r = await runAudioQa(ch2({ 6: [line6], 7: [{ start: 0, end: 1.6, text: '崇射清不是吧' }] }).args);
+  assert.equal(r.block, true); assert.equal(r.report.extraSec, 3.2); assert.match(r.reasons[0], /分镜外的人声 3\.2 秒/);
+});
+test('分镜外人声：单镜识别失败、时长对不上成片 → 不放行', async () => {
+  const { runAudioQa } = await import('../lib/core/audio-qa.js');
+  const a = await runAudioQa(ch2({}, { clipAsr: async () => { throw new Error('起不来'); } }).args); assert.equal(a.block, true);
+  const b = await runAudioQa(ch2({}, { durationSec: 25 }).args); assert.equal(b.block, true); assert.match(b.report.extra_check_error, /对不上/);
+});
+test('分镜外人声单镜复核不动缺句、重复', async () => {
+  const { verifyExtraByClips, clipTimeline } = await import('../lib/core/audio-qa.js');
+  const cmp = { missing: [{ idx: 1, text: '甲' }], dup: [{ idx: 2, text: '乙', at: [1, 9] }], extra: [{ start: 1, end: 5, text: 'x' }], extraSec: 4, block: true, reasons: ['重复 1 句', '分镜外的人声 4.0 秒（）'] };
+  const r = await verifyExtraByClips(cmp, clipTimeline([{ idx: 1, duration: 10 }]), async () => [], []);
+  assert.deepEqual([r.missing, r.dup, r.reasons, r.block], [cmp.missing, cmp.dup, ['重复 1 句'], true]);
+});
