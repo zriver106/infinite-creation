@@ -218,3 +218,12 @@ test('作废镜不会被 update 改回别的状态（只能 restore）', async (
   core.Shots.restore(s.id);
   assert.equal(core.Shots.get(s.id).status, 'done');
 });
+
+test('不接上一镜时去掉「开头先带上一镜结尾」那一行，其余不动', async () => {
+  const { stripLeadInLine } = await import('../lib/core/lead-in.js');
+  const a = 'People: one.\n', b = '[Shot 1] 0-2s: cut. Close-up, a path leading away.\n';
+  assert.equal(stripLeadInLine(a + 'Opening frame (0s, the lead-in of about 0.92 s before the timeline below): the couple. Nothing new starts.\n' + b), a + b);
+  assert.equal(stripLeadInLine(a + 'Opening state: the lead-in continues the end of the previous shot, the car parked.\n' + b), a + b);
+  const keep = a + 'Opening frame (0s): the glass doors leading inside.\n' + b;
+  assert.equal(stripLeadInLine(keep), keep);
+});
