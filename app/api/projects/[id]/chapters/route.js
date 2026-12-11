@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Chapters, Shots, Projects, Jobs, ensureChapterPoster, withWriteContext, chapterStats, pickChapterFields, projectDir, slugify } from '@/lib/core/index.js';
+import { duplicateFlags } from '@/lib/agent/clip-qa.js';
 import { readStore as readAssetCheckStore, readAssetCheckSettings } from '@/lib/agent/asset-check.js';
 
 export const dynamic = 'force-dynamic';
@@ -40,6 +41,7 @@ export async function GET(_req, { params }) {
   // 本章资产齐全检查的最近结果（项目目录 asset-checks.json）；assetMode=auto 的项目前端不显示徽标
   const assetMode = readAssetCheckSettings(proj).mode;
   const assetChecks = (readAssetCheckStore(id).chapters) || {};
+  const dups = duplicateFlags(id, { shots: all });
   const out = [];
   for (const c of chs) {
     const shots = all.filter((s) => s.chapter === c.title);
@@ -58,7 +60,7 @@ export async function GET(_req, { params }) {
       if (s.status === 'done' && s.video_path) missingPromptWithVideo++;
       else missingPromptCount++;
     }
-    out.push({ ...c, shotCount: st.total, doneCount: st.done, genStatus: st.status, poster, video: latestVideo(c.title), hasScript: String(c.script ?? '').trim() !== '', lastJobStatus: lastJob ? lastJob.status : '', missingPromptCount, missingPromptWithVideo, assetMode, ...assetFields(assetChecks[c.id]) });
+    out.push({ ...c, shotCount: st.total, doneCount: st.done, genStatus: st.status, poster, video: latestVideo(c.title), hasScript: String(c.script ?? '').trim() !== '', lastJobStatus: lastJob ? lastJob.status : '', missingPromptCount, missingPromptWithVideo, duplicates: dups.filter((x) => x.chapter === c.title).map(({ idx, kind, note }) => ({ idx, kind, note })), assetMode, ...assetFields(assetChecks[c.id]) });
   }
   return NextResponse.json(out);
 }

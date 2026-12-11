@@ -15,6 +15,7 @@ import ChapterPicker from '../components/ChapterPicker.jsx';
 import { ImageLightbox } from '../components/media.jsx';
 import { useToast } from '../components/toast.jsx';
 import { sceneGapText } from '../lib/sceneGaps.js';
+import { dupLabel, dupLines } from '../lib/duplicates.js';
 
 const MATERIAL_FIELD = { character: 'character_ids', scene: 'scene_ids', prop: 'prop_ids', costume: 'costume_ids', age: 'age_ids', audio: 'audio_ids' };
 
@@ -602,6 +603,12 @@ export default function ShotsPage({ projectId, chapters = [], cursorId, onCursor
         </div>
       ) : null}
 
+      {dupLines(shown.map((s) => s.duplicate).filter(Boolean)).length ? (
+        <div className="mt-3 rounded-lg border border-[var(--line)] px-3 py-2 text-[11px] leading-relaxed text-[var(--fg-3)]">
+          成片验收提醒（不影响出片和导出）：{dupLines(shown.map((s) => s.duplicate).filter(Boolean)).join('；')}
+        </div>
+      ) : null}
+
       {loading ? (
         <div className="flex flex-col gap-3">
           {Array.from({ length: 3 }).map((_, i) => (
@@ -680,6 +687,7 @@ export default function ShotsPage({ projectId, chapters = [], cursorId, onCursor
                     <StatusPill status={s.status}>{STATUS_TEXT[s.status] || s.status}</StatusPill>
                     <Badge tone="accent">{modeLabelOf(s)}</Badge>
                     {s.chapter ? <Badge tone="neutral">{s.chapter}</Badge> : null}
+                    {s.duplicate ? <Badge tone={s.duplicate.kind === 'clothes' ? 'neutral' : 'danger'}>{dupLabel(s.duplicate)}</Badge> : null}
                   </div>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-[var(--fg-4)]">
                     {editDuration?.shotId === s.id ? (
@@ -751,6 +759,9 @@ export default function ShotsPage({ projectId, chapters = [], cursorId, onCursor
                     ) : null}
                   </div>
                 </header>
+                {s.duplicate ? (
+                  <p className="m-0 px-4 pt-3 text-[11px] leading-relaxed text-[var(--fg-3)]">成片验收 · {dupLabel(s.duplicate)}：{s.duplicate.note}</p>
+                ) : null}
 
                 <div className="grid gap-4 p-4 lg:grid-cols-[340px_minmax(0,1fr)]">
                   <div className="flex flex-col gap-2">

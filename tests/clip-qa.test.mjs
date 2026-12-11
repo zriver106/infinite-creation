@@ -72,5 +72,33 @@ test('重复项按具名名单数；群演句没带着装排除会被找出来',
   assert.match(p, /没有名字的群演彼此长得像/);
   const { unlockedCrowdSentences } = await import('../lib/agent/prompt-write-mcp.js');
   const t = 'Exactly one person in the frame wears an orange T-shirt. Several other adult guests sit on the far side of the table. About fifty other guests sit at the other tables, none of them wears an orange T-shirt. Exactly four people are in this shot. Nobody passes through other people.';
-  assert.deepEqual(unlockedCrowdSentences(t), ['Several other adult guests sit on the far side of the table.']);
+assert.equal(unlockedCrowdSentences(t).length, 2, '只有泛称、只有否定句都要提醒');
+  assert.deepEqual(unlockedCrowdSentences('In the far background five adult guests sit at other tables: a man in a pale yellow shirt, a woman in a wine-red top, a man in a brown checked shirt; none of them wears a white T-shirt.'), []);
+  assert.equal(unlockedCrowdSentences('In the far background sit several other guests, adults in casual clothes; none of them wears an orange T-shirt or a black polo.').length, 1, '否定句里的颜色不算写清');
+});
+
+test('抽帧：0.3 秒起每 2 秒一帧加结尾；提示里帧数和服装图序号跟着变', async () => {
+  const { qaFrameTimes, qaPrompt } = await import('../lib/agent/clip-qa.js');
+  assert.deepEqual(qaFrameTimes(13), [0.3, 2.3, 4.3, 6.3, 8.3, 10.3, 12.3]);
+  assert.deepEqual(qaFrameTimes(14), [0.3, 2.3, 4.3, 6.3, 8.3, 10.3, 12.3, 13.7]);
+  assert.deepEqual(qaFrameTimes(0.4), [0.2]);
+  const p = qaPrompt({ visual: 'v', cast: ['江澈'], costumes: ['白T'], costumeImages: 1, frameTimes: qaFrameTimes(13) });
+  assert.match(p, /前 7 张是同一条成片/); assert.match(p, /第 8 张起 1 张是服装参考图/);
+});
+
+test('重复人清单：只看选用片，分清同一人和同款衣服，旧验收没分也列出', async () => {
+  const { duplicateFlags, normalizeQa } = await import('../lib/agent/clip-qa.js');
+  const qa = (items) => normalizeQa({ items });
+  const files = { v1: qa([{ key: 'duplicates', ok: false, kind: 'person', note: '两个江澈' }]), v2: qa([{ key: 'duplicates', ok: true }]), v3: qa([{ key: 'duplicates', ok: false, note: '旧验收' }]), v4: qa([]) };
+  const shots = [['s3', 3, 'v3'], ['s1', 1, 'v1'], ['s2', 2, 'v2'], ['s4', 4, 'v4'], ['s5', 5, null]].map(([id, idx, v]) => ({ id, idx, chapter: '第1章', status: 'done', v }));
+  const r = duplicateFlags('p', { shots, selectedForShot: (id) => { const s = shots.find((x) => x.id === id); return s.v ? { id: s.v } : null; }, read: (v) => files[v] });
+  assert.deepEqual(r.map((x) => [x.idx, x.kind, x.note]), [[1, 'person', '两个江澈'], [3, '', '旧验收']]);
+});
+
+test('重复：逐帧数到两个以上却判「过」，以人数为准改成没过', async () => {
+  const { normalizeQa } = await import('../lib/agent/clip-qa.js');
+  const d = (x) => normalizeQa({ items: [{ key: 'duplicates', ...x }] }, ['duplicates']).items[0];
+  assert.equal(d({ ok: true, counts: [{ frame: 2, name: '江澈', n: 2 }] }).ok, false);
+  assert.match(d({ ok: true, counts: [{ frame: 2, name: '江澈', n: 2 }] }).note, /第 2 帧有 2 个人穿着和江澈同款/);
+  assert.equal(d({ ok: true, counts: [] }).ok, true);
 });

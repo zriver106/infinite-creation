@@ -220,3 +220,12 @@ test('屏幕字插入镜不写提示词：write_shot_video_prompt、update_shot�
   await assert.rejects(tools.runTool(ctx, 'update_shot', { shot_id: s.id, video_prompt: 'Semi-realistic 3D animated' }), /不写视频提示词/);
   assert.equal(PW.chapterPromptGap([core.Shots.get(s.id)]).missing, 0);
 });
+
+test('装段：本段第一个时刻写「直接切」的标无需衔接，接着演的照标衔接首帧', () => {
+  const six = (o) => [mk(6, o), mk(6)];
+  const seg = { no: 1, scene_name: 'x', scene: 'y', moments: [...six(), ...six({ visual: '直接切。周经理抬头。' }), ...six({ visual: '同一镜头继续。周经理坐下。' })] };
+  const r = SP.packSegments({ chapter: '第2章', segments: [seg] });
+  const cut = r.shots.filter((s, i) => i > 0 && /^直接切/.test(s.visual)); const go = r.shots.filter((s, i) => i > 0 && !/^直接切/.test(s.visual));
+  assert.ok(cut.length && go.length);
+  assert.ok(cut.every((s) => s.link_state.state === '无需衔接')); assert.ok(go.every((s) => s.link_state.state === '衔接首帧'));
+});

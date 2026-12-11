@@ -108,3 +108,19 @@ test('跨集条件句：看本镜和上一章末镜是不是同一个场景；�
   assert.equal(crossChapterLink(S, { scene_ids: ['room'] }, { scene_ids: ['room'] }).ok, true);
   assert.equal(crossChapterLink(S, { scene_ids: ['hall'], visual: '承接上一章：他放下筷子' }, { scene_ids: ['room'] }).ok, true);
 });
+
+test('同一分镜里以「直接切」开头的镜不接上一镜尾帧；接着演的、人工标的照接', async () => {
+  const { linkOf, autoLink, autoCutIn } = await import('../lib/core/cut-type.js');
+  const { chainDecision } = await import('../lib/agent/continuity.js');
+  const { leadInDecision } = await import('../lib/core/lead-in.js');
+  const auto = JSON.stringify({ state: 'head', reason: '同一分镜内连续（系统装段）' });
+  const prev = { id: 'a', chapter: '第1章', idx: 1, segment_no: 3, visual: '甲坐着。', scene_name: '【第1场】' };
+  const cut = { id: 'b', chapter: '第1章', idx: 2, segment_no: 3, visual: '直接切。乙抬头。', cut_in: auto, scene_name: '【第1场】' };
+  const go = { ...cut, visual: '同一镜头继续。甲抬头。' };
+  assert.equal(linkOf(cut).state, 'none'); assert.equal(linkOf(go).state, 'head');
+  assert.equal(leadInDecision(cut, prev).on, false, '不钉尾帧时也不能改成钉 22 帧');
+  assert.equal(chainDecision(cut, prev).on, false); assert.equal(chainDecision(go, prev).on, true);
+  assert.equal(autoLink({ ...cut, cut_in: '' }, prev).state, 'none'); assert.equal(autoLink({ ...go, cut_in: '' }, prev).state, 'head');
+  const manual = { ...cut, cut_in: JSON.stringify({ state: 'head', reason: '手动承接上一镜尾帧' }) };
+  assert.equal(linkOf(manual).state, 'head'); assert.equal(autoCutIn(manual), false); assert.equal(autoCutIn(cut), true);
+});

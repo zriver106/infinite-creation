@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server';
 import fs from 'node:fs';
 import { leadInContext, leadInView } from '@/lib/agent/lead-in-ctx.js';
+import { duplicateFlags } from '@/lib/agent/clip-qa.js';
 import { linkView } from '@/lib/core/cut-type.js';
 import { shiftBlockingForInsert } from '@/lib/core/blocking.js';
 import { Shots, ShotVideos, Assets, Chapters, Projects, pickShotFields, idxTakenBy, validateShotContent, withWriteContext, firstFrameStatus, resolveProjectPath } from '@/lib/core/index.js';
@@ -18,6 +19,7 @@ export async function GET(req, { params }) {
   const exists = (rel) => { const a = resolveProjectPath(id, rel); return !!a && fs.existsSync(a); };
   const narrative = Shots.listInNarrativeOrder(id);
   const assets = Assets.list(id);
+  const dup = new Map(duplicateFlags(id, { shots: list }).map((x) => [x.shot_id, x]));
   return NextResponse.json(list.map((s) => ({
     ...s,
     videos: ShotVideos.listByShot(s.id),
@@ -27,6 +29,8 @@ export async function GET(req, { params }) {
     lead_in_frames: ShotVideos.leadInOfShot(s),
     // 衔接状态（Andy 12-05）：首帧（本镜和上一镜）＋尾帧（下一镜是否衔接首帧）
     link: linkView(s, narrative),
+    // 成片验收的「重复人」（选用片）：只提醒
+    duplicate: dup.get(s.id) || null,
   })));
 }
 

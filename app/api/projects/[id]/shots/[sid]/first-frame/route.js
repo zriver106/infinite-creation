@@ -9,7 +9,7 @@ import { NextResponse } from 'next/server';
 import { Shots, chainFirstFrameFromPrev, setUploadedFrame, clearFrame, firstFrameStatus, resolveProjectPath, withWriteContext } from '@/lib/core/index.js';
 import fs from 'node:fs';
 import { LEAD_IN_SOURCE, LEAD_IN_OFF } from '@/lib/core/lead-in.js';
-import { normalizeLink, linkView, isInsert } from '@/lib/core/cut-type.js';
+import { cutsIn, normalizeLink, linkView, isInsert } from '@/lib/core/cut-type.js';
 import { leadInContext, leadInView } from '@/lib/agent/lead-in-ctx.js';
 
 export const dynamic = 'force-dynamic';
@@ -32,6 +32,8 @@ export async function POST(req, { params }) {
       let extra = {};
       if (action === 'chain_prev') {
         const r = await chainFirstFrameFromPrev(id, sid);
+        // 人点了承接：记成人工标的衔接，出片时不因为「直接切」被摘掉
+        if (cutsIn(shot)) Shots.setCutIn(sid, { state: 'head', reason: '手动承接上一镜尾帧', at: Date.now() });
         extra = { chained: { prev_shot_id: r.prev_shot_id, prev_idx: r.prev_idx, video_id: r.video_id, reused: r.reused } };
       } else if (action === 'set') {
         if (!body.path) return NextResponse.json({ error: '缺少 path' }, { status: 400 });

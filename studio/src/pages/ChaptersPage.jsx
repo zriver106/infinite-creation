@@ -8,6 +8,7 @@ import { BusyOverlay, Modal } from '../components/overlays.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import ReferencePicker from '../components/ReferencePicker.jsx';
 import ChapterOps from '../components/ChapterOps.jsx';
+import { dupLines } from '../lib/duplicates.js';
 import ScriptDialog from '../components/ScriptDialog.jsx';
 import { useToast } from '../components/toast.jsx';
 
@@ -449,6 +450,9 @@ export default function ChaptersPage({ projectId, chapters, onRefresh, running, 
                         ) : null;
                       })()}
                     </div>
+                    {dupLines(c.duplicates).map((t) => (
+                      <p key={t} className="m-0 text-[10.5px] leading-relaxed text-[var(--fg-4)]" title="成片验收提醒，不影响出片和导出；原话在分镜页">{t}</p>
+                    ))}
                   </div>
 
                   {canEdit || canGenerate ? (
