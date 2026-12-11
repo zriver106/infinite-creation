@@ -109,3 +109,28 @@ test('三个合成入口都先剪承接段再去人声', () => {
     }
   }
 });
+
+test('拿不准是不是人声（识别成片尾套话）：不动音轨，也不拿它放行，仍按原来的核对', async () => {
+  const { r, qa, inputs } = await exportOnce({ voice: false, separated: true, unsure: true });
+  assert.deepEqual(r.inputs, inputs); assert.equal(qa.block, true);
+});
+
+test('叹气、喘气不去：分离出的人声单独识别是一句话才去（第2章第15镜「长出一口气」被编成「我可以做的」）', (t) => {
+  const py = process.env.IC_SUBTITLE_PY || 'C:/tmp_infinite_creation/infinite-creation/data/subtitle/venv/Scripts/python.exe';
+  if (!fs.existsSync(py)) { t.skip('没有字幕环境'); return; }
+  const code = `
+import sys, json, numpy as np
+sys.path.insert(0, sys.argv[1]); import silent_voice as s
+n = s.SR * 4; v = np.zeros((2, n), np.float32); v[:, s.SR:2 * s.SR] = 0.2 * np.sin(np.arange(s.SR) * 0.06); amb = np.full((2, n), 1e-4, np.float32)
+def sep(x): return x - amb if np.abs(x - amb).max() > 0.05 else np.zeros_like(x)
+def go(iso, mix='我可以做的'):
+    def asr(x):
+        loud = np.abs(x).max() > 0.05
+        if x.shape[1] < n: return [{"start": 0, "end": 1, "text": iso, "lp": -0.8}] if loud else []
+        return [{"start": 0, "end": 4, "text": mix, "lp": -1.1}]
+    r, y = s.process(v + amb, asr, sep); return [r["voice"], r.get("unsure", False), r.get("clean"), y is not None]
+print(json.dumps([go(z) for z in ('呼', ' Oh.', '字幕志愿者 杨茜茜', ' Thank you.', '仇著慶不是嗎?')]))
+`;
+  const out = JSON.parse(String(execFileSync(py, ['-c', code, path.resolve('scripts/subtitle')])));
+  assert.deepEqual(out, [[false, false, null, false], [false, false, null, false], [false, true, null, false], [false, true, null, false], [true, false, true, true]]);
+});

@@ -22,7 +22,11 @@ VOCAL_DB = -45.0     # 分离出的人声响过这个才算有人声
 FRAME = int(SR * 0.05)
 MIN_VOICE = 10       # 一段里响着的帧数（0.5 秒）：点屏、敲击这类短促音效也会被分到人声里，不算
 # 只有语气声（笑、叹气、哼）不算说话，留着
-INTERJ = re.compile(r"^(?:[啊呃嗯哦喔噢呵哈嘿嘻唉哎诶欸呀哇呜哼嘶噗咳呼唔\W_]|\b(?:wo+w|o+h+|a+h+|u+h+|u+m+|h+m+|hu+h|ha+|he+y)\b)*$", re.I)
+INTERJ = re.compile(r"^(?:[啊呃嗯哦喔噢呵哈嘿嘻唉哎诶欸呀哇呜哼嘶噗咳呼唔\W_]|\b(?:wo+w|o+h+|a+h+|u+h+|u+m+|h+m+|m{2,}|s*h{2,}|phew|hu+h|ha+|he+y)\b)*$", re.I)
+
+
+# whisper 在非人声上常编出的话（和 audio-qa.js 的 WHISPER_HALLUCINATION 同类）
+FAKE = re.compile(r"优优独播剧场|YoYo Television|字幕由.{0,12}提供|字幕志愿者|点赞|订阅|明镜|Amara|(?:谢谢|感谢)(?:观看|收看)|^\W*thank(?:s| you)\b.{0,20}$", re.I)
 
 
 def load_audio(p):
@@ -125,6 +129,18 @@ def ambience_bed(x, wins, need=0.6, xf=0.05):
     return bed[:, k:k + n]
 
 
+def confirm(v, wins, asr):
+    """只听分离出的人声再识别一次：是一句话才去；叹气、喘气、笑声留着。返回 (要去的窗, 有没有拿不准的)。"""
+    keep = []; unsure = False
+    for a, b in wins:
+        t = [s["text"] for s in asr(v[:, max(0, int((a - 0.15) * SR)):int((b + 0.15) * SR)]) if s["lp"] >= LP_MIN and not INTERJ.match(s["text"])]
+        if any(not FAKE.search(z) for z in t):
+            keep.append([a, b])
+        elif t:
+            unsure = True
+    return keep, unsure
+
+
 def process(x, asr, sep):
     """返回 (报告, 处理后的音轨或 None)。asr(x) → [{start,end,text,lp}]，sep(x) → 人声或 None。"""
     dur = x.shape[1] / SR
@@ -133,8 +149,11 @@ def process(x, asr, sep):
     if v is not None and not voice_runs(v):
         return {"voice": False, "separated": True}, None
     segs = speech(x); wins = find_windows(segs, dur, v) if segs else []
+    unsure = False
+    if v is not None and wins:
+        wins, unsure = confirm(v, wins, asr)
     if not wins:
-        return {"voice": False, "separated": v is not None}, None
+        return {"voice": False, "separated": v is not None, **({"unsure": True} if unsure else {})}, None
     g = envelope(x.shape[1], wins)
     rep = {"voice": True, "separated": v is not None, "heard": segs, "removed": wins}
     if v is not None:
@@ -146,7 +165,8 @@ def process(x, asr, sep):
         rep["method"] = "同镜环境声补底"; y = x * (1 - g) + bed * g
     left = speech(y)
     if v is not None and left:   # 再分一次：识别出的地方确实还有人声才算没去干净
-        left = [s for s in left if find_windows([s], dur, sep(y))]
+        v2 = sep(y); ok = confirm(v2, find_windows(left, dur, v2), asr)[0]
+        left = [s for s in left if any(min(b, s["end"]) > max(a, s["start"]) for a, b in ok)]
     rep["after"] = left; rep["clean"] = not left
     return rep, y
 
