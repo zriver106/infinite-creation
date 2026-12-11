@@ -118,6 +118,8 @@ test('同一分镜里以「直接切」开头的镜不接上一镜尾帧；接�
   const cut = { id: 'b', chapter: '第1章', idx: 2, segment_no: 3, visual: '直接切。乙抬头。', cut_in: auto, scene_name: '【第1场】' };
   const go = { ...cut, visual: '同一镜头继续。甲抬头。' };
   assert.equal(linkOf(cut).state, 'none'); assert.equal(linkOf(go).state, 'head');
+  for (const v of ['快切。乙笑。', '视线切。桌上的手机。', '动作匹配切。手落下。', '切回人，甲抬头。', '【表现】特效 直接切。江澈低头。']) assert.equal(linkOf({ ...cut, visual: v }).state, 'none', v);
+  assert.equal(linkOf({ ...cut, visual: '【表现】特效 光从掌心亮起。' }).state, 'head');
   assert.equal(leadInDecision(cut, prev).on, false, '不钉尾帧时也不能改成钉 22 帧');
   assert.equal(chainDecision(cut, prev).on, false); assert.equal(chainDecision(go, prev).on, true);
   assert.equal(autoLink({ ...cut, cut_in: '' }, prev).state, 'none'); assert.equal(autoLink({ ...go, cut_in: '' }, prev).state, 'head');
