@@ -11,6 +11,7 @@ import { Badge, Button, EmptyState, Input, Select, Spinner, StatusPill, Textarea
 import { BusyOverlay, Modal } from '../components/overlays.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import MaterialPicker from '../components/MaterialPicker.jsx';
+import PromptHistory from '../components/PromptHistory.jsx';
 import ChapterPicker from '../components/ChapterPicker.jsx';
 import { ImageLightbox } from '../components/media.jsx';
 import { useToast } from '../components/toast.jsx';
@@ -51,6 +52,7 @@ export default function ShotsPage({ projectId, chapters = [], cursorId, onCursor
   const [savingEdit, setSavingEdit] = useState(''); // `${shotId}:prompt` / `${shotId}:duration`
   // 手动插入自定义分镜：insertAt = 插到哪一镜之前（{ chapter, idx } | null）
   const [insertAt, setInsertAt] = useState(null);
+  const [historyShot, setHistoryShot] = useState(null);
   const [newShot, setNewShot] = useState({ scene_name: '', camera: '', visual: '', dialogue: '', duration: 5, video_prompt: '', mode: 'reference', scene_ids: [] });
   const [deletingShot, setDeletingShot] = useState('');
   // 首尾帧分镜：首帧/尾帧上传（仅 mode=first_last 时使用）
@@ -263,6 +265,15 @@ export default function ShotsPage({ projectId, chapters = [], cursorId, onCursor
     } catch (e) {
       toast.error(e.message);
     }
+  }
+
+  // 片头剪几帧：只记数，导出时剪，原片不动
+  async function setTrim(shotId, videoId, frames) {
+    try {
+      const videos = await api.post('/api/projects/' + projectId + '/shots/' + shotId + '/videos/' + videoId + '/trim', { frames });
+      setShots((list) => list.map((x) => (x.id === shotId ? { ...x, videos } : x)));
+      toast.success(frames ? '已记下：导出时片头剪 ' + frames + ' 帧' : '已取消片头剪帧');
+    } catch (e) { toast.error(e.message); }
   }
 
   // 删除一条候选：后端会把 shots.video_path 改指向剩下的一条，删空则回到待生成。
@@ -839,6 +850,20 @@ export default function ShotsPage({ projectId, chapters = [], cursorId, onCursor
                             );
                           })}
                         </div>
+                        {selected && selected.id && selected.id !== '__legacy__' ? (
+                          <label className="flex items-center gap-1.5 text-[10.5px] text-[var(--fg-4)]" title="从第一帧起剪掉几帧（24 帧＝1 秒），导出时剪，原片不动；剪到第一句台词之前为止">
+                            选用片片头剪
+                            <input
+                              key={selected.id + ':' + (selected.trim_head_frames || 0)}
+                              type="number" min={0} max={72} step={1} disabled={!canEdit}
+                              defaultValue={selected.trim_head_frames || 0}
+                              onBlur={(e) => { const n = Math.trunc(Number(e.target.value) || 0); if (n !== (selected.trim_head_frames || 0)) setTrim(s.id, selected.id, n); }}
+                              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                              className="h-6 w-14 rounded-md border border-[var(--line-strong)] bg-white/[0.04] px-1.5 font-mono text-[10.5px] text-[var(--fg)] focus:border-[color-mix(in_srgb,var(--accent)_55%,transparent)] focus:outline-none"
+                            />
+                            帧
+                          </label>
+                        ) : null}
                       </div>
                     ) : null}
                     {s.error ? (
@@ -988,6 +1013,7 @@ export default function ShotsPage({ projectId, chapters = [], cursorId, onCursor
                         <div>
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[var(--fg-4)]">视频提示词</span>
+                            <button type="button" className="ml-auto rounded px-1 text-[10.5px] text-[var(--accent)] transition-colors hover:underline" onClick={() => setHistoryShot(s)}>历史稿</button>
                             {!running && canEdit && editPrompt?.shotId !== s.id ? (
                               <button
                                 type="button"
@@ -1144,6 +1170,7 @@ export default function ShotsPage({ projectId, chapters = [], cursorId, onCursor
         </div>
       </Modal>
 
+      <PromptHistory projectId={projectId} shot={historyShot} canRestore={canEdit && !running} onClose={() => setHistoryShot(null)} onRestored={(n) => setShots((list) => list.map((x) => (x.id === n.id ? { ...x, ...n } : x)))} />
       <Modal
         open={!!insertAt}
         onOpenChange={(o) => !o && setInsertAt(null)}

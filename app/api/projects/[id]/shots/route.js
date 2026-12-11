@@ -26,7 +26,7 @@ export async function GET(req, { params }) {
     first_frame_status: s.first_frame_source ? firstFrameStatus(s, list, { exists }) : null,
     // 承接上一镜 22 帧：本镜现在会不会接（手动 / 自动 / 不接 + 原因），以及选中候选里实际钉了几帧
     lead_in: leadInView(leadInContext(id, s, { narrative, assets })),
-    lead_in_frames: ShotVideos.leadInOfShot(s),
+    lead_in_frames: ShotVideos.leadInInfoOfShot(s).frames,
     // 衔接状态（Andy 12-05）：首帧（本镜和上一镜）＋尾帧（下一镜是否衔接首帧）
     link: linkView(s, narrative),
     // 成片验收的「重复人」（选用片）：只提醒
