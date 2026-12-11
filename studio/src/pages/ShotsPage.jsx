@@ -14,6 +14,7 @@ import MaterialPicker from '../components/MaterialPicker.jsx';
 import ChapterPicker from '../components/ChapterPicker.jsx';
 import { ImageLightbox } from '../components/media.jsx';
 import { useToast } from '../components/toast.jsx';
+import { sceneGapText } from '../lib/sceneGaps.js';
 
 const MATERIAL_FIELD = { character: 'character_ids', scene: 'scene_ids', prop: 'prop_ids', costume: 'costume_ids', age: 'age_ids', audio: 'audio_ids' };
 
@@ -180,6 +181,7 @@ export default function ShotsPage({ projectId, chapters = [], cursorId, onCursor
     try {
       const job = await api.post('/api/projects/' + projectId + '/shots/' + shotId + '/regenerate', { feedback: fb || undefined, render, append });
       if (job && job.id) setLocalJobs((prev) => ({ ...prev, [shotId]: { job, at: Date.now() } }));
+      if (sceneGapText(job)) toast.warn(sceneGapText(job));
       toast.success(append ? '已提交生成候选' : (render ? '已提交重生成' : '已提交：仅 LLM 改写提示词，不渲染视频'));
       if (fb) setFeedback((f) => ({ ...f, [shotId]: '' }));
       // 乐观更新这一镜的状态即可；任务列表/项目状态由 WebSocket 与后台轮询自然更新，
@@ -292,6 +294,7 @@ export default function ShotsPage({ projectId, chapters = [], cursorId, onCursor
         const job = await api.post('/api/projects/' + projectId + '/shots/' + shotId + '/regenerate', { render: true, append: true });
         if (job && job.id) setLocalJobs((prev) => ({ ...prev, [shotId]: { job, at: Date.now() } }));
         setShots((list) => list.map((x) => (x.id === shotId ? { ...x, status: 'generating', error: '' } : x)));
+        if (sceneGapText(job)) toast.warn(sceneGapText(job));
         toast.success('已提交生成候选');
         setTimeout(loadShots, 2000);
       }

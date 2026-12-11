@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server';
 import { Chapters, Projects, logSubmitRequest } from '@/lib/core/index.js';
 import { startCreateAllJobs, activeJobOfChapter, startSingleChapterRun } from '@/lib/agent/index.js';
+import { jobWithSceneNote } from '@/lib/agent/scene-ref-gaps.js';
 import { broadcast } from '@/lib/ws.js';
 
 export const dynamic = 'force-dynamic';
@@ -23,7 +24,7 @@ export async function POST(req, { params }) {
       const r = startSingleChapterRun({ projectId: id, chapter, onProgress });
       const job = r.job;
       logSubmitRequest(req, { route: 'POST /api/projects/:id/run', projectId: id, chapter, jobId: job && job.id });
-      return NextResponse.json([r.deduped ? { ...job, deduped: true } : job]);
+      return NextResponse.json([r.deduped ? { ...job, deduped: true } : await jobWithSceneNote(job)]);
     } catch (e) {
       return NextResponse.json({ error: e.message }, { status: 400 });
     }

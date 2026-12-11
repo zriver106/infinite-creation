@@ -4,6 +4,7 @@ import { Drawer } from './overlays.jsx';
 import { Badge, Button, EmptyState, Progress } from './ui.jsx';
 import { JobTypeIcon } from './visuals.jsx';
 import { jobStageLabel, jobStagePercent } from './ProgressPanel.jsx';
+import { idxRanges, sceneGapsOf } from '../lib/sceneGaps.js';
 import { CANCELLABLE, JOB_LABEL, JOB_STATUS_META, fmtDuration, fmtRelative } from '../lib/format.js';
 
 const KIND_LABEL = {
@@ -186,6 +187,7 @@ export default function TaskDrawer({
           const isActive = j.status === 'running' || j.status === 'queued' || j.status === 'adopted';
           const qi = queueByJob.get(j.id);
           const cp = j.checkpoint || {};
+          const gaps = sceneGapsOf(j);
           const chapterLabel = cp.chapter || (Array.isArray(cp.stages) ? cp.stages.join('、') : '');
           const canCancel = isActive && CANCELLABLE.has(j.type) && !readOnly;
           const canRemove = !readOnly && j.status !== 'adopted' && !(j.status === 'running' && !CANCELLABLE.has(j.type));
@@ -272,6 +274,14 @@ export default function TaskDrawer({
               </div>
               {/* 活动任务且没有渲染队列条时，detail 已在上面「当前步骤」那一行完整显示，这里不再重复一遍 */}
               {isActive && !qi ? null : <JobDetailBlock text={j.detail} />}
+              {gaps ? (
+                <div className="flex flex-col gap-0.5 rounded-lg border border-[rgba(232,177,92,.28)] bg-[rgba(232,177,92,.07)] px-2 py-1.5 text-[11px] leading-relaxed text-[var(--fg-2)]">
+                  <span className="text-[var(--accent)]">{gaps.count} 镜没有场景图，空间只靠文字（只提醒，照常出片）</span>
+                  {gaps.groups.map((x, i) => (
+                    <span key={i} className="break-words">第 {idxRanges(x.idx)} 镜 · {x.place} · {x.reason}</span>
+                  ))}
+                </div>
+              ) : null}
               {j.error ? (
                 <p className="m-0 whitespace-pre-wrap break-all rounded-lg border border-[color-mix(in_srgb,var(--danger)_25%,transparent)] bg-[color-mix(in_srgb,var(--danger)_8%,transparent)] px-2 py-1.5 text-[11px] leading-relaxed text-[var(--danger)]">
                   {j.error}

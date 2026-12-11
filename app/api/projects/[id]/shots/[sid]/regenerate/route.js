@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server';
 import { Shots, Jobs, Queue, logSubmitRequest } from '@/lib/core/index.js';
 import { startRegenerateJob, activeJobOfChapter } from '@/lib/agent/index.js';
+import { jobWithSceneNote } from '@/lib/agent/scene-ref-gaps.js';
 import { broadcast } from '@/lib/ws.js';
 
 export const dynamic = 'force-dynamic';
@@ -48,7 +49,7 @@ export async function POST(req, { params }) {
   try {
     const job = startRegenerateJob({ projectId: id, shotId: sid, feedback: body?.feedback, render: body?.render, append: body?.append, skill: body?.skill, onProgress: (p) => broadcast(p) });
     logSubmitRequest(req, { route: 'POST /api/projects/:id/shots/:sid/regenerate', projectId: id, chapter: shot.chapter, shots: [sid], jobId: job && job.id });
-    return NextResponse.json(job);
+    return NextResponse.json(await jobWithSceneNote(job));
   } catch (e) {
     if (e && e.code === 'INSUFFICIENT_CREDITS') return NextResponse.json({ error: e.message, code: e.code }, { status: 402 });
     return NextResponse.json({ error: e.message }, { status: 400 });

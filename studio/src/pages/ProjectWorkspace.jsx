@@ -15,6 +15,7 @@ import {
   Square,
   Workflow,
 } from 'lucide-react';
+import { sceneGapText } from '../lib/sceneGaps.js';
 import { api } from '../lib/api.js';
 import { JOB_LABEL, STATUS_TEXT } from '../lib/format.js';
 import { Button, Spinner, StatusPill } from '../components/ui.jsx';
@@ -224,7 +225,9 @@ export default function ProjectWorkspace({ id, initialTab = 'chapters', onBack, 
   }, [loadProject]);
 
   async function run(chapter) {
-    await api.post('/api/projects/' + id + '/run', chapter ? { chapter } : {});
+    const started = await api.post('/api/projects/' + id + '/run', chapter ? { chapter } : {});
+    const gap = Array.isArray(started) ? started.map(sceneGapText).filter(Boolean).join('\n') : '';
+    if (gap) toast.warn(gap);
     setEvents([]);
     loadProject();
     refreshProgress();

@@ -4,6 +4,7 @@ import { api } from '../lib/api.js';
 import { Badge, Button, Spinner } from './ui.jsx';
 import { BusyOverlay } from './overlays.jsx';
 import { useToast } from './toast.jsx';
+import { sceneGapText } from '../lib/sceneGaps.js';
 
 const STAGE_ICON = { llm: Wand2, image: ImageIcon, tts: Mic2, video: Film };
 
@@ -121,7 +122,9 @@ export default function ChapterOps({ projectId, chapter, running, runningChapter
     if (!(await toast.confirm(msg, { danger: true }))) return;
     setBusy(mode === 'storyboard' ? '正在提交重跑文本…' : '正在提交只出片…');
     try {
-      await api.post('/api/projects/' + projectId + '/chapters/' + chapter.id + '/regenerate' + (mode === 'storyboard' ? '?mode=full' : ''));
+      const r = await api.post('/api/projects/' + projectId + '/chapters/' + chapter.id + '/regenerate' + (mode === 'storyboard' ? '?mode=full' : ''));
+      const gap = sceneGapText(r && r.job);
+      if (gap) toast.warn(gap);
       submittedToast('已重新生成「' + chapter.title + '」' + (mode === 'storyboard' ? '分镜' : '视频') + '并立即开始，进度可在「运行日志」查看');
       onRefresh && onRefresh();
     } catch (e) {

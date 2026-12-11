@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server';
 import { Chapters, logSubmitRequest } from '@/lib/core/index.js';
 import { startChapterVideoJob, submitStoryboardJob } from '@/lib/agent/index.js';
+import { jobWithSceneNote } from '@/lib/agent/scene-ref-gaps.js';
 import { broadcast } from '@/lib/ws.js';
 
 export const dynamic = 'force-dynamic';
@@ -24,7 +25,7 @@ export async function POST(req, { params }) {
   if (mode === 'videos') {
     const job = startChapterVideoJob({ projectId: id, chapter: ch.title, onProgress: (patch) => broadcast(patch) });
     logSubmitRequest(req, { route: 'POST /api/projects/:id/chapters/:cid/regenerate', projectId: id, chapter: ch.title, jobId: job && job.id });
-    return NextResponse.json({ reset: 0, chapter: ch.title, mode, job });
+    return NextResponse.json({ reset: 0, chapter: ch.title, mode, job: await jobWithSceneNote(job) });
   }
   let r;
   try {
