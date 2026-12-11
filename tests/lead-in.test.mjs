@@ -226,4 +226,6 @@ test('不接上一镜时去掉「开头先带上一镜结尾」那一行，其�
   assert.equal(stripLeadInLine(a + 'Opening state: the lead-in continues the end of the previous shot, the car parked.\n' + b), a + b);
   const keep = a + 'Opening frame (0s): the glass doors leading inside.\n' + b;
   assert.equal(stripLeadInLine(keep), keep);
+  const line = 'Lead-in: the end of the last shot, he says <d>[Chinese] 好。</d>\n';
+  assert.equal(stripLeadInLine(line + b), line + b);
 });
