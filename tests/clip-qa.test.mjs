@@ -102,3 +102,17 @@ test('重复：逐帧数到两个以上却判「过」，以人数为准改成�
   assert.match(d({ ok: true, counts: [{ frame: 2, name: '江澈', n: 2 }] }).note, /第 2 帧有 2 个人穿着和江澈同款/);
   assert.equal(d({ ok: true, counts: [] }).ok, true);
 });
+
+test('同场背景人衣着：取同一地点、离得最近的镜，带上一章；具名人物和别的地点不取', async () => {
+  const { sceneBackgroundPeople } = await import('../lib/agent/prompt-write-mcp.js');
+  const mk = (id, chapter, idx, scene, video_prompt) => ({ id, chapter, idx, scene_ids: [scene], scene_name: '', status: 'done', video_prompt });
+  const list = [
+    mk('a', '第1章', 9, 'hall', 'On the sofa sit a woman in a beige top and a middle-aged man in a grey shirt.'),
+    mk('b', '第2章', 1, 'street', 'A man in a red shirt passes.'),
+    mk('c', '第2章', 2, 'hall', '__MINIMAX_H3_REF_1__ is a man in a white T-shirt. A relative in a brown checked shirt supports a patient in a dark grey polo.'),
+    mk('d', '第2章', 3, 'hall', ''),
+  ];
+  const r = sceneBackgroundPeople(list[3], list);
+  assert.deepEqual(r.map((x) => x.shot), ['第2章第2镜', '第1章第9镜']);
+  assert.match(r[0].text, /brown checked shirt/);
+});
