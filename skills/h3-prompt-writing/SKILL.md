@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-a441d0d55b 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-7ffd02f3c1 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -45,7 +45,7 @@ compatibility: Portable to any agent that can read local files — no external A
 | G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1445–L1519 | 规划一场时读一次 |
 
 地图结束。下面是基础规则。
-本段校验码：2DD1DFF5
+本段校验码：EE3AF837
 
 ## A 铁律与流程
 
@@ -249,8 +249,8 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 
 | 接法 | 怎么做 | 例 |
 |---|---|---|
-| 连续 | 标 continuous，同一个镜头继续，运镜方向速度接着走 | 前一刻跟拍到门口，下一刻同一镜头继续推进屋里 |
-| 直接切 | 拍桌、打断、惊吓处换景别或换人 | 周经理「那是你手慢！」直接切他的近景 |
+| 连续 | 机位、朝向、景别和前一刻结尾相同才用：标 continuous，同一个镜头继续，运镜方向速度接着走 | 前一刻跟拍到门口，下一刻同一镜头继续推进屋里 |
+| 直接切 | 机位、朝向或景别一变就用；放在拍桌、打断、惊吓处 | 周经理「那是你手慢！」直接切他的近景 |
 | 动作匹配切 | 切在动作中段，后一时刻接剩下的动作，不重做 | 前一刻掀起菜筐，后一刻特写菜筐落地 |
 | 视线切 | 前一刻写清他看向画面哪侧，后一刻给被看的东西，停够读清，再切反应 | 他看向画面右 → 桌上手机特写 2 秒 → 他皱眉 |
 | 跳时 | 后一时刻写新时间、地点特征、东西在谁手里 | 「当晚，出租屋，背包已在床上」 |
@@ -362,7 +362,7 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 | continuous | 和下一时刻之间不剪写 true |
 
 名字都写资产名，系统换成资产；资产库还没有的照写，系统记下交资产线。
-本段校验码：E143D2A1
+本段校验码：6174D727
 
 ## F 一致性（人物、服装、场景、道具、站位、人数）
 
@@ -424,7 +424,7 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 ### 〔F-030〕 衔接状态与 22 帧接链（Andy 12-05：「取上一段最后 22 帧连同声音钉在下一段的开头」；取代旧的单帧首帧接链）
 
 - brief 的 `link_state` 写本镜两个状态：首帧（本镜开头是否接上一镜，含上一集末镜）、尾帧（下一镜是否接本镜）。
-- **衔接首帧（接链段）**：开头 0.92 秒（22 帧）是上一镜最后的画面和声音，成片里剪掉。第一句台词从 0.92 秒之后开始，开头 22 帧内不切机位；人物外貌、服装、站位接着上一镜，不另编。
+- **衔接首帧（接链段）**：开头 0.92 秒（22 帧）是上一镜最后的画面和声音，成片里剪掉。第一句台词从 0.92 秒之后开始，开头 22 帧内不切机位；人物外貌、服装、站位接着上一镜，不另编。机位、背景、客人、座椅照上一镜最后一段写，不另写一套：写得和开头钉的画面不一样，片子会中途化成另一个背景。
 - **衔接尾帧（被接段，brief 有 `link_tail_rule`）**：最后约 0.92 秒会钉到下一镜开头。最后一句台词在结尾前 1.0 秒说完，最后 22 帧里不切机位、不开新动作，动作可以延续。旧规则「末 2 秒静止、只留一人、尾帧状态句」是单帧接链用的，22 帧带着动作和声音过去，不再要求。
 - 没有切换依据（原著或分镜写了换装、换发、受伤）就不写换装、换发；切换点那一镜照新状态的参考图写。
 - 检查：出片前预检报「被接段最后 1 秒还有台词」「接链段 0.92 秒内开口」，退回重写。
@@ -440,5 +440,5 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 - dialogue 的说话人必须在这一刻的 characters 或 offscreen 里，名字和资产名一致；旁白除外。
 - 每个场第一个时刻的 visual 开头写开场状态（每人位置和姿势、手里和桌上的东西）；衔接上一场的，和上一场结尾一致，跨集也一样。
 - 资产写名字，系统换成 id。库里没有的起一个名字照写，系统标待建；不借别人的服装、别处的场景顶替。
-本段校验码：443C069B
+本段校验码：7C0DE524
 

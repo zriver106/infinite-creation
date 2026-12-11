@@ -1,12 +1,12 @@
 {
  "skill": "h3-prompt-writing",
  "set": "写视频提示词",
- "version": "rules-a441d0d55b",
+ "version": "rules-7ffd02f3c1",
  "file": "规则全文.md",
- "file_md5": "CD05123CB130038BE035F7D2508C4ECA",
+ "file_md5": "C3BC7C91D62B5F430DEE836A81CD48AD",
  "total_lines": 1519,
  "base_end_line": 444,
- "base_chars": 35585,
+ "base_chars": 35666,
  "base_budget_chars": 40000,
  "budget_chars": 92000,
  "budget_mode": "total",
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 3044,
-   "checksum": "2DD1DFF5"
+   "checksum": "EE3AF837"
   },
   {
    "id": "A",
@@ -57,8 +57,8 @@
    "when": [
     "always"
    ],
-   "chars": 7252,
-   "checksum": "E143D2A1"
+   "chars": 7280,
+   "checksum": "6174D727"
   },
   {
    "id": "F",
@@ -69,8 +69,8 @@
    "when": [
     "always"
    ],
-   "chars": 12358,
-   "checksum": "443C069B"
+   "chars": 12411,
+   "checksum": "7C0DE524"
   },
   {
    "id": "C",

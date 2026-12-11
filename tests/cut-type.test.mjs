@@ -126,3 +126,11 @@ test('同一分镜里以「直接切」开头的镜不接上一镜尾帧；接�
   const manual = { ...cut, cut_in: JSON.stringify({ state: 'head', reason: '手动承接上一镜尾帧' }) };
   assert.equal(linkOf(manual).state, 'head'); assert.equal(autoCutIn(manual), false); assert.equal(autoCutIn(cut), true);
 });
+
+test('同一镜头继续：写稿给上一镜提示词的客人和最后机位', async () => {
+  const { promptEnd } = await import('../lib/agent/brief-context.js');
+  const p = 'detailed_description:\nSpace: a hall.\nBackground guests: a man in a plaid shirt and a woman in a lilac dress.\n[Shot 1] 0-3s: wide shot.\n[Shot 2] 3-6s: cut. Medium close-up of A.\noverall_soundscape: quiet.';
+  const e = promptEnd(p);
+  assert.match(e, /plaid shirt/); assert.match(e, /Medium close-up of A/); assert.doesNotMatch(e, /wide shot|quiet/);
+  assert.equal(promptEnd(''), '');
+});
