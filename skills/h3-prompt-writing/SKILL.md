@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-deb583e96a 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-476f7c0ac9 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -45,7 +45,7 @@ compatibility: Portable to any agent that can read local files — no external A
 | G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1445–L1519 | 规划一场时读一次 |
 
 地图结束。下面是基础规则。
-本段校验码：D7A89DDB
+本段校验码：E015FF81
 
 ## A 铁律与流程
 
@@ -375,7 +375,7 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 3. **Lock sentence** whenever two people could be confused: `Each person's face and clothing come only from his or her own reference; never move one person's clothing onto another person. Exactly one person in the frame wears <garment>.`
 4. **Costume inheritance:** inside one scene and continuous time a character keeps the same `costume_ids` and the same clothing ID, word for word, until the story shows a change (item 11).
 5. **The speaker is already in place at 0s**, never "enters / squeezes in" to his speaking spot: `only <clothing ID> moves his mouth; <others> keep their lips closed`.
-6. **Wide and crowd shots:** named leads are at least medium size or in the foreground with their clothing IDs. **Write the unnamed people's own clothes, positively:** 3–5 of them one by one (all of them when fewer are visible) with garment and colour (`a middle-aged man in a pale yellow short-sleeved shirt, a woman in a wine-red top`), every colour and garment clearly different from the named people in the scene; they stay in the background, softly blurred, not looking at the camera. Also write where they sit or stand, what they are doing and which way they face, as fits the place (`at two or three round tables behind, eating and chatting around each table, side-on or with their backs to the camera`). Generic wording (`assorted casual clothes`) or a negation alone (`none of them wears a white T-shirt`) is not enough. Same people, same words in every shot of the scene. People at the leads' own table and in the next seat count too; otherwise say the seat is empty.
+6. **Wide and crowd shots:** named leads are at least medium size or in the foreground with their clothing IDs. **Write the unnamed people's own clothes, positively:** 3–5 of them one by one (all of them when fewer are visible) with garment and colour (`a middle-aged man in a pale yellow short-sleeved shirt, a woman in a wine-red top`), every colour and garment clearly different from the named people in the scene; they stay in the background, softly blurred, not looking at the camera. Also write where they sit or stand, what they are doing and which way they face, as fits the place (`at two or three round tables behind, eating and chatting around each table, side-on or with their backs to the camera`). Keep them off the leads' own table: write that they sit at separate tables several metres behind it; in a reaction shot of the room, put the camera's back to the leads' table and leave that table and every named person out of the frame. Generic wording (`assorted casual clothes`) or a negation alone (`none of them wears a white T-shirt`) is not enough. Same people, same words in every shot of the scene. People at the leads' own table and in the next seat count too; otherwise say the seat is empty.
 7. **Who does the action comes from the novel/script**, not from a similar-looking extra; flag a binding that names someone else.
 8. **Headcount lock in every multi-person shot:** `Exactly <N> people are in this shot and each of them appears only once: <A> (__MINIMAX_H3_REF_a__) in <clothing ID>; <B> (__MINIMAX_H3_REF_b__), a different man with a different face, <clothing ID>, never in <A's garment>. There is never a second <A> or any look-alike of him in the frame.` N counts only named, bound people on screen; unnamed extras stay in the background (F5V-002). Leads and recurring characters also get `the same face in every shot, same hair, no glasses` unless designed otherwise.
 9. **No limb without an owner, no second copy of anyone:** every body part at the frame edge belongs to a named, bound person on screen (`<A>'s half-cropped head and right shoulder at the screen-left edge`; never an over-the-shoulder phrase, which E-001 item 3 and gate OFF_OTS_BANNED reject; never the lead as that edge figure while he is also elsewhere in frame). Add `No stray shoulder, hand or arm without an owner enters the frame, and nobody appears twice.`
@@ -440,5 +440,5 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 - dialogue 的说话人必须在这一刻的 characters 或 offscreen 里，名字和资产名一致；旁白除外。
 - 每个场第一个时刻的 visual 开头写开场状态（每人位置和姿势、手里和桌上的东西）；衔接上一场的，和上一场结尾一致，跨集也一样。
 - 资产写名字，系统换成 id。库里没有的起一个名字照写，系统标待建；不借别人的服装、别处的场景顶替。
-本段校验码：A9CB1A07
+本段校验码：7C776DBA
 
