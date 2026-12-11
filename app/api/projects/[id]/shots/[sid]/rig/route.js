@@ -1,6 +1,7 @@
 // 首尾帧控制（总导 11-28；临时规则 docs/临时规则/首尾帧控制审图_临时规则.md）：一镜的机位落位、灰模、首尾帧出图与审图。
 //   GET                                               → { camera_rig, keyframe_review, validation, running }
 //   POST { action: 'set', rig }                        手工写机位（校验过才存）
+//   POST { action: 'clear' }                          清掉本镜机位（出片不再送按机位现渲的白模站位图）
 //   POST { action: 'plan' }                            LLM 落机位（读镜头说明 + 场景母本），校验不过重写一次
 //   POST { action: 'run', seeds?: [7,11], apply?: true } 后台：渲灰模 → 出首/尾帧 → 审图 → 审过挂槽位（承接 22 帧的镜只挂尾帧）
 import { NextResponse } from 'next/server';
@@ -55,6 +56,10 @@ export async function POST(req, { params }) {
         Shots.setRigFields(sid, { camera_rig: { ...rig, set_at: Date.now(), validation: v } });
         return NextResponse.json(view(id, Shots.get(sid)));
       }
+      if (action === 'clear') {
+        Shots.setRigFields(sid, { camera_rig: '' });
+        return NextResponse.json(view(id, Shots.get(sid)));
+      }
       if (action === 'plan') {
         running.set(sid, { action: 'plan', at: Date.now() });
         try { await planRig(ctx, sid); } finally { running.delete(sid); }
@@ -70,7 +75,7 @@ export async function POST(req, { params }) {
           .finally(() => running.delete(sid));
         return NextResponse.json({ started: true, seeds });
       }
-      return NextResponse.json({ error: 'action 只能是 set / plan / run' }, { status: 400 });
+      return NextResponse.json({ error: 'action 只能是 set / clear / plan / run' }, { status: 400 });
     } catch (e) {
       return NextResponse.json({ error: e.message }, { status: 400 });
     }
