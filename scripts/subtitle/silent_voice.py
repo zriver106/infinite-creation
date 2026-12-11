@@ -22,7 +22,7 @@ VOCAL_DB = -45.0     # 分离出的人声响过这个才算有人声
 FRAME = int(SR * 0.05)
 MIN_VOICE = 10       # 一段里响着的帧数（0.5 秒）：点屏、敲击这类短促音效也会被分到人声里，不算
 # 只有语气声（笑、叹气、哼）不算说话，留着
-INTERJ = re.compile(r"^[啊呃嗯哦喔噢呵哈嘿嘻唉哎诶欸呀哇呜哼嘶噗咳呼唔\W_]*$")
+INTERJ = re.compile(r"^(?:[啊呃嗯哦喔噢呵哈嘿嘻唉哎诶欸呀哇呜哼嘶噗咳呼唔\W_]|\b(?:wo+w|o+h+|a+h+|u+h+|u+m+|h+m+|hu+h|ha+|he+y)\b)*$", re.I)
 
 
 def load_audio(p):

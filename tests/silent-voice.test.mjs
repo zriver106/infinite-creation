@@ -71,3 +71,41 @@ test('真 ffmpeg 换音轨：画面帧数和时长不变', async (t) => {
   const probe = (f) => String(execFileSync('ffprobe', ['-v', 'error', '-count_packets', '-select_streams', 'v', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', f])).trim();
   assert.equal(probe(r.inputs[0]), probe(v));
 });
+
+test('画面里本来就有人声的无台词镜不处理；手机聊天界面、写明不说话的不算', async () => {
+  const v = (visual) => sv.expectsVoice({ visual });
+  assert.equal(v('保安张开胳膊把人群往后推'), true);
+  assert.equal(v('程晓棠还在兴致勃勃地说聚会的事，声音被商场嘈杂盖住听不清'), true);
+  assert.equal(v('两桌食客低声聊天'), true);
+  assert.equal(v('手机聊天界面，聊天框里弹出一条消息'), false);
+  assert.equal(v('停在江澈愣住的脸上，一动不动，不说话'), false);
+  assert.equal(v('听着电话里的解释，她翻了个白眼，一声不吐'), false);
+  const root = path.join(tmp, 'crowd'); fs.mkdirSync(root, { recursive: true }); const f = path.join(root, 'a.mp4'); fs.writeFileSync(f, 'x');
+  const r = await sv.devoiceSilentShots({ projectId: 'x', chapter: 'c', shots: [{ idx: 5, visual: '人群往外退' }], inputs: [f], exportRel: 'e.mp4', deps: { cfg, projectDirAbs: root, run: async () => { throw new Error('不该跑'); } } });
+  assert.deepEqual(r.inputs, [f]); assert.equal(r.error, ''); assert.match(r.items[0].skipped, /本来就有人声/);
+});
+
+test('带承接段的镜：查的是剪掉开头 22 帧之后的音轨，承接段里上一镜的台词不算本镜人声', async (t) => {
+  try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); } catch { t.skip('没有 ffmpeg'); return; }
+  const { assemblyInputsFor } = await import('../lib/core/lead-in.js');
+  const root = path.join(tmp, 'lead'); fs.mkdirSync(root, { recursive: true }); const raw = path.join(root, 'raw.mp4');
+  // 前 22 帧有声（当作上一镜的台词），后面静音
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=s=64x64:r=24:d=3', '-f', 'lavfi', '-i', 'sine=d=3', '-af', "volume=0:enable='gte(t,0.9)'", '-pix_fmt', 'yuv420p', '-c:a', 'aac', raw]);
+  const loud = (f, d) => { const b = execFileSync('ffmpeg', ['-v', 'error', '-i', f, '-t', String(d), '-ac', '1', '-ar', '8000', '-f', 's16le', '-']); let m = 0; for (let i = 0; i + 1 < b.length; i += 2) m = Math.max(m, Math.abs(b.readInt16LE(i))); return m > 1500; };
+  assert.equal(loud(raw, 0.8), true);
+  const shots = [{ idx: 5, video_path: raw }];
+  const inputs = await assemblyInputsFor(shots, (p) => p, () => 22);
+  const seen = [];
+  const run = async (clips) => new Map(clips.map((c) => { seen.push(c.path); return [c.key, { voice: loud(c.path, 2), separated: true }]; }));
+  const r = await sv.devoiceSilentShots({ projectId: 'x', chapter: 'c', shots, inputs, exportRel: 'e.mp4', deps: { cfg, projectDirAbs: root, run } });
+  assert.notEqual(seen[0], raw); assert.equal(seen[0], inputs[0]); assert.equal(r.items[0].voice, false); assert.deepEqual(r.inputs, inputs);
+});
+
+test('三个合成入口都先剪承接段再去人声', () => {
+  for (const f of ['../lib/agent/tools.js', '../app/api/projects/[id]/export/route.js']) {
+    const s = fs.readFileSync(new URL(f, import.meta.url), 'utf8');
+    for (let i = s.indexOf('await devoiceSilentShots('); i >= 0; i = s.indexOf('await devoiceSilentShots(', i + 1)) {
+      const before = s.slice(Math.max(0, i - 6000), i); assert.ok(before.lastIndexOf('inputs = ') > 0 && /inputs = \(?await assemblyInputsFor\(/.test(before), f);
+    }
+  }
+});
