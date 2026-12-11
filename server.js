@@ -10,6 +10,7 @@ import { PROJECTS_DIR, ensureDirs, loadConfig, Workflows, DEFAULT_SPECS, logger,
 import { scanSkills } from './lib/agent/index.js';
 import { setBroadcaster, broadcast } from './lib/ws.js';
 import { startRestartRecovery, settleOrphanQueuedJobs, planAdoptionAtBoot, commitAdoption } from './lib/agent/restart-recovery.js';
+import { takeWindowJobs, resubmitWindowJobs } from './lib/agent/window-resubmit.js';
 import { startChapterGuardian } from './lib/agent/chapter-guardian.js';
 import { startScheduler } from './lib/core/scheduler.js';
 
@@ -46,6 +47,9 @@ if (adoption && adoption.entries && adoption.entries.length) {
     logger.error('重启恢复接管：记录失败', { error: e && e.message });
   }
 }
+// 上线窗口里的重启：还没开始的排队任务先取出来，启动收尾做完后按原参数重新排队
+let windowJobs = [];
+try { windowJobs = takeWindowJobs({ since: bootAt }); } catch (e) { logger.error('上线窗口：取排队任务失败', { error: e && e.message }); }
 // 孤儿排队任务（2026-11-17 第四轮）：启动前就排着队的任务，执行者随旧进程没了 → 落 cancelled（不重提、不删），
 // 免得出片守护一直判「项目忙」。只碰 queued，running 已由 startupCleanup 标 interrupted。IC_DISABLE_ORPHAN_SETTLE=1 可关闭（只用于排障）。
 if (process.env.IC_DISABLE_ORPHAN_SETTLE !== '1') {
@@ -80,6 +84,10 @@ if (process.env.IC_DISABLE_RESTART_RECOVERY !== '1') {
   } catch (e) {
     logger.error('重启恢复启动失败', { error: e && e.message });
   }
+}
+if (windowJobs.length) {
+  const r = resubmitWindowJobs(windowJobs, { onProgress: (patch) => broadcast(patch) });
+  logger.info('上线重启：重新排队 ' + r.filter((x) => !x.error).length + ' / ' + r.length + ' 个任务', { jobs: r });
 }
 // 续章守护（2026-11-17）：出片守护 + 分镜守护，每 60 秒检查勾了「自动生成下一章 / 下一章分镜」的项目，首轮在 60 秒后
 // （先让重启恢复接手被打断的任务）。IC_DISABLE_CHAPTER_GUARDIAN=1 只用于排障；常规开关是 config.generation.chapterGuardian。
