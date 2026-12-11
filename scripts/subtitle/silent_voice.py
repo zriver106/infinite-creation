@@ -1,6 +1,7 @@
 """无台词镜去人声（总导 12-10）：单镜识别出成句人声时，只把那几段的人声去掉，保留环境声，再识别一遍确认。
 
-用法：python silent_voice.py job.json   job = {"clips":[{"key","path","out"}],"model":<whisper .pt>,"language","demucs_lib","demucs_weight"}
+用法：python silent_voice.py job.json   job = {"clips":[{"key","path","out"}],"model":<whisper .pt>,"language","demucs_lib","demucs_weight",
+      "second":{"python","script","model","language"}}   second=第二个识别（second_asr.py），两个都听出成句的话才去；没有就一律不去
 输出：stdout 每镜一行 JSON {"key","voice",...}；有人声时把处理后的音轨写到 out（44.1k 双声道 wav）。只读原片，全程用 CPU。
 办法：demucs 分出人声再减掉；没有 demucs 时用同一镜没有人声的片段补环境底。
 """
@@ -9,6 +10,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import types
 import wave
 
@@ -22,7 +24,7 @@ VOCAL_DB = -45.0     # 分离出的人声响过这个才算有人声
 FRAME = int(SR * 0.05)
 MIN_VOICE = 10       # 一段里响着的帧数（0.5 秒）：点屏、敲击这类短促音效也会被分到人声里，不算
 # 只有语气声（笑、叹气、哼）不算说话，留着
-INTERJ = re.compile(r"^(?:[啊呃嗯哦喔噢呵哈嘿嘻唉哎诶欸呀哇呜哼嘶噗咳呼唔\W_]|\b(?:wo+w|o+h+|a+h+|u+h+|u+m+|h+m+|m{2,}|s*h{2,}|phew|hu+h|ha+|he+y)\b)*$", re.I)
+INTERJ = re.compile(r"^(?:[啊呃嗯哦喔噢呵哈嘿嘻唉哎诶欸呀哇呜哼嘶噗咳呼唔噓嘘\W_]|\b(?:wo+w|o+h+|a+h+|u+h+|u+m+|h+m+|m{2,}|s*h{2,}|phew|sigh|gasp|hu+h|ha+|he+y)\b)*$", re.I)
 
 
 # whisper 在非人声上常编出的话（和 audio-qa.js 的 WHISPER_HALLUCINATION 同类）
@@ -89,12 +91,7 @@ def merge(iv):
     return out
 
 
-def find_windows(segs, dur, vocals=None, pad=0.15):
-    """要去掉的时间窗（秒）。有分离结果：和识别出的话重叠的人声段；没有：识别段本身。"""
-    if vocals is None:
-        iv = [(s["start"], s["end"]) for s in segs]
-    else:
-        iv = [(a, b) for a, b in voice_runs(vocals) if any(min(b, s["end"]) - max(a, s["start"]) > 0.05 for s in segs)]
+def pad_windows(iv, dur, pad=0.15):
     return [[round(a, 2), round(b, 2)] for a, b in merge([(max(0.0, a - pad), min(dur, b + pad)) for a, b in iv])]
 
 
@@ -129,44 +126,108 @@ def ambience_bed(x, wins, need=0.6, xf=0.05):
     return bed[:, k:k + n]
 
 
+def drop_loops(segs):
+    """同一句话按固定间隔重复 3 次以上：whisper 在没有人声的地方打转编出来的，整串不要（第8章第5镜每 2 秒一句「我可以做的」）。"""
+    norm = lambda t: re.sub(r"\W+", "", t).lower()  # noqa: E731
+    out = []; i = 0
+    while i < len(segs):
+        j = i + 1; step = None
+        while j < len(segs) and norm(segs[j]["text"]) == norm(segs[i]["text"]):
+            d = segs[j]["start"] - segs[j - 1]["start"]
+            if step is not None and abs(d - step) > 0.15:
+                break
+            step = d; j += 1
+        if j - i < 3:
+            out += segs[i:j]
+        i = j
+    return out
+
+
+def cut(x, a, b, pad=0.15):
+    return x[:, max(0, int((a - pad) * SR)):int((b + pad) * SR)]
+
+
+def is_speech(segs):
+    return any(s["lp"] >= LP_MIN and not INTERJ.match(s["text"]) and not FAKE.search(s["text"]) for s in drop_loops(segs))
+
+
+def write_wav(p, y):
+    with wave.open(p, "wb") as h:
+        h.setnchannels(2); h.setsampwidth(2); h.setframerate(SR)
+        h.writeframes((np.clip(y.T, -1, 1) * 32767).astype("<i2").tobytes())
+
+
+def make_second(o):
+    """第二个识别：在它自己的 python 里跑。传几段声音，返回每段的识别结果。"""
+    if not (o and o.get("model") and os.path.isdir(o["model"])):
+        return None
+
+    def second(parts):
+        with tempfile.TemporaryDirectory(prefix="ic-second-") as d:
+            fs = [os.path.join(d, "%d.wav" % i) for i in range(len(parts))]
+            for f, y in zip(fs, parts):
+                write_wav(f, y)
+            env = {k: v for k, v in os.environ.items() if k not in ("PYTHONHOME", "PYTHONPATH", "VIRTUAL_ENV")}
+            r = subprocess.run([o["python"], o["script"], o["model"], o.get("language") or "zh"] + fs, capture_output=True, env=env, timeout=900)
+            if r.returncode:
+                raise RuntimeError("第二个识别没跑起来：" + r.stderr.decode("utf8", "ignore")[-200:])
+            got = {z["i"]: z["segments"] for z in map(json.loads, r.stdout.decode("utf8").splitlines())}
+            return [got[i] for i in range(len(parts))]
+    return second
+
+
 def confirm(v, wins, asr):
-    """只听分离出的人声再识别一次：是一句话才去；叹气、喘气、笑声留着。返回 (要去的窗, 有没有拿不准的)。"""
-    keep = []; unsure = False
+    """每段分离出的人声单独识别：是一句话才去；叹气、喘气、笑声留着。返回 (要去的窗, 听到的话, 有没有拿不准的)。"""
+    keep = []; heard = []; unsure = False
     for a, b in wins:
-        t = [s["text"] for s in asr(v[:, max(0, int((a - 0.15) * SR)):int((b + 0.15) * SR)]) if s["lp"] >= LP_MIN and not INTERJ.match(s["text"])]
-        if any(not FAKE.search(z) for z in t):
-            keep.append([a, b])
+        segs = drop_loops(asr(cut(v, a, b, 0)))
+        t = [s for s in segs if s["lp"] >= LP_MIN and not INTERJ.match(s["text"])]
+        if is_speech(segs):
+            keep.append([a, b]); heard += [{**s, "start": round(a + s["start"], 2), "end": round(min(b, a + s["end"]), 2)} for s in t]
         elif t:
             unsure = True
-    return keep, unsure
+    return keep, heard, unsure
 
 
-def process(x, asr, sep):
-    """返回 (报告, 处理后的音轨或 None)。asr(x) → [{start,end,text,lp}]，sep(x) → 人声或 None。"""
-    dur = x.shape[1] / SR
-    speech = lambda a: [s for s in asr(a) if s["lp"] >= LP_MIN and s["start"] < dur - 0.05 and not INTERJ.match(s["text"])]  # noqa: E731
+def process(x, asr, sep, second=None):
+    """返回 (报告, 处理后的音轨或 None)。asr(x) → [{start,end,text,lp}]，sep(x) → 人声或 None，second([x…]) → 每段的识别结果。
+
+    有人声分离：只认分离出的人声段，不看整镜识别——整镜识别会把叹气、音效编成话，也会让编的话盖住真人声。
+    """
+    dur = x.shape[1] / SR; unsure = False
     v = sep(x) if sep else None
-    if v is not None and not voice_runs(v):
-        return {"voice": False, "separated": True}, None
-    segs = speech(x); wins = find_windows(segs, dur, v) if segs else []
-    unsure = False
-    if v is not None and wins:
-        wins, unsure = confirm(v, wins, asr)
+    if v is not None:
+        wins, segs, unsure = confirm(v, pad_windows(voice_runs(v), dur), asr)
+    else:
+        segs = [s for s in drop_loops(asr(x)) if s["start"] < dur - 0.05 and is_speech([s])]
+        wins = pad_windows([(s["start"], s["end"]) for s in segs], dur)
     if not wins:
         return {"voice": False, "separated": v is not None, **({"unsure": True} if unsure else {})}, None
+    # 第二个识别也听出成句的话才去；只有一个听到、或第二个起不来，都留原音、写进报告
+    one = []; err = ""
+    try:
+        if second is None:
+            raise RuntimeError("第二个识别没装")
+        got = second([cut(v if v is not None else x, a, b, 0) for a, b in wins])
+        one = [{"at": w, "second": " ".join(s["text"] for s in t)} for w, t in zip(wins, got) if not is_speech(t)]
+        wins = [w for w, t in zip(wins, got) if is_speech(t)]
+    except Exception as e:  # noqa: BLE001
+        err = str(e)[-300:]; wins, one = [], [{"at": w} for w in wins]
+    if not wins:
+        return {"voice": False, "separated": v is not None, "unsure": True, "heard": segs, "one_model": one,
+                "note": err or "只有一个识别听到人声，保留原音", **({"retry": True} if err else {})}, None
     g = envelope(x.shape[1], wins)
-    rep = {"voice": True, "separated": v is not None, "heard": segs, "removed": wins}
+    rep = {"voice": True, "separated": v is not None, "heard": segs, "removed": wins, **({"one_model": one} if one else {})}
     if v is not None:
         rep["method"] = "demucs 分离人声"; y = x - v * g
+        v2 = sep(y); left = confirm(v2, pad_windows(voice_runs(v2), dur), asr)[1]   # 再分一次，看还剩不剩话
+        left = [s for s in left if any(min(b, s["end"]) > max(a, s["start"]) for a, b in wins)]
     else:
         bed = ambience_bed(x, wins)
         if bed is None:
             return {**rep, "method": "", "clean": False, "note": "没有人声分离，同一镜里也没有够长的环境声可补"}, None
         rep["method"] = "同镜环境声补底"; y = x * (1 - g) + bed * g
-    left = speech(y)
-    if v is not None and left:   # 再分一次：识别出的地方确实还有人声才算没去干净
-        v2 = sep(y); ok = confirm(v2, find_windows(left, dur, v2), asr)[0]
-        left = [s for s in left if any(min(b, s["end"]) > max(a, s["start"]) for a, b in ok)]
+        left = [s for s in drop_loops(asr(y)) if s["start"] < dur - 0.05 and is_speech([s])]
     rep["after"] = left; rep["clean"] = not left
     return rep, y
 
@@ -192,13 +253,12 @@ def main():
         r = model.transcribe(to16k(x), fp16=False, verbose=None, temperature=0.0, condition_on_previous_text=False, **kw)   # 固定温度：同一条片每次结果一样
         return [{"start": round(float(s["start"]), 2), "end": round(float(s["end"]), 2), "text": s["text"].strip(), "lp": round(float(s["avg_logprob"]), 2)} for s in r["segments"] if s["text"].strip()]
 
+    second = make_second(job.get("second"))
     for c in job["clips"]:
         try:
-            rep, y = process(load_audio(c["path"]), asr, sep)
+            rep, y = process(load_audio(c["path"]), asr, sep, second)
             if y is not None:
-                with wave.open(c["out"], "wb") as h:
-                    h.setnchannels(2); h.setsampwidth(2); h.setframerate(SR)
-                    h.writeframes((np.clip(y.T, -1, 1) * 32767).astype("<i2").tobytes())
+                write_wav(c["out"], y)
             if note:
                 rep["note"] = (rep.get("note", "") + " " + note).strip()
         except Exception as e:  # noqa: BLE001

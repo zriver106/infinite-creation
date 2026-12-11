@@ -115,22 +115,41 @@ test('拿不准是不是人声（识别成片尾套话）：不动音轨，也�
   assert.deepEqual(r.inputs, inputs); assert.equal(qa.block, true);
 });
 
-test('叹气、喘气不去：分离出的人声单独识别是一句话才去（第2章第15镜「长出一口气」被编成「我可以做的」）', (t) => {
-  const py = process.env.IC_SUBTITLE_PY || 'C:/tmp_infinite_creation/infinite-creation/data/subtitle/venv/Scripts/python.exe';
-  if (!fs.existsSync(py)) { t.skip('没有字幕环境'); return; }
+const PY = process.env.IC_SUBTITLE_PY || 'C:/tmp_infinite_creation/infinite-creation/data/subtitle/venv/Scripts/python.exe';
+/** 1–2 秒处有一段「人声」的 4 秒音轨；turbo / large-v3 听到的由 cases 给。返回 [voice, unsure, clean, 有没有出音轨, 有没有 one_model]。 */
+function runProcess(cases) {
   const code = `
 import sys, json, numpy as np
 sys.path.insert(0, sys.argv[1]); import silent_voice as s
 n = s.SR * 4; v = np.zeros((2, n), np.float32); v[:, s.SR:2 * s.SR] = 0.2 * np.sin(np.arange(s.SR) * 0.06); amb = np.full((2, n), 1e-4, np.float32)
-def sep(x): return x - amb if np.abs(x - amb).max() > 0.05 else np.zeros_like(x)
-def go(iso, mix='我可以做的'):
-    def asr(x):
-        loud = np.abs(x).max() > 0.05
-        if x.shape[1] < n: return [{"start": 0, "end": 1, "text": iso, "lp": -0.8}] if loud else []
-        return [{"start": 0, "end": 4, "text": mix, "lp": -1.1}]
-    r, y = s.process(v + amb, asr, sep); return [r["voice"], r.get("unsure", False), r.get("clean"), y is not None]
-print(json.dumps([go(z) for z in ('呼', ' Oh.', '字幕志愿者 杨茜茜', ' Thank you.', '仇著慶不是嗎?')]))
+sep = lambda x: x - amb if np.abs(x - amb).max() > 0.05 else np.zeros_like(x)
+seg = lambda t: [{"start": i * 2, "end": i * 2 + 2, "text": z, "lp": -0.48} for i, z in enumerate(t)]
+out = []
+for a, b in json.loads(sys.argv[2]):
+    sec = None if b is None else (lambda parts: [seg(b) for _ in parts])
+    if b == ['ERR']:
+        def sec(parts): raise RuntimeError('起不来')
+    r, y = s.process(v + amb, lambda x: seg(a), sep, sec)
+    out.append([r["voice"], r.get("unsure", False), r.get("clean"), y is not None, bool(r.get("one_model"))])
+print(json.dumps(out))
 `;
-  const out = JSON.parse(String(execFileSync(py, ['-c', code, path.resolve('scripts/subtitle')])));
-  assert.deepEqual(out, [[false, false, null, false], [false, false, null, false], [false, true, null, false], [false, true, null, false], [true, false, true, true]]);
+  return JSON.parse(String(execFileSync(PY, ['-c', code, path.resolve('scripts/subtitle'), JSON.stringify(cases)])));
+}
+
+test('真人声两个模型都听出一句话 → 去掉（第2章第7镜）', (t) => {
+  if (!fs.existsSync(PY)) { t.skip('没有字幕环境'); return; }
+  assert.deepEqual(runProcess([[['仇著慶不是嗎?'], ['丑者庆不是吗']]]), [[true, false, true, true, false]]);
+});
+
+test('叹气、喘气、片尾套话、固定间隔重复的编造 → 不去（第2章第15镜、第8章第5镜）', (t) => {
+  if (!fs.existsSync(PY)) { t.skip('没有字幕环境'); return; }
+  const keep = [false, false, null, false, false]; const unsure = [false, true, null, false, false];
+  const r = runProcess([[['呼'], ['呼']], [['Shh.'], []], [['字幕志愿者 杨茜茜'], ['谢谢观看']], [Array(6).fill('我可以做的'), Array(6).fill('我可以做的')]]);
+  assert.deepEqual(r, [keep, keep, unsure, keep]);
+});
+
+test('只有一个模型听出话、第二个没装或起不来 → 保留原音，记拿不准、写进报告', (t) => {
+  if (!fs.existsSync(PY)) { t.skip('没有字幕环境'); return; }
+  const one = [false, true, null, false, true];
+  assert.deepEqual(runProcess([[['我去找你'], []], [['我去找你'], ['呼']], [['我去找你'], Array(3).fill('我可以做的')], [['我去找你'], null], [['我去找你'], ['ERR']]]), [one, one, one, one, one]);
 });

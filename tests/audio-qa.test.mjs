@@ -109,3 +109,20 @@ test('分镜外人声单镜复核不动缺句、重复', async () => {
   const r = await verifyExtraByClips(cmp, clipTimeline([{ idx: 1, duration: 10 }]), async () => [], []);
   assert.deepEqual([r.missing, r.dup, r.reasons, r.block], [cmp.missing, cmp.dup, ['重复 1 句'], true]);
 });
+
+test('分镜外人声单镜复核：固定间隔重复的编造不算；第二个识别也听到才拦，起不来照旧拦', async () => {
+  const { verifyExtraByClips, dropLoops } = await import('../lib/core/audio-qa.js');
+  const loop = Array.from({ length: 6 }, (_, i) => ({ start: i * 2, end: i * 2 + 2, text: '我可以做的' }));
+  assert.equal(dropLoops(loop).length, 0);
+  assert.equal(dropLoops(loop.slice(0, 2)).length, 2, '只重复两次的可能是真喊');
+  assert.equal(dropLoops([{ start: 0, text: '快走' }, { start: 1, text: '快走' }, { start: 3, text: '快走' }]).length, 3, '间隔不固定的留着');
+  const cmp = { extra: [{ start: 0, end: 4, text: '我去找你啊' }], extraSec: 4, reasons: ['分镜外的人声 4.0 秒'], block: true, missing: [], dup: [] };
+  const rows = [{ idx: 1, start: 0, end: 12, lead: 0 }]; const one = [{ start: 0, end: 4, text: '我去找你啊' }];
+  const run = (clip, second) => verifyExtraByClips(cmp, rows, async () => clip, [], second ? { second } : {});
+  assert.equal((await run(loop)).block, false);
+  assert.equal((await run(one)).block, true);
+  assert.equal((await run(one, async () => one)).block, true);
+  const r = await run(one, async () => loop); assert.equal(r.block, false); assert.match(r.sfx_suspect[0].note, /只有一个识别/);
+  assert.equal((await run(one, async () => { throw new Error('起不来'); })).block, true);
+});
+
