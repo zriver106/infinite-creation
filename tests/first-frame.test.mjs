@@ -19,6 +19,7 @@ const origFetch = globalThis.fetch;
 globalThis.fetch = async (url, init = {}) => {
   const href = String(url && url.href ? url.href : url);
   if (/:8188|:8189/.test(href)) throw new Error('fetch 守卫拦截了 8188/8189 请求：' + href);
+  if (href.endsWith('/queue')) return new Response(JSON.stringify({ queue_running: [], queue_pending: [] }), { status: 200, headers: { 'content-type': 'application/json' } });   // ComfyUI 在
   if (href.includes('/upload/')) {
     const name = 'up_' + uploads.length + '.png';
     uploads.push(name);

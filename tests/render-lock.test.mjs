@@ -57,6 +57,7 @@ function mockComfy() {
   let open;
   let gate = new Promise((r) => { open = r; });
   globalThis.fetch = async (url) => {
+    if (String(url).endsWith('/queue')) return new Response(JSON.stringify({ queue_running: [], queue_pending: [] }), { status: 200, headers: { 'content-type': 'application/json' } });   // ComfyUI 在
     if (String(url).includes('/upload/')) return new Response(JSON.stringify({ name: 'x.png', subfolder: '', type: 'input' }), { status: 200, headers: { 'content-type': 'application/json' } });
     submitted.push(String(url));
     await gate;

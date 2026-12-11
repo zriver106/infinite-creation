@@ -185,16 +185,17 @@ test('出错不抛：映射表坏行照样跑，返回结果', () => {
   assert.ok(r && !r.error && r.summary);
 });
 
-test('generate_chapter_videos：在 prepare/上传参考图之前换图（ComfyUI 不通也已换完）', async () => {
-  // 第16章 G11 加一条映射；prepare 会因 ComfyUI 不通失败，但换图必须已经发生
+test('generate_chapter_videos：在 prepare/上传参考图之前换图（ComfyUI 没启动、正在等的时候也已换完）', async () => {
+  // 第16章 G11 加一条映射；ComfyUI 不通会停在「等 ComfyUI 启动」，换图必须已经发生
   mapCsv([{ target_id: A.G11.id, target_name: '别章场景', category: 'scene', final_asset_id: A.F1.id, final_pid: 'S900', basis: '工具接入测试' }]);
-  const ctx = tools.createToolRuntime({ projectId: pid, chapter: '第16章', onProgress: () => {}, isAborted: () => false });
+  const ctx = tools.createToolRuntime({ projectId: pid, chapter: '第16章', onProgress: () => {}, isAborted: () => phases.includes('等 ComfyUI 启动') });
   const phases = []; const rep = ctx.report; ctx.report = (p) => { phases.push(p.phase); try { rep && rep(p); } catch { /* noop */ } };
   let out = null; let err = null;
   try { out = await tools.runTool(ctx, 'generate_chapter_videos', { chapter: '第16章' }); } catch (e) { err = e; }
   const a = core.Assets.get(A.G11.id);
   assert.equal(a.source, 'uploaded', '开渲前已换图（' + (err ? err.message : out) + '）');
   assert.ok(phases.includes('开渲前资产检查'));
+  assert.equal(phases.at(-1), '等 ComfyUI 启动'); assert.equal(err, null, '等着，不算失败');
 });
 
 test('起出片任务（startCreateJob，非 renderDisabled）：只列清单写进 checkpoint，不换图；只拆分镜任务不查', async () => {

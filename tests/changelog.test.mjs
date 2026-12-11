@@ -647,6 +647,7 @@ test('停止：当前分镜复位为待生成，不再留在「失败」', async
   // 参考图能上传，但提交任务时 ComfyUI 不可达：让失败发生在「渲染的 try 内」（不起真进程）
   const origFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
+    if (String(url).endsWith('/queue')) return new Response(JSON.stringify({ queue_running: [], queue_pending: [] }), { status: 200 });   // ComfyUI 在，别停在「等 ComfyUI 启动」
     if (String(url).includes('/upload/')) return new Response(JSON.stringify({ name: 'x.png', subfolder: '', type: 'input' }), { status: 200, headers: { 'content-type': 'application/json' } });
     throw new Error('模拟 ComfyUI 不可达');
   };
@@ -699,6 +700,7 @@ test('依赖调度：引用资产未完成的镜头被暂缓，已就绪的镜�
   const origFetch = globalThis.fetch;
   const submitted = [];
   globalThis.fetch = async (url) => {
+    if (String(url).endsWith('/queue')) return new Response(JSON.stringify({ queue_running: [], queue_pending: [] }), { status: 200 });   // ComfyUI 在，别停在「等 ComfyUI 启动」
     if (String(url).includes('/upload/')) {
       return new Response(JSON.stringify({ name: 'x.png', subfolder: '', type: 'input' }), { status: 200, headers: { 'content-type': 'application/json' } });
     }

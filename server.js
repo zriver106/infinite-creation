@@ -10,7 +10,8 @@ import { PROJECTS_DIR, ensureDirs, loadConfig, Workflows, DEFAULT_SPECS, logger,
 import { scanSkills } from './lib/agent/index.js';
 import { setBroadcaster, broadcast } from './lib/ws.js';
 import { startRestartRecovery, settleOrphanQueuedJobs, planAdoptionAtBoot, commitAdoption } from './lib/agent/restart-recovery.js';
-import { takeWindowJobs, resubmitWindowJobs } from './lib/agent/window-resubmit.js';
+import { takeWindowJobs, takeQueuedJobs, resubmitWindowJobs } from './lib/agent/window-resubmit.js';
+import { rebootResumeOn, snapshotInterrupted, resumeAfterReboot } from './lib/agent/reboot-resume.js';
 import { startChapterGuardian } from './lib/agent/chapter-guardian.js';
 import { startScheduler } from './lib/core/scheduler.js';
 
@@ -38,6 +39,10 @@ if (process.env.IC_DISABLE_RESTART_RECOVERY !== '1') {
     adoption = null;
   }
 }
+// 意外重启自动接着出：清理会把「正在跑 / 出到一半」抹掉，先记下来
+const rebootResume = rebootResumeOn();
+let interrupted = [];
+if (rebootResume) { try { interrupted = snapshotInterrupted(); } catch (e) { logger.error('重启续接：记录中断任务失败', { error: e && e.message }); } }
 startupCleanup({ adopt: adoption ? adoption.adopt : [] });
 if (adoption && adoption.entries && adoption.entries.length) {
   try {
@@ -48,8 +53,12 @@ if (adoption && adoption.entries && adoption.entries.length) {
   }
 }
 // 上线窗口里的重启：还没开始的排队任务先取出来，启动收尾做完后按原参数重新排队
-let windowJobs = [];
+let windowJobs = []; let queuedJobs = [];
 try { windowJobs = takeWindowJobs({ since: bootAt }); } catch (e) { logger.error('上线窗口：取排队任务失败', { error: e && e.message }); }
+// 没开窗口的重启（断电、系统更新、进程崩了）：线上后端同样取出来，等中断的任务续上以后按原顺序排在后面
+if (rebootResume && !windowJobs.length) {
+  try { queuedJobs = takeQueuedJobs({ since: bootAt, reason: '后端重启：本任务还没开始，按原参数重新排队', source: 'reboot-resume' }); } catch (e) { logger.error('重启续接：取排队任务失败', { error: e && e.message }); }
+}
 // 孤儿排队任务（2026-11-17 第四轮）：启动前就排着队的任务，执行者随旧进程没了 → 落 cancelled（不重提、不删），
 // 免得出片守护一直判「项目忙」。只碰 queued，running 已由 startupCleanup 标 interrupted。IC_DISABLE_ORPHAN_SETTLE=1 可关闭（只用于排障）。
 if (process.env.IC_DISABLE_ORPHAN_SETTLE !== '1') {
@@ -78,12 +87,17 @@ const skills = scanSkills();
 logger.info('启动：注册工作流 ' + DEFAULT_SPECS.length + ' 个，技能 ' + skills.length + ' 个');
 // 本次启动被打断的出片任务：Agent 进程还在就等它结束；已出片 → 记完成 + 交付 + 自动续章；没出完 → 等同本章「继续」。
 // IC_DISABLE_RESTART_RECOVERY=1 可关闭（只用于排障）。
+let recovery = [];
 if (process.env.IC_DISABLE_RESTART_RECOVERY !== '1') {
   try {
-    startRestartRecovery({ since: bootAt - 1000, onProgress: (patch) => broadcast(patch) });
+    recovery = startRestartRecovery({ since: bootAt - 1000, onProgress: (patch) => broadcast(patch) });
   } catch (e) {
     logger.error('重启恢复启动失败', { error: e && e.message });
   }
+}
+if (rebootResume && (interrupted.length || queuedJobs.length)) {
+  resumeAfterReboot({ interrupted, queued: queuedJobs, recovery, onProgress: (patch) => broadcast(patch) })
+    .catch((e) => logger.error('重启续接出错', { error: e && e.message }));
 }
 if (windowJobs.length) {
   const r = resubmitWindowJobs(windowJobs, { onProgress: (patch) => broadcast(patch) });

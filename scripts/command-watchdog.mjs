@@ -436,6 +436,12 @@ async function round() {
     const v = (!TEST || ENV.CMD_SECRET_DIR) ? claudeRouteView() : { mode: 'n/a' };
     if (v.mode === 'paused') backlogFound.push({ key: 'claude_api_paused', level: 'ERROR', check: 1, title: 'Claude API ' + (v.kind || '额度不足') + '：Claude 任务已暂停', text: v.reason + '。充值后 10 分钟内自动试探恢复；要切本机登录在设置页打开「API 出问题时自动切本机」。', sig: 'claude_api_paused:' + (v.kind || '') });
   } catch { /* 读不到不影响其它检查 */ }
+  // 服务保活（command-services.mjs）停手的：4610 / 4620 / 4710 拉不起来，或进程在但端口不通
+  try {
+    for (const [port, s] of Object.entries(JSON.parse(fs.readFileSync(path.join(WD, 'services_state.json'), 'utf8')))) {
+      if (s && s.alarm) backlogFound.push({ key: 'service_down:' + port, level: 'ERROR', check: 1, title: port + ' ' + (s.name || '') + ' 没起来', text: s.alarm, sig: 'service_down:' + port + ':' + s.alarm });
+    }
+  } catch { /* 还没有状态文件 */ }
   if (deploying && (bl.projects || []).length) backlogFound.push({ key: 'deploying', level: 'INFO', check: 1, title: '部署中：空转计时暂停', text: '上线窗口要求各会话停手，GPU 空着属正常；上线完成后 ' + (bl.afterDeployMin || 10) + ' 分钟还没恢复出片就告警。', sig: 'deploying' });
   // 配了积压检查，旧的「GPU 空闲」告警就并进新告警，不再单报
   const found = [...backlogFound, ...L.evaluate({ now, cfg, gpu, gpuEmptySinceMs: state.gpuEmptySince, idle: { sinceMs: state.idleSince, lastRender: lastIcRender(now) }, extPatches, voidChains: voids, chains: views, allChains: [...byName.values()], procs, sessions, deadlines, gateFlag, queueChapters }).filter((x) => !((bl.projects || []).length && x.key === 'gpu_idle'))];
