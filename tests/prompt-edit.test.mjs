@@ -18,6 +18,10 @@ const { promptEditDiff, promptVersions } = await import('../lib/core/prompt-edit
 const core = await import('../lib/core/index.js');
 
 const OLD = '__MINIMAX_H3_REF_1__ is Lin Yuan, a man: white T-shirt, small white sneakers. He stands at screen-left, facing the door. Other guests in casual clothes sit behind.\n0-3s: He says <d>走吧。我们回家。</d>';
+const p = core.Projects.create({ name: 'pe' }); const ch = (core.Chapters.list(p.id)[0] || core.Chapters.create(p.id, { title: '第1章' }));
+const s = core.Shots.create(p.id, { chapter: ch.title, idx: 1, visual: 'x', duration: 5, mode: 'text' });
+const hist = await import('../app/api/projects/[id]/shots/[sid]/prompt-history/route.js');
+
 test('只改点到的句子：不报少东西', () => {
   const d = promptEditDiff(OLD, OLD.replace('Other guests in casual clothes sit behind.', 'Behind sit a man in a pale yellow shirt and a woman in a wine-red top.'), '背景客人写具体衣着');
   assert.equal(d.changed.length, 1); assert.deepEqual(d.lost, []); assert.equal(d.dialogueChanged, false);
@@ -31,10 +35,6 @@ test('顺手丢了鞋、朝向、台词：列出来；修改要求点名要去�
   assert.match(l, /台词/); assert.match(l, /sneakers/); assert.match(l, /screen-left/);
   assert.deepEqual(promptEditDiff(OLD, OLD.replace(', small white sneakers', ''), '去掉 sneakers').lost, []);
 });
-
-const p = core.Projects.create({ name: 'pe' }); const ch = (core.Chapters.list(p.id)[0] || core.Chapters.create(p.id, { title: '第1章' }));
-const s = core.Shots.create(p.id, { chapter: ch.title, idx: 1, visual: 'x', duration: 5, mode: 'text' });
-const hist = await import('../app/api/projects/[id]/shots/[sid]/prompt-history/route.js');
 
 test('历史稿：每次改都有一稿，恢复后也记一稿；重复写同样的不算新稿', async () => {
   core.withWriteContext('agent:save_shot_video_prompt', () => core.Shots.update(s.id, { video_prompt: 'A one. He walks.' }));
