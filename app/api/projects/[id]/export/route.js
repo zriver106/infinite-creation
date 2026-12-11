@@ -72,6 +72,7 @@ export async function POST(req, { params }) {
     try { leadStale = staleLeadInsOf(id, done); } catch { /* 提醒失败不影响导出 */ }
     // 记成一条任务，使其出现在任务列表（识别 + ffmpeg 拼接都可能耗时数分钟）
     logSubmitRequest(req, { route: 'POST /api/projects/:id/export', projectId: id, chapter });
+    let delivery = null;
     await runInlineJob(
       { projectId: id, type: 'export', checkpoint: { subject: chapter || '' }, onProgress: (p) => broadcast(p) },
       async (emit) => {
@@ -111,17 +112,16 @@ export async function POST(req, { params }) {
           emit({ phase: '裁边', detail: path.basename(rel) + '：' + f.note });
         }
         if (gateReportRel) fs.writeFileSync(resolveProjectPath(id, gateReportRel), JSON.stringify(assembleGateReport({ chapter, exportPath: outRel, warnings: gateRes.warnings, pendingChapters: gateRes.pendingChapters }), null, 1), 'utf8');
+        // 交付放在导出任务里面（12-11 第 24 章：任务先记完成、交付还在跑，换版重启把交付打断了）。交付目录（与 hAssembleVideo 同一个函数）：只在按章导出时、且项目启用了交付才复制；失败只报错不拦
+        if (chapter) {
+          const d = await deliverChapterExport({ projectId: id, chapterTitle: chapter, exportRel: outRel, source: 'export-route' });
+          if (d.status !== 'skipped') {
+            delivery = { status: d.status, ep: d.ep, error: d.error || '' };
+            if (d.status === 'failed') broadcast({ projectId: id, type: 'export', phase: '交付失败', detail: 'EP' + (d.ep == null ? '?' : d.ep) + '：' + (d.error || '未知错误') });
+          }
+        }
       },
     );
-    // 交付目录（与 hAssembleVideo 同一个函数）：只在按章导出时、且项目启用了交付才复制；失败只报错不拦
-    let delivery = null;
-    if (chapter) {
-      const d = await deliverChapterExport({ projectId: id, chapterTitle: chapter, exportRel: outRel, source: 'export-route' });
-      if (d.status !== 'skipped') {
-        delivery = { status: d.status, ep: d.ep, error: d.error || '' };
-        if (d.status === 'failed') broadcast({ projectId: id, type: 'export', phase: '交付失败', detail: 'EP' + (d.ep == null ? '?' : d.ep) + '：' + (d.error || '未知错误') });
-      }
-    }
     // 插帧：另起任务排在出片后面（不等），插完换回原文件并重新交付主成片；返回里写明「插帧已排队」
     let interpQueued = false;
     if (exportNeedsInterp(id)) { startExportInterp(id, { chapter, rels: [outRel, subtitles ? nosubRel : ''], onProgress: (x) => broadcast(x) }); interpQueued = true; }
