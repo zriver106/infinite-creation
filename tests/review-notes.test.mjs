@@ -111,3 +111,13 @@ test('改画面的镜：插入镜，和写成「屏幕特写插入」却没标�
   assert.equal(RF.needsVisual({ mode: 'ui_insert', visual: '插入：16:00。' }), true);
   assert.equal(RF.needsVisual({ visual: '近景，他低头看手机屏幕，插入一句心声' }), false);
 });
+
+test('审片重出自己起的写稿不被自己挡住：activeJobOfChapter 可忽略指定任务', async () => {
+  const core = await import('../lib/core/index.js');
+  const JR = await import('../lib/agent/job-runner.js');
+  const p = core.Projects.create({ name: '忙判定', auto_script: false });
+  const j = core.Jobs.create({ projectId: p.id, type: 'review-fix', checkpoint: { subject: '第5章', chapter: '第5章' } });
+  core.Jobs.update(j.id, { status: 'running' });
+  assert.ok(JR.activeJobOfChapter(p.id, '第5章'));
+  assert.equal(JR.activeJobOfChapter(p.id, '第5章', { ignore: j.id }), undefined);
+});
