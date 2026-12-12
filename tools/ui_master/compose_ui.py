@@ -19,7 +19,7 @@ from textbreak_zh import break_lines  # noqa: E402
 
 W, H = 1920, 1080
 FONT_CANDIDATES = [r'C:\Windows\Fonts\msyhbd.ttc', r'C:\Windows\Fonts\msyh.ttc', r'C:\Windows\Fonts\simhei.ttf', r'C:\Windows\Fonts\NotoSansSC-VF.ttf']
-KINDS = ('title', 'computer', 'app', 'phone', 'panel', 'paper', 'lock', 'call', 'list')
+KINDS = ('title', 'computer', 'app', 'phone', 'panel', 'paper', 'lock', 'call', 'list', 'memo')
 BUTTON_RE = re.compile(r'^(添加|确认|确定|支付|付款|发送|登录|关注|同意|接受|立即|提交|取消|重试|下一步|完成)')
 NUM_RE = re.compile(r'[0-9０-９]|[零〇一二两三四五六七八九十百千万亿]{2,}')
 FAIL_RE = re.compile(r'失败|错误|连接|加载|网络')
@@ -362,6 +362,34 @@ def listpage(lines, out):
     img.save(out)
 
 
+def memo(lines, out):
+    """手机备忘录：浅暖色页面，顶栏只有返回箭头；上面几条已有的条目画成无字占位条，必见的字是最新的一条，
+    左对齐深色大字，下面接一根光标。不写 App 名、不写日期（12-12 30-21 备忘录被画成通知卡）。"""
+    img = canvas()
+    sx0, sy0, sx1, sy1 = phone_body(img, (252, 250, 243), (246, 243, 233))
+    d = ImageDraw.Draw(img)
+    status_icons(d, sx0, sy0, sx1, (40, 40, 44, 255))
+    amber = (232, 170, 30, 255)
+    d.line([(sx0 + 40, sy0 + 110), (sx0 + 58, sy0 + 92)], fill=amber, width=6)
+    d.line([(sx0 + 40, sy0 + 110), (sx0 + 58, sy0 + 128)], fill=amber, width=6)
+    x0, x1 = sx0 + 44, sx1 - 44
+    y = sy0 + 180
+    for wfrac in (0.62, 0.48):
+        d.rounded_rectangle([x0, y, x0 + int((x1 - x0) * wfrac), y + 30], radius=8, fill=(224, 220, 208, 255))
+        y += 62
+        d.line([(x0, y), (x1, y)], fill=(232, 228, 216, 255), width=2)
+        y += 30
+    y += 10
+    size, rows = rows_in_box(d, lines, x1 - x0, (sy1 - y) - 120, 64, 30, 1.4)
+    f = font(size)
+    for r in rows:
+        b = d.textbbox((0, 0), r, font=f)
+        d.text((x0 - b[0], y - b[1]), r, font=f, fill=(28, 28, 30, 255))
+        y += int(size * 1.4)
+    d.rectangle([x0, y - int(size * 0.2), x0 + 4, y + int(size * 0.9)], fill=amber)
+    img.save(out)
+
+
 def paper(lines, out):
     img = canvas()
     bx0, by0, bx1, by1 = 360, 90, W - 360, H - 90
@@ -429,7 +457,7 @@ if __name__ == '__main__':
     if kind not in KINDS:
         sys.exit('kind 只能是 ' + ' / '.join(KINDS))
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    {'title': title, 'computer': computer, 'app': app, 'phone': phone, 'panel': panel, 'paper': paper, 'lock': lock, 'call': call, 'list': listpage}[kind](lines, out)
+    {'title': title, 'computer': computer, 'app': app, 'phone': phone, 'panel': panel, 'paper': paper, 'lock': lock, 'call': call, 'list': listpage, 'memo': memo}[kind](lines, out)
     import json
     with open(out + '.rows.json', 'w', encoding='utf-8') as fh:
         json.dump([{'line': ln, 'rows': LAST_ROWS.get(ln, [ln])} for ln in lines], fh, ensure_ascii=False)
