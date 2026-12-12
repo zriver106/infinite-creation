@@ -83,6 +83,7 @@ def _project_file(pid, rel):
 
 def _narrative_shots(conn, pid, chapter):
     sql = ('SELECT s.idx, s.chapter, s.dialogue, s.narration, s.video_prompt_used, s.video_prompt, s.video_path, s.duration, '
+           's.visual, s.sub_shots, '
            # 选中候选开头剪掉的帧数 = 承接帧 + 人工标的片头帧（口径同 lib/core/db.js leadInOfShot，导出合并前剪的就是这个数）
            '(SELECT COALESCE(v.lead_in_frames,0) + COALESCE(v.trim_head_frames,0) FROM shot_videos v WHERE v.shot_id = s.id AND v.video_path = s.video_path ORDER BY v.selected DESC LIMIT 1) '
            'FROM shots s WHERE s.project_id = ? AND s.video_path IS NOT NULL AND s.video_path != \'\' AND s.status = \'done\' '
@@ -97,7 +98,7 @@ def _narrative_shots(conn, pid, chapter):
             continue
         out.append({'idx': r[0], 'chapter': r[1], 'dialogue': r[2] or '', 'narration': r[3] or '',
                     'prompt': r[4] or r[5] or '', 'path': ab, 'db_duration': float(r[7] or 0),
-                    'cut_head_frames': int(r[8] or 0)})
+                    'cut_head_frames': int(r[10] or 0), 'voice_text': (r[8] or '') + '\n' + (r[9] or '')})
     return out
 
 
@@ -270,13 +271,36 @@ def _strip_speaker_prefix(line):
     return _SPEAKER_PREFIX.sub('', (line or '').strip()).strip()
 
 
+# 字幕写成片实念的字（总导 12-11：「我去」字幕打成「我cy」）：口径同 lib/core/subtitle-text.js spokenTextOf——
+# 先按画面里「配音：「X」读作「Y」」换，没写读作的旧写法用内置对照兜底。
+_SUB_RE = re.compile(r'「([^」]+)」\s*读作\s*「([^」]+)」')
+SLANG_SPOKEN = [('我cy', '我去'), ('卧c', '我去')]
+
+
+def spoken_text(line, voice_text=''):
+    t = line or ''
+    for vl in str(voice_text or '').splitlines():
+        if '配音' not in vl:
+            continue
+        for a, b in _SUB_RE.findall(vl):
+            if a in t:
+                t = t.replace(a, b)
+            else:
+                a2, b2 = a.rstrip('！!。，,？?'), b.rstrip('！!。，,？?')
+                if a2 and a2 in t:
+                    t = t.replace(a2, b2)
+    for a, b in SLANG_SPOKEN:
+        t = t.replace(a, b)
+    return t
+
+
 def shot_lines(shot):
     """镜头字幕文本取 ic.db shots.dialogue（去说话人前缀）；dialogue 为空、只有旁白的镜取 narration（11-28：R-004 允许每场 ≤1 句旁白，
     只有旁白的镜不再整章拦下）。不从 <d>、sub_shots、ASR 或其他字段取。"""
     lines = []
     src = str(shot.get('dialogue') or '').strip() or str(shot.get('narration') or '')
     for l in src.splitlines():
-        l = _strip_speaker_prefix(l)
+        l = spoken_text(_strip_speaker_prefix(l), shot.get('voice_text', ''))
         if l:
             lines.append(l)
     return lines
