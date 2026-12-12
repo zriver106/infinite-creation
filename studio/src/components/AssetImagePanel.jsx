@@ -25,6 +25,7 @@ const STATUS = {
   return_queued: ['排队退回（重审没过）', 'info'],
   put_failed: ['参考图没传上（没派，稍后重试）', 'danger'],
   passed: ['已通过', 'success'],
+  dropped: ['已关单（无镜引用）', 'info'],
 };
 const ALERT = new Set(['unconfirmed', 'stale_warn', 'stale', 'review_failed', 'needs_human', 'put_failed']);
 const UI_KINDS = [['title', '字卡'], ['computer', '电脑屏幕'], ['app', '手机App页'], ['phone', '手机通知'], ['panel', '光幕']];
@@ -187,7 +188,7 @@ export default function AssetImagePanel({ projectId, canGenerate = true }) {
                     </select>
                   ) : <span className="text-[var(--fg-4)]">—</span>}</td>
                   <td className="p-1.5 align-top">{r.last_verdict || r.round ? <Button variant="ghost" size="sm" onClick={() => openDetail(r)}>{r.last_verdict === 'pass' ? '审过' : r.last_verdict === 'return' ? '退回' : '看记录'}</Button> : <span className="text-[var(--fg-4)]">—</span>}</td>
-                  <td className="p-1.5 align-top"><div className="flex flex-wrap gap-1">{canGenerate && ['needs_human', 'review_failed', 'stale'].includes(r.status) ? <Button variant="ghost" size="sm" disabled={!!busy} onClick={() => setApv({ row: r, reason: '' })}>人工审过</Button> : null}{canGenerate && ['sent', 'unconfirmed', 'stale_warn', 'stale', 'return_queued'].includes(r.status) ? <Button variant="ghost" size="sm" disabled={!!busy} onClick={() => setCxl({ row: r, reason: '' })}>撤回</Button> : null}{canGenerate && !r.child && r.has_image && !['sent', 'reviewing', 'next_step', 'return_queued', 'unconfirmed', 'stale_warn'].includes(r.status) ? <Button variant="ghost" size="sm" disabled={!!busy} onClick={() => setRr({ ids: [r.asset_id], name: r.name, ret: false })}>重审</Button> : null}{canGenerate ? <Button variant="ghost" size="sm" disabled={!!busy} onClick={() => setRet({ row: r, note: '', step: r.child ? r.step : '' })}>人工退回</Button> : null}</div></td>
+                  <td className="p-1.5 align-top"><div className="flex flex-wrap gap-1">{canGenerate && ['needs_human', 'review_failed', 'stale'].includes(r.status) ? <Button variant="ghost" size="sm" disabled={!!busy} onClick={() => setApv({ row: r, reason: '' })}>人工审过</Button> : null}{canGenerate && ['sent', 'unconfirmed', 'stale_warn', 'stale', 'return_queued'].includes(r.status) ? <Button variant="ghost" size="sm" disabled={!!busy} onClick={() => setCxl({ row: r, reason: '' })}>撤回</Button> : null}{canGenerate && !r.child && r.has_image && !['sent', 'reviewing', 'next_step', 'return_queued', 'unconfirmed', 'stale_warn'].includes(r.status) ? <Button variant="ghost" size="sm" disabled={!!busy} onClick={() => setRr({ ids: [r.asset_id], name: r.name, ret: false })}>重审</Button> : null}{canGenerate ? <Button variant="ghost" size="sm" disabled={!!busy} onClick={() => setRet({ row: r, note: '', step: r.child ? r.step : '' })}>人工退回</Button> : null}{canGenerate && !r.child && ['needs_human', 'review_failed', 'stale'].includes(r.status) ? <Button variant="ghost" size="sm" disabled={!!busy} title="没有现役镜在用这张图时关掉这一行（有镜在用会列出镜号）" onClick={() => { const v = window.prompt('关单原因（没有现役镜在用才能关）', '没有现役镜引用'); if (v) post({ action: 'drop_unused', asset_id: r.asset_id, reason: v }, '已关单：' + r.name); }}>关单</Button> : null}</div></td>
                 </tr>
               );
             })}

@@ -12,6 +12,7 @@
 // POST { action: 'return', asset_id, note, step? } → 人工退回：在原线程出 rN+1（step 是 A/B/C/D 或空）
 // POST { action: 'set_d', asset_id, from_asset_id } → 人工指定 D：取同地点那张已定稿 _MV 的 D 格，A/B/C 都审过就拼板写回
 // POST { action: 'manual_done', asset_id, reason } → 人工结单：图已人工做好、经 assets/upload 入库，这一行结掉（在途的先 cancel）
+// POST { action: 'drop_unused', asset_id, reason } → 关单：没有现役镜在用的行（作废镜不算），资产归档、这一行标 dropped；有镜在用返回 409 和镜号
 // POST { action: 'revoke', asset_id, reason }  → 撤图：恢复上一版（没有就清空），这一行标需人工
 // POST { action: 'broadcast', text }           → 口径变了，给每个线程发一句「之前的 X 作废，以本条为准」
 // GET 里的 ui_masters：系统合成、待审的屏幕字 UI 母版（图、名字、版式、母版字、哪些镜在用）；批准用 approve（asset_id, reason）
@@ -21,7 +22,7 @@ import { Projects, withWriteContext } from '@/lib/core/index.js';
 import { loadWork, staleRows, threadsOf, rowsWithStatus, THREADS_KEY } from '@/lib/core/asset-image-work.js';
 import { h3Threads, amAlso } from '@/lib/core/h3-thread.js';
 import { getLocations } from '@/lib/core/locations.js';
-import { setRunning, ensureLoop, tick, summary, broadcast, revokeImage, setManualD, manualReturn, manualApprove, reReview, cancelInflight, manualDone, rejectUiMaster } from '@/lib/agent/asset-image.js';
+import { setRunning, ensureLoop, tick, summary, broadcast, revokeImage, setManualD, manualReturn, manualApprove, reReview, cancelInflight, manualDone, rejectUiMaster, dropUnused } from '@/lib/agent/asset-image.js';
 import { pendingUiMasters } from '@/lib/core/ui-master-compose.js';
 
 export const dynamic = 'force-dynamic';
@@ -63,6 +64,9 @@ export async function POST(req, { params }) {
   if (action === 'cancel') {
     try { return NextResponse.json(await cancelInflight(id, String(body.asset_id || ''), { reason: String(body.reason || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
+  if (action === 'drop_unused') {
+    try { return NextResponse.json(await dropUnused(id, String(body.asset_id || ''), { reason: String(body.reason || '') })); } catch (e) { return NextResponse.json({ error: e.message, code: e.code || '', shots: e.shots || [] }, { status: e.code === 'IN_USE' ? 409 : 400 }); }
+  }
   if (action === 'manual_done') {
     try { return NextResponse.json(await manualDone(id, String(body.asset_id || ''), { reason: String(body.reason || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
@@ -91,5 +95,5 @@ export async function POST(req, { params }) {
     if (!text) return NextResponse.json({ error: 'broadcast 要给 text（例：之前的「国漫」段作废，以本条为准）' }, { status: 400 });
     return NextResponse.json({ sent: await broadcast(id, text) });
   }
-  return NextResponse.json({ error: 'action 只能是 plan / threads / start / pause / tick / broadcast / revoke / set_d / return / approve / rereview / cancel / manual_done / reject_ui_master' }, { status: 400 });
+  return NextResponse.json({ error: 'action 只能是 plan / threads / start / pause / tick / broadcast / revoke / set_d / return / approve / rereview / cancel / manual_done / drop_unused / reject_ui_master' }, { status: 400 });
 }
