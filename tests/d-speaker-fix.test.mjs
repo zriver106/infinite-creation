@@ -20,3 +20,12 @@ test('修复计划：核对只差前缀、改后台词门不再报', () => {
   assert.equal(p.ok, true); assert.equal(p.after, 'He says <d>[Chinese] 走吧。</d>');
   assert.equal(planDSpeakerFix({ id: 's2', dialogue: '江澈：走吧。', video_prompt: 'He says <d>[Chinese] 走吧。</d>' }), null);
 });
+
+test('指定镜把 <d> 里的「我cy」换成「我去」，<d> 外和别的字不动', async () => {
+  const { slangInD } = await import('../lib/core/d-speaker-fix.js');
+  const r = slangInD('Label 我cy stays. <d>[Chinese] 我cy，这么多人！</d>');
+  assert.equal(r.text, 'Label 我cy stays. <d>[Chinese] 我去，这么多人！</d>');
+  const p = planDSpeakerFix({ id: 's', dialogue: '何启航：我cy，这么多人！', video_prompt: 'He says <d>[Chinese] 我cy，这么多人！</d>' }, { slang: true });
+  assert.equal(p.ok, true); assert.deepEqual(p.swapped, ['我cy→我去']);
+  assert.equal(planDSpeakerFix({ id: 's', dialogue: '何启航：我cy，这么多人！', video_prompt: 'He says <d>[Chinese] 我cy，这么多人！</d>' }), null);
+});
