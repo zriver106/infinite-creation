@@ -1,12 +1,12 @@
 {
  "skill": "script-rules",
  "set": "编剧（原著→剧本）",
- "version": "rules-59755c7b22",
+ "version": "rules-3ed21990e1",
  "file": "规则全文.md",
- "file_md5": "5A8F850589EB4E5C1A08C4836449C390",
- "total_lines": 168,
- "base_end_line": 168,
- "base_chars": 5430,
+ "file_md5": "230EA33031E00D469B6E7398FBA9F978",
+ "total_lines": 170,
+ "base_end_line": 170,
+ "base_chars": 5636,
  "base_budget_chars": 40000,
  "budget_chars": 92000,
  "budget_mode": "total",
@@ -22,19 +22,19 @@
     "always"
    ],
    "chars": 356,
-   "checksum": "14F434E1"
+   "checksum": "BCA70D32"
   },
   {
    "id": "W",
    "title": "W 编剧（剧本写什么、怎么编、怎么写）",
    "tier": "base",
    "start": 18,
-   "end": 168,
+   "end": 170,
    "when": [
     "always"
    ],
-   "chars": 5073,
-   "checksum": "E175FE1A"
+   "chars": 5279,
+   "checksum": "631F7002"
   }
  ]
 }
