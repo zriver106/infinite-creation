@@ -152,3 +152,28 @@ test('出片顺序：屏幕插入镜不带承接镜（承接的是插入镜前�
   assert.deepEqual(RF.renderOrder(['p3'], list).map((x) => x.shot.id), ['p3']);
   assert.deepEqual(RF.renderOrder(['p2'], list).map((x) => x.shot.id), ['p2']);
 });
+
+test('按审片意见重出：一镜没过不卡后面——没意见的承接镜不用重出，有意见的照常出（接旧片尾帧）', async () => {
+  const core = await import('../lib/core/index.js');
+  const p = core.Projects.create({ name: '审片重出连锁', auto_script: false });
+  core.Chapters.create(p.id, { title: '第10章', script: 'x' });
+  const a = core.Shots.create(p.id, { chapter: '第10章', idx: 4, visual: '近景。', video_prompt: 'x' });
+  const b = core.Shots.create(p.id, { chapter: '第10章', idx: 5, visual: '同一镜头继续。', video_prompt: 'x' });
+  const c = core.Shots.create(p.id, { chapter: '第10章', idx: 6, visual: '同一镜头继续。', video_prompt: 'x' });
+  core.Shots.setCutIn(b.id, { state: 'head', reason: '同一场连续' });
+  core.Shots.setCutIn(c.id, { state: 'head', reason: '同一场连续' });
+  RN.addReviewNotes(p.id, [{ chapter: '第10章', idx: 4, text: '多一个人', level: 'B' }, { chapter: '第10章', idx: 6, text: '脸红', level: 'B' }], core.Shots.list(p.id));
+  const rendered = []; const qaDir = path.join(tmp, 'qa3'); fs.mkdirSync(qaDir, { recursive: true });
+  const deps = {
+    submitPromptWrite: async () => ({ job: { id: 'w' } }),
+    startRegenerate: async ({ shotId }) => { rendered.push(shotId); const v = core.ShotVideos.create(p.id, shotId, { idx: 5, video_path: 'shots/n.mp4' }); fs.writeFileSync(path.join(qaDir, v.id + '.json'), JSON.stringify(shotId === a.id ? { verdict: 'fail', items: [{ key: 'duplicates', ok: false, note: '两个人' }] } : { verdict: 'pass', items: [] })); return { id: 'r' + shotId }; },
+    getJob: () => ({ status: 'done' }), wait: async () => {}, qaFile: (_p, cand) => path.join(qaDir, cand + '.json'),
+    unavailable: async () => '', qa: async () => null, exportChapter: async () => ({}),
+  };
+  const { job } = RF.startReviewFix({ projectId: p.id, chapter: '第10章', deps });
+  for (let i = 0; i < 300 && !['done', 'failed', 'cancelled'].includes(core.Jobs.get(job.id).status); i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(core.Jobs.get(job.id).status, 'done', core.Jobs.get(job.id).error || '');
+  assert.ok(!rendered.includes(b.id), '没意见的承接镜不该重出');
+  assert.ok(rendered.includes(c.id), '有意见的承接镜照常出');
+  assert.equal(RN.loadReviewNotes(p.id).find((n) => n.shot_id === c.id).status, 'selected');
+});
