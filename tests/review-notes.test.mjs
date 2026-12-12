@@ -177,3 +177,12 @@ test('按审片意见重出：一镜没过不卡后面——没意见的承接�
   assert.ok(rendered.includes(c.id), '有意见的承接镜照常出');
   assert.equal(RN.loadReviewNotes(p.id).find((n) => n.shot_id === c.id).status, 'selected');
 });
+
+test('承接段里就有的毛病：验收时间点落在承接上一镜的那几帧以内才算（12-29 接 12-28 尾帧两部手机）', async () => {
+  const { inheritedFromLeadIn } = await import('../lib/agent/review-fix.js');
+  const cand = { lead_in_frames: 22, lead_in_from: 'prevcand' };
+  assert.ok(inheritedFromLeadIn(cand, '重复：0.3s、2.3s 左右耳各贴一部手机'));
+  assert.equal(inheritedFromLeadIn(cand, '重复：2.3s 起两部手机'), null);
+  assert.equal(inheritedFromLeadIn({ lead_in_frames: 0 }, '0.3s 两部手机'), null);
+  assert.equal(inheritedFromLeadIn(cand, '人数不对'), null);
+});

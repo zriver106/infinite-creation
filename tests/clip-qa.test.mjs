@@ -28,6 +28,8 @@ test('切回同一地点：场景资产同根（宴中满座是包厢的子资�
   assert.equal(prevSameLocationShot({ ...cur, idx: 10 }, shots, get).id, 'a');
   assert.equal(prevSameLocationShot({ ...cur, idx: 9 }, shots, get), null);
   assert.equal(prevSameLocationShot({ ...cur, scene_ids: [] }, shots, get), null);
+  // 屏幕插入镜不当切回对照（12-14 拿 12-13 的手机卡当对照帧）
+  assert.equal(prevSameLocationShot(cur, [...shots, { id: 'u', chapter: '第17章', idx: 21, scene_ids: ['s2'], status: 'done', mode: 'ui_insert' }], get).id, 'c');
 });
 
 test('验收项：有服装才验服装，有对照帧才验切回；缺项算不过', async () => {
