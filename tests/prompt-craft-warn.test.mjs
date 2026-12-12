@@ -8,3 +8,9 @@ test('群演只写否定句、玻璃没写倒影：存盘提醒；写了正面�
   const good = promptCraftWarnings('[Shot 1] Wide. Background guests: a man in a navy polo, a woman in a beige dress; every background guest wears other colours. The glass wall shows only the dark garden; no person is reflected.');
   assert.deepEqual(good, []);
 });
+
+test('否定句点名衣服又写窗外、玻璃：提醒', () => {
+  const w = promptCraftWarnings('[Shot 1] The window glass is clear; no second white T-shirt or light-blue shirt ever appears outside or on any surface.');
+  assert.ok(w.some((x) => /点名了衣服/.test(x)), JSON.stringify(w));
+  assert.ok(!promptCraftWarnings('[Shot 1] Jiang Che in a white T-shirt sits by the wall. The window shows only the grey courtyard; no person is reflected.').some((x) => /点名了衣服/.test(x)));
+});
