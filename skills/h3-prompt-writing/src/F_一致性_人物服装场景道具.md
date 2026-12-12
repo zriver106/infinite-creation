@@ -56,6 +56,7 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 - 目的：同一地点切回来时，菜、道具、陈设前后不一样，或者剧情还没到就先出现了。
 - 做法：每个地点有一份状态时间轴（分镜层 adapt-rules S-023 的服装轨迹同一张表，加「陈设与道具」列）。桌上有什么、手里拿什么、墙上挂什么，按镜号区间取；状态场景图（如「宴中满座」）只从剧情那一拍起绑。同一地点前后两镜之间状态没变，就逐字复用上一镜的陈设句。
 - 要求：在两镜以上出现的道具要有道具资产并绑定，不每镜各自生成。印刷品、招牌、屏幕上的字由模型生成就是乱码：写 `the printed page shows only colour blocks and photos, no legible text`，要看清的字走后期贴图。
+- 要求（衣服上的小字）：制服、胸牌、工牌、警号、袖标这类小字，模型画出来也是乱码，和屏幕、印刷品的乱码是同一类。剧情不要求认出字时，写成无字的样式：`a plain metal badge with no numbers or letters on it`，近景再把胸前写成浅景深虚掉；不写「no readable badge number」——否定句里的号码会被画出来（同 F-009）。剧情要求看清的字走插入镜母版或后期贴图。
 - 校验：出片后抽帧验收的「切回同地点」项拿本章前面同一地点的上一镜中帧对比墙面、灯、菜、道具，有剧情没交代的变化就报。
 - 正例：上菜那一拍之前各镜写 `the table holds only empty plates and a fruit platter`，那一拍起绑「宴中满座」并写菜。
 - 反例：整场用同一张「锁定表」，第一镜就把整桌菜写上，几镜后剧情才说上菜。
