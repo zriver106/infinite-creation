@@ -82,8 +82,10 @@ def _project_file(pid, rel):
 
 
 def _narrative_shots(conn, pid, chapter):
+    cols = {r[1] for r in conn.execute('PRAGMA table_info(shots)')}
+    vt = ('s.visual' if 'visual' in cols else "''") + ', ' + ('s.sub_shots' if 'sub_shots' in cols else "''")
     sql = ('SELECT s.idx, s.chapter, s.dialogue, s.narration, s.video_prompt_used, s.video_prompt, s.video_path, s.duration, '
-           's.visual, s.sub_shots, '
+           + vt + ', '
            # 选中候选开头剪掉的帧数 = 承接帧 + 人工标的片头帧（口径同 lib/core/db.js leadInOfShot，导出合并前剪的就是这个数）
            '(SELECT COALESCE(v.lead_in_frames,0) + COALESCE(v.trim_head_frames,0) FROM shot_videos v WHERE v.shot_id = s.id AND v.video_path = s.video_path ORDER BY v.selected DESC LIMIT 1) '
            'FROM shots s WHERE s.project_id = ? AND s.video_path IS NOT NULL AND s.video_path != \'\' AND s.status = \'done\' '
