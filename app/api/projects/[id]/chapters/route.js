@@ -6,6 +6,7 @@ import { Chapters, Shots, Projects, Jobs, ensureChapterPoster, withWriteContext,
 import { duplicateFlags } from '@/lib/agent/clip-qa.js';
 import { storyboardStale } from '@/lib/core/storyboard-stale.js';
 import { staleLeadIns } from '@/lib/core/lead-in-stale.js';
+import { ensureWaitResume, waitStatus } from '@/lib/agent/wait-resume.js';
 import { readStore as readAssetCheckStore, readAssetCheckSettings } from '@/lib/agent/asset-check.js';
 
 export const dynamic = 'force-dynamic';
@@ -44,6 +45,9 @@ export async function GET(_req, { params }) {
   const assetMode = readAssetCheckSettings(proj).mode;
   const assetChecks = (readAssetCheckStore(id).chapters) || {};
   const dups = duplicateFlags(id, { shots: all });
+  // 等图自动续出（12-12）：确保每分钟一拍的续出循环在跑；章节行带等图状态（在等、能续、出图端卡住）
+  try { ensureWaitResume(); } catch { /* 起不来不影响列表 */ }
+  let waitAll = null; try { waitAll = waitStatus(id); } catch { waitAll = null; }
   const out = [];
   for (const c of chs) {
     const shots = all.filter((s) => s.chapter === c.title);
@@ -64,9 +68,9 @@ export async function GET(_req, { params }) {
     }
     let storyboardStaleFlag = false;
     try { storyboardStaleFlag = storyboardStale(id, c, shots).stale; } catch { /* 标记失败不影响列表 */ }
-    let leadInStale = [];
+    let leadInStale = []; const waitInfo = (waitAll && waitAll.chapters[c.title]) || null;
     try { leadInStale = staleLeadIns(shots).filter((x) => !x.cross).map((x) => x.shot.idx); } catch { /* 同上；跨章承接不标 */ }
-    out.push({ ...c, storyboardStale: storyboardStaleFlag, leadInStale, shotCount: st.total, doneCount: st.done, genStatus: st.status, poster, video: latestVideo(c.title), hasScript: String(c.script ?? '').trim() !== '', lastJobStatus: lastJob ? lastJob.status : '', missingPromptCount, missingPromptWithVideo, duplicates: dups.filter((x) => x.chapter === c.title).map(({ idx, kind, note }) => ({ idx, kind, note })), assetMode, ...assetFields(assetChecks[c.id]) });
+    out.push({ ...c, storyboardStale: storyboardStaleFlag, leadInStale, waitAssets: waitInfo, shotCount: st.total, doneCount: st.done, genStatus: st.status, poster, video: latestVideo(c.title), hasScript: String(c.script ?? '').trim() !== '', lastJobStatus: lastJob ? lastJob.status : '', missingPromptCount, missingPromptWithVideo, duplicates: dups.filter((x) => x.chapter === c.title).map(({ idx, kind, note }) => ({ idx, kind, note })), assetMode, ...assetFields(assetChecks[c.id]) });
   }
   return NextResponse.json(out);
 }

@@ -1,0 +1,38 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+test('等图的镜：点名的资产审过写回才算能续；出图端卡住超过 30 分钟报出来', async () => {
+  const W = await import('../lib/agent/wait-resume.js');
+  const assets = [
+    { id: 'a', name: '江澈·戴鸭舌帽和口罩匿名变现·口罩已摘下', image_path: '', status: '' },
+    { id: 'b', name: '手机·屏幕·宝宝 来电·正视UI母版', image_path: 'x.png', status: 'done' },
+  ];
+  const shots = [
+    { id: 's1', chapter: '第12章', idx: 28, status: 'done', error: '缺图：服装状态「江澈·戴鸭舌帽和口罩匿名变现·口罩已摘下」还没出图' },
+    { id: 's2', chapter: '第1章', idx: 26, status: 'pending', error: '待审图：UI 母版「手机·屏幕·宝宝 来电·正视UI母版」是系统合成的，还没审过' },
+    { id: 's3', chapter: '第1章', idx: 27, status: 'done', error: '' },
+  ];
+  const ws = W.waitingShots(shots, assets);
+  assert.deepEqual(ws.map((x) => [x.shot.idx, x.ready]), [[28, false], [26, true]]);
+  const now = Date.now();
+  assert.equal(W.waitingShots([{ id: 'u', chapter: '第1章', idx: 16, mode: 'ui_insert', status: 'done', error: '待审图：UI 母版「X」还没审过' }], []).every((x) => x.ready), true, '插入镜出片时才重合成、自动审，按时重试');
+  assert.equal(W.stuckAssets(ws, { running: true, items: { a: { status: 'sent', sent_at: now - 31 * 60e3 } } }, now).length, 1);
+  assert.equal(W.stuckAssets(ws, { running: true, items: { a: { status: 'sent', sent_at: now - 5 * 60e3 } } }, now).length, 0);
+  assert.match(W.stuckAssets(ws, { running: false, items: {} }, now)[0].why, /没开/);
+});
+
+test('能续的镜：有意见走按意见重出，没意见直接重出；同一停因 30 分钟内不重复起', async () => {
+  const W = await import('../lib/agent/wait-resume.js');
+  const shots = [
+    { id: 's1', chapter: '第1章', idx: 26, status: 'pending', error: '待审图：UI 母版「M」还没审过' },
+    { id: 's2', chapter: '第1章', idx: 30, status: 'pending', error: '缺图：服装状态「C」还没出图' },
+  ];
+  const assets = [{ id: 'm', name: 'M', image_path: 'm.png', status: 'done' }, { id: 'c', name: 'C', image_path: 'c.png', status: 'done' }];
+  const calls = []; const tried = new Map();
+  const deps = { listShots: () => shots, listAssets: () => assets, notes: () => [{ id: 'n1', shot_id: 's1', status: 'waiting_master' }],
+    startReviewFix: async (a) => calls.push(['fix', a.chapter, a.noteIds]), startRegenerate: async (a) => calls.push(['regen', a.shotId]), tried };
+  await W.resumeTick('p', deps);
+  assert.deepEqual(calls, [['fix', '第1章', ['n1']], ['regen', 's2']]);
+  await W.resumeTick('p', deps);
+  assert.equal(calls.length, 2, '30 分钟内不重复起');
+});

@@ -424,6 +424,11 @@ export default function ChaptersPage({ projectId, chapters, onRefresh, running, 
                     <StatusPill status={c.genStatus === 'running' ? 'running' : c.genStatus === 'done' ? 'done' : c.genStatus === 'failed' ? 'failed' : 'pending'}>
                       {GEN_LABEL[c.genStatus] || c.status}
                     </StatusPill>
+                    {c.waitAssets && c.waitAssets.stuck && c.waitAssets.stuck.length ? (
+                      <span title={c.waitAssets.stuck.map((x) => '「' + x.name + '」' + x.why).join('；')} className="ml-1.5"><StatusPill status="failed">出图卡住 {c.waitAssets.stuck.length}</StatusPill></span>
+                    ) : c.waitAssets && c.waitAssets.waiting && c.waitAssets.waiting.length ? (
+                      <span title={'第 ' + c.waitAssets.waiting.join('、') + ' 镜在等图；资产审过写回后自动续出'} className="ml-1.5"><StatusPill status="pending">等图 {c.waitAssets.waiting.length}</StatusPill></span>
+                    ) : null}
                     {c.leadInStale && c.leadInStale.length ? (
                       <span title={'第 ' + c.leadInStale.join('、') + ' 镜开头接的是上一镜换下来的旧片尾帧；按意见重出会自动带上它们'} className="ml-1.5"><StatusPill status="failed">承接已过期 {c.leadInStale.length}</StatusPill></span>
                     ) : null}
