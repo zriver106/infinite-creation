@@ -244,3 +244,16 @@ test('装段：本段第一个时刻写「直接切」的标无需衔接，接�
   assert.ok(cut.length && go.length);
   assert.ok(cut.every((s) => s.link_state.state === '无需衔接')); assert.ok(go.every((s) => s.link_state.state === '衔接首帧'));
 });
+
+test('set_storyboard(segments) 只交一部分分镜（第 22 章分批交、单段试写）：整批拒，已写的不作废', async () => {
+  const p = core.Projects.create({ name: 'segpart' });
+  const ch = core.Chapters.list(p.id)[0];
+  core.Chapters.update(ch.id, { script: '【第1场｜白天｜后厨】\n周经理：发什么呆？工钱扣三百！' });
+  const ctx = tools.createToolRuntime({ projectId: p.id, jobId: 'jsegp', chapter: ch.title, renderDisabled: true });
+  SG.noteSkillServed(ctx, 'script-rules');
+  const seg = (no) => ({ no, scene_name: '【第1场｜白天｜后厨】', scene: '饭馆·后厨', moments: [mk(4), mk(4)] });
+  await tools.runTool(ctx, 'set_storyboard', { chapter: ch.title, segments: [seg(1), seg(2)] });
+  const before = core.Shots.list(p.id).filter((s) => s.chapter === ch.title && s.status !== 'obsolete').length;
+  await assert.rejects(tools.runTool(ctx, 'set_storyboard', { chapter: ch.title, segments: [seg(7)] }), /一次写全章/);
+  assert.equal(core.Shots.list(p.id).filter((s) => s.chapter === ch.title && s.status !== 'obsolete').length, before);
+});
