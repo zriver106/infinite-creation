@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { kindOf, uiMasterFit } from '../lib/core/ui-master-fit.js';
 import { mustSeeNarrationOf } from '../lib/core/ui-master-compose.js';
 
-test('版式：纸面、牌子落 paper；「屏幕字插入镜」这个标签不算屏幕；带「多」的转场字是字卡', () => {
+test('版式：纸面落 paper、价目牌落 sign；「屏幕字插入镜」这个标签不算屏幕；带「多」的转场字是字卡', () => {
   assert.equal(kindOf({ visual: '插入：乙方签字：江澈。合同签字页上的签名。' }, [], '乙方签字：江澈'), 'paper');
-  assert.equal(kindOf({ visual: '插入：399元/位。屏幕字插入镜：餐厅门口价目牌一闪。' }, [], '399元/位'), 'paper');
+  assert.equal(kindOf({ visual: '插入：399元/位。屏幕字插入镜：餐厅门口价目牌一闪。' }, [], '399元/位'), 'sign');   // 12-12 总导：价目牌改走招牌版式
   assert.equal(kindOf({ visual: '插入：转账成功。手机屏幕插入：合同款转账结果页。' }, [], '转账成功'), 'app');
   assert.equal(kindOf({ visual: '插入：40多分钟后。直接切。' }, [], '40多分钟后'), 'title');
 });

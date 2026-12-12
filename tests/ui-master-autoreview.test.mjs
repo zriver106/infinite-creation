@@ -54,3 +54,10 @@ test('IC 侧：过了按批准写回，没过记原因留待审；同一张图�
   assert.equal(r3.skipped, true); assert.equal(calls, 0);
   try { fs.rmSync(TMP, { recursive: true, force: true }); } catch { /* 库文件还开着，留给系统清 */ }
 });
+
+test('折行检查：字高低于画面高 4% 报字太小（12-12 4-13 调解记录挤成小字）', () => {
+  const rows = [{ line: '调解记录：检查治疗费', rows: ['调解记录：检查治疗费'], size: 36, canvas_h: 1080 }];
+  const [ok, probs] = py('from auto_review import review\nr=review("x.png",rows=json.loads(sys.argv[1]))\nprint(json.dumps([r["ok"], r["problems"]], ensure_ascii=False))', JSON.stringify(rows));
+  assert.equal(ok, false);
+  assert.match(probs.join(), /字太小/);
+});

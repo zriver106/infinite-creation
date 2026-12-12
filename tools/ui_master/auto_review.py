@@ -27,6 +27,10 @@ def review(png, rows=None):
     else:
         for r in rows:
             problems.extend(check_breaks(r.get('rows') or []))
+            # 字高（总导 12-12 4-13）：不低于画面高 4%，480p 成片才读得出
+            sz, ch = int(r.get('size') or 0), int(r.get('canvas_h') or 1080)
+            if sz and sz < ch * 0.04:
+                problems.append('字太小：「%s」字高 %d 像素，低于画面高 4%%（%d），480p 成片约 %d 像素读不出' % (str(r.get('line', ''))[:20], sz, round(ch * 0.04), round(sz * 480 / ch)))
     return {'ok': not problems, 'rows': rows or [], 'problems': problems}
 
 

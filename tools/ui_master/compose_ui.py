@@ -15,11 +15,14 @@ kind：
 import sys, os, re
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-from textbreak_zh import break_lines  # noqa: E402
+from textbreak_zh import break_lines, check_breaks  # noqa: E402
 
 W, H = 1920, 1080
+# 字高下限（总导 12-12 4-13：一整句挤成小字，480p 读不出）：不低于画面高 4%；放不下就分行放大，不再缩小
+MIN_TEXT = 44
+COMFORT = 64   # 不折行能放下、又不小于这个字号时，优先整行不折
 FONT_CANDIDATES = [r'C:\Windows\Fonts\msyhbd.ttc', r'C:\Windows\Fonts\msyh.ttc', r'C:\Windows\Fonts\simhei.ttf', r'C:\Windows\Fonts\NotoSansSC-VF.ttf']
-KINDS = ('title', 'computer', 'app', 'phone', 'panel', 'paper', 'lock', 'call', 'list', 'memo')
+KINDS = ('title', 'computer', 'app', 'phone', 'panel', 'paper', 'lock', 'call', 'list', 'memo', 'sign')
 BUTTON_RE = re.compile(r'^(添加|确认|确定|支付|付款|发送|登录|关注|同意|接受|立即|提交|取消|重试|下一步|完成)')
 NUM_RE = re.compile(r'[0-9０-９]|[零〇一二两三四五六七八九十百千万亿]{2,}')
 FAIL_RE = re.compile(r'失败|错误|连接|加载|网络')
@@ -42,7 +45,8 @@ def text_w(draw, s, f):
 
 
 def fit_size(draw, lines, max_w, start, min_size=28):
-    size = start
+    min_size = max(min_size, MIN_TEXT)
+    size = max(start, min_size)
     while size > min_size:
         f = font(size)
         if all(text_w(draw, ln, f)[0] <= max_w for ln in lines):
@@ -52,6 +56,7 @@ def fit_size(draw, lines, max_w, start, min_size=28):
 
 
 LAST_ROWS = {}
+LAST_SIZE = {}
 
 
 def wrap(draw, s, f, max_w):
@@ -59,6 +64,7 @@ def wrap(draw, s, f, max_w):
     标点后断优先；数字、数字和量词、四字格、引号里不切；标点不落行首。最后一次折的结果记下，合成完写进 <png>.rows.json 给自动审。"""
     rows = break_lines(s, lambda t: text_w(draw, t, f)[0] <= max_w)
     LAST_ROWS[s] = rows
+    LAST_SIZE[s] = int(getattr(f, 'size', 0) or 0)
     return rows
 
 
@@ -69,14 +75,26 @@ def center_text(d, cx, y, s, f, fill):
 
 
 def rows_in_box(d, lines, max_w, max_h, start, min_size=28, gap=1.4):
-    """一行一个元素，字号从 start 往下试，直到宽、高都放得下；返回 (字号, 折行后的行)。"""
-    size = fit_size(d, lines, max_w, start, min_size)
-    while True:
-        f = font(size)
-        rows = [r for ln in lines for r in wrap(d, ln, f, max_w)]
-        if int(size * gap) * len(rows) <= max_h or size <= min_size:
-            return size, rows
+    """一行一个元素：先试不折行（字号不小于 COMFORT）；放不下就分行，取高度放得下的最大字号，不低于 MIN_TEXT。返回 (字号, 折行后的行)。"""
+    min_size = max(min_size, MIN_TEXT)
+    start = max(start, min_size)
+    one = fit_size(d, lines, max_w, start, max(min_size, min(COMFORT, start)))
+    if all(text_w(d, ln, font(one))[0] <= max_w for ln in lines) and int(one * gap) * len(lines) <= max_h:
+        f = font(one)
+        return one, [r for ln in lines for r in wrap(d, ln, f, max_w)]
+    # 取高度放得下、断点又不拆词的最大字号；都拆词就取高度放得下的最大字号
+    size = start; fit = None
+    while size >= min_size:
+        rows = [r for ln in lines for r in wrap(d, ln, font(size), max_w)]
+        if int(size * gap) * len(rows) <= max_h:
+            if fit is None:
+                fit = size
+            if not any(check_breaks(wrap(d, ln, font(size), max_w)) for ln in lines):
+                fit = size; break
         size -= 4
+    size = fit if fit is not None else min_size
+    f = font(size)
+    return size, [r for ln in lines for r in wrap(d, ln, f, max_w)]
 
 
 def canvas():
@@ -207,7 +225,7 @@ def app(lines, out):
         bsz = fit_size(d, big or body, max_w, 76, 32)   # 没有数字行时所有行同一字号：按最长那行定（12-12「谁开车捎我一｜个」只按第一行定字号）
         ssz = min(bsz, fit_size(d, [x for x in body if x not in big] or [''], max_w, 52, 28))
         rows = app_rows(d, body, big, bsz, ssz, max_w)
-        while sum(int(sz * 1.5) for _, _, sz, _ in rows) > (bottom - top - 40) and bsz > 28:
+        while sum(int(sz * 1.5) for _, _, sz, _ in rows) > (bottom - top - 40) and bsz > MIN_TEXT:
             bsz -= 4; ssz = min(ssz, bsz)
             rows = app_rows(d, body, big, bsz, ssz, max_w)
         heights = [int(sz * 1.5) for _, _, sz, _ in rows]
@@ -390,6 +408,38 @@ def memo(lines, out):
     img.save(out)
 
 
+def sign(lines, out):
+    """招牌、价目牌、菜单牌、门牌（总导 12-12 4-30：价目牌被画成白纸卡浮在虚化背景上）：深色店招底板、木色外框和内金线，
+    底下两条支脚（立牌）；字用米金色，价格那行用亮黄、更大。四周透明，出片垫本镜场景图。"""
+    img = canvas()
+    bx0, by0, bx1, by1 = 420, 120, W - 420, H - 240
+    sh = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle([bx0 + 12, by0 + 16, bx1 + 12, by1 + 16], radius=18, fill=(0, 0, 0, 130))
+    img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(16)))
+    d = ImageDraw.Draw(img)
+    for lx in (bx0 + 120, bx1 - 140):
+        d.rectangle([lx, by1 - 10, lx + 20, H - 70], fill=(92, 60, 36, 255))
+    d.rounded_rectangle([bx0, by0, bx1, by1], radius=18, fill=(112, 74, 44, 255))
+    d.rounded_rectangle([bx0 + 22, by0 + 22, bx1 - 22, by1 - 22], radius=10, fill=(122, 24, 28, 255))
+    d.rounded_rectangle([bx0 + 40, by0 + 40, bx1 - 40, by1 - 40], radius=8, outline=(214, 178, 96, 255), width=4)
+    price = re.compile(r'[¥￥$]\s*[0-9]|[0-9][0-9.,]*\s*元')
+    max_w = (bx1 - bx0) - 200
+    money = [x for x in lines if price.search(x)]
+    other = [x for x in lines if x not in money]
+    box_h = (by1 - by0) - 160
+    osz, orows = rows_in_box(d, other, max_w, box_h // (2 if money else 1), 96, MIN_TEXT, 1.35) if other else (0, [])
+    msz, mrows = rows_in_box(d, money, max_w, box_h - int(osz * 1.35) * len(orows), 150, MIN_TEXT, 1.25) if money else (0, [])
+    total = int(osz * 1.35) * len(orows) + int(msz * 1.25) * len(mrows) + (30 if orows and mrows else 0)
+    y = by0 + ((by1 - by0) - total) // 2
+    for r in orows:
+        center_text(d, W // 2, y, r, font(osz), (240, 222, 178, 255)); y += int(osz * 1.35)
+    if orows and mrows:
+        y += 30
+    for r in mrows:
+        center_text(d, W // 2, y, r, font(msz), (255, 214, 64, 255)); y += int(msz * 1.25)
+    img.save(out)
+
+
 def paper(lines, out):
     img = canvas()
     bx0, by0, bx1, by1 = 360, 90, W - 360, H - 90
@@ -399,9 +449,9 @@ def paper(lines, out):
     d = ImageDraw.Draw(img)
     d.rectangle([bx0, by0, bx1, by1], fill=(246, 243, 234, 255), outline=(210, 205, 192, 255), width=2)
     max_w = (bx1 - bx0) - 200
-    tsz = fit_size(d, lines[:1], max_w, 84, 36)
     rest = lines[1:]
-    rsz, rows = rows_in_box(d, rest, max_w, (by1 - by0) - 160 - int(tsz * 2), min(tsz, 60), 28, 1.6) if rest else (0, [])
+    tsz, trows = rows_in_box(d, lines[:1], max_w, ((by1 - by0) - 160) // (2 if rest else 1), 96, MIN_TEXT, 1.5)
+    rsz, rows = rows_in_box(d, rest, max_w, (by1 - by0) - 160 - int(tsz * 1.5) * len(trows), min(tsz, 64), MIN_TEXT, 1.6) if rest else (0, [])
     trows = wrap(d, lines[0], font(tsz), max_w)
     total = int(tsz * 1.5) * len(trows) + (int(tsz * 0.6) if rows else 0) + int(rsz * 1.6) * len(rows)
     y = by0 + max(80, ((by1 - by0) - total) // 2)
@@ -457,8 +507,8 @@ if __name__ == '__main__':
     if kind not in KINDS:
         sys.exit('kind 只能是 ' + ' / '.join(KINDS))
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    {'title': title, 'computer': computer, 'app': app, 'phone': phone, 'panel': panel, 'paper': paper, 'lock': lock, 'call': call, 'list': listpage, 'memo': memo}[kind](lines, out)
+    {'title': title, 'computer': computer, 'app': app, 'phone': phone, 'panel': panel, 'paper': paper, 'lock': lock, 'call': call, 'list': listpage, 'memo': memo, 'sign': sign}[kind](lines, out)
     import json
     with open(out + '.rows.json', 'w', encoding='utf-8') as fh:
-        json.dump([{'line': ln, 'rows': LAST_ROWS.get(ln, [ln])} for ln in lines], fh, ensure_ascii=False)
+        json.dump([{'line': ln, 'rows': LAST_ROWS.get(ln, [ln]), 'size': LAST_SIZE.get(ln, 0), 'canvas_h': H} for ln in lines], fh, ensure_ascii=False)
     print(out)
