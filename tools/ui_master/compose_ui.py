@@ -19,7 +19,7 @@ from textbreak_zh import break_lines  # noqa: E402
 
 W, H = 1920, 1080
 FONT_CANDIDATES = [r'C:\Windows\Fonts\msyhbd.ttc', r'C:\Windows\Fonts\msyh.ttc', r'C:\Windows\Fonts\simhei.ttf', r'C:\Windows\Fonts\NotoSansSC-VF.ttf']
-KINDS = ('title', 'computer', 'app', 'phone', 'panel', 'paper', 'lock', 'call')
+KINDS = ('title', 'computer', 'app', 'phone', 'panel', 'paper', 'lock', 'call', 'list')
 BUTTON_RE = re.compile(r'^(添加|确认|确定|支付|付款|发送|登录|关注|同意|接受|立即|提交|取消|重试|下一步|完成)')
 NUM_RE = re.compile(r'[0-9０-９]|[零〇一二两三四五六七八九十百千万亿]{2,}')
 FAIL_RE = re.compile(r'失败|错误|连接|加载|网络')
@@ -307,6 +307,61 @@ def call(lines, out):
     img.save(out)
 
 
+def listpage(lines, out):
+    """App 列表页（外卖、商品、订单列表）：一行一个条目。必见的那一条画成实条目——左侧方形图（纯色块，不画字），
+    右侧第一行名称、金额行用红色；上下各几条无字的占位条目。顶栏只有主题色和返回箭头，不写 App 名。"""
+    img = canvas()
+    sx0, sy0, sx1, sy1 = phone_body(img, (246, 247, 249), (238, 240, 243))
+    d = ImageDraw.Draw(img)
+    status_icons(d, sx0, sy0, sx1, (40, 40, 44, 255))
+    accent = (255, 196, 0, 255)
+    d.rectangle([sx0, sy0 + 64, sx1, sy0 + 150], fill=accent)
+    d.line([(sx0 + 40, sy0 + 107), (sx0 + 58, sy0 + 89)], fill=(40, 40, 44, 255), width=6)
+    d.line([(sx0 + 40, sy0 + 107), (sx0 + 58, sy0 + 125)], fill=(40, 40, 44, 255), width=6)
+    price = re.compile(r'[¥￥$]\s*[0-9]|[0-9][0-9.,]*\s*元')
+    money = [x for x in lines if price.search(x)]
+    names = [x for x in lines if x not in money]
+    rh, gap = 190, 18
+    x0, x1 = sx0 + 24, sx1 - 24
+    pic = 140
+    tx = x0 + 24 + pic + 26
+    max_w = x1 - 24 - tx
+    def blank(y):
+        d.rounded_rectangle([x0, y, x1, y + rh], radius=20, fill=(255, 255, 255, 255))
+        d.rounded_rectangle([x0 + 24, y + 25, x0 + 24 + pic, y + 25 + pic], radius=16, fill=(222, 225, 230, 255))
+        d.rounded_rectangle([tx, y + 40, x1 - 80, y + 70], radius=8, fill=(226, 229, 233, 255))
+        d.rounded_rectangle([tx, y + 110, tx + 120, y + 140], radius=8, fill=(236, 214, 210, 255))
+    y = sy0 + 176
+    blank(y)
+    y += rh + gap
+    # 实条目：比占位条目高，按字数自动加高
+    nsz = fit_size(d, names or [''], max_w, 52, 30) if names else 0
+    nrows = []
+    for ln in names:
+        nrows += wrap(d, ln, font(nsz), max_w)
+    msz = fit_size(d, money or [''], max_w, 64, 30) if money else 0
+    mrows = []
+    for ln in money:
+        mrows += wrap(d, ln, font(msz), max_w)
+    h = max(rh + 40, 50 + len(nrows) * int(nsz * 1.35) + len(mrows) * int(msz * 1.3) + 40)
+    d.rounded_rectangle([x0 - 6, y - 6, x1 + 6, y + h + 6], radius=24, fill=(255, 238, 200, 255))
+    d.rounded_rectangle([x0, y, x1, y + h], radius=20, fill=(255, 255, 255, 255))
+    d.rounded_rectangle([x0 + 24, y + (h - pic) // 2, x0 + 24 + pic, y + (h + pic) // 2], radius=16, fill=(214, 150, 92, 255))
+    ty = y + 34
+    for r in nrows:
+        d.text((tx, ty), r, font=font(nsz), fill=(24, 24, 28, 255))
+        ty += int(nsz * 1.35)
+    ty += 10
+    for r in mrows:
+        d.text((tx, ty), r, font=font(msz), fill=(226, 52, 40, 255))
+        ty += int(msz * 1.3)
+    y += h + gap
+    while y + rh < sy1 - 40:
+        blank(y)
+        y += rh + gap
+    img.save(out)
+
+
 def paper(lines, out):
     img = canvas()
     bx0, by0, bx1, by1 = 360, 90, W - 360, H - 90
@@ -374,7 +429,7 @@ if __name__ == '__main__':
     if kind not in KINDS:
         sys.exit('kind 只能是 ' + ' / '.join(KINDS))
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    {'title': title, 'computer': computer, 'app': app, 'phone': phone, 'panel': panel, 'paper': paper, 'lock': lock, 'call': call}[kind](lines, out)
+    {'title': title, 'computer': computer, 'app': app, 'phone': phone, 'panel': panel, 'paper': paper, 'lock': lock, 'call': call, 'list': listpage}[kind](lines, out)
     import json
     with open(out + '.rows.json', 'w', encoding='utf-8') as fh:
         json.dump([{'line': ln, 'rows': LAST_ROWS.get(ln, [ln])} for ln in lines], fh, ensure_ascii=False)
