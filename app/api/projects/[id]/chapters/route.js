@@ -5,6 +5,7 @@ import path from 'node:path';
 import { Chapters, Shots, Projects, Jobs, ensureChapterPoster, withWriteContext, chapterStats, pickChapterFields, projectDir, slugify } from '@/lib/core/index.js';
 import { duplicateFlags } from '@/lib/agent/clip-qa.js';
 import { storyboardStale } from '@/lib/core/storyboard-stale.js';
+import { staleLeadIns } from '@/lib/core/lead-in-stale.js';
 import { readStore as readAssetCheckStore, readAssetCheckSettings } from '@/lib/agent/asset-check.js';
 
 export const dynamic = 'force-dynamic';
@@ -63,7 +64,9 @@ export async function GET(_req, { params }) {
     }
     let storyboardStaleFlag = false;
     try { storyboardStaleFlag = storyboardStale(id, c, shots).stale; } catch { /* 标记失败不影响列表 */ }
-    out.push({ ...c, storyboardStale: storyboardStaleFlag, shotCount: st.total, doneCount: st.done, genStatus: st.status, poster, video: latestVideo(c.title), hasScript: String(c.script ?? '').trim() !== '', lastJobStatus: lastJob ? lastJob.status : '', missingPromptCount, missingPromptWithVideo, duplicates: dups.filter((x) => x.chapter === c.title).map(({ idx, kind, note }) => ({ idx, kind, note })), assetMode, ...assetFields(assetChecks[c.id]) });
+    let leadInStale = [];
+    try { leadInStale = staleLeadIns(shots).map((x) => x.shot.idx); } catch { /* 同上 */ }
+    out.push({ ...c, storyboardStale: storyboardStaleFlag, leadInStale, shotCount: st.total, doneCount: st.done, genStatus: st.status, poster, video: latestVideo(c.title), hasScript: String(c.script ?? '').trim() !== '', lastJobStatus: lastJob ? lastJob.status : '', missingPromptCount, missingPromptWithVideo, duplicates: dups.filter((x) => x.chapter === c.title).map(({ idx, kind, note }) => ({ idx, kind, note })), assetMode, ...assetFields(assetChecks[c.id]) });
   }
   return NextResponse.json(out);
 }

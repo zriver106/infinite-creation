@@ -34,7 +34,7 @@ export default function ReviewNotesDialog({ projectId, chapter, onClose }) {
       footer={<>
         <Checkbox checked={exp} onChange={setExp} label="都解决了就导出（覆盖交付）" />
         <Button variant="ghost" size="md" onClick={load}><RefreshCw size={13} /></Button>
-        <Button variant="primary" size="md" disabled={!pending.length || !!run || !!busy} loading={busy === 'fix'} onClick={() => post('fix', { action: 'fix', chapter: chapter.title, export: exp }, (r) => '已起「按审片意见重出」：' + r.notes + ' 条')}>
+        <Button variant="primary" size="md" disabled={(!pending.length && !(chapter.leadInStale && chapter.leadInStale.length)) || !!run || !!busy} loading={busy === 'fix'} onClick={() => post('fix', { action: 'fix', chapter: chapter.title, export: exp }, (r) => '已起「按审片意见重出」：' + r.notes + ' 条')}>
           <Wand2 size={13} /> 按审片意见重出（{pending.length} 条）
         </Button>
       </>}>

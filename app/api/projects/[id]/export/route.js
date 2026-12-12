@@ -14,6 +14,7 @@ import { pruneOlderChapterExports } from '@/lib/core/export-prune.js';
 import { broadcast } from '@/lib/ws.js';
 import { Jobs } from '@/lib/core/index.js';
 import { checkStaleForExport } from '@/lib/core/storyboard-stale.js';
+import { staleLeadIns } from '@/lib/core/lead-in-stale.js';
 import { assertAssembleGate, assembleGateReport, assembleGateReportNeeded, assembleGateWarnText, pendingChaptersText, ASSEMBLE_GATE_CODE } from '@/lib/core/dialogue-d-gate.js';
 
 export const dynamic = 'force-dynamic';
@@ -38,13 +39,15 @@ export async function POST(req, { params }) {
     const busyExport = Jobs.list(id).find((j) => j.type === 'export' && ['running', 'queued'].includes(j.status) && String((j.checkpoint && j.checkpoint.subject) || '') === String(chapter || ''));
     if (busyExport) return NextResponse.json({ error: (chapter ? '「' + chapter + '」' : '整片') + '已有导出在跑（' + busyExport.id.slice(0, 8) + '），等它跑完', code: 'EXPORT_BUSY', job: busyExport }, { status: 409 });
     // 剧本已变、分镜过期：开关 stale_gate（默认 auto：480p 预出片只提醒，720p 及以上或正式交付拦 409）；带 ack_script_change 表示核对过局部改已跟上，记下后不再标
-    let storyboardStaleWarn = '';
+    let storyboardStaleWarn = ''; let leadInStaleWarn = null;
     if (chapter) {
       const chRow = Chapters.list(id).find((c) => c.title === chapter || c.id === chapter);
       if (chRow) {
         const st = checkStaleForExport(Projects.get(id), chRow, Shots.list(id).filter((s) => s.chapter === chRow.title), { ack: !!(body && body.ack_script_change === true) });
         if (st.block) return NextResponse.json({ error: st.text, code: 'STORYBOARD_STALE' }, { status: 409 });
         if (st.stale) { storyboardStaleWarn = st.text; broadcast({ projectId: id, type: 'export', phase: '剧本已变、分镜过期', detail: chapter + '：' + st.text }); }
+        // 承接已过期：开头接的是上一镜换下来的旧片尾帧，衔接处会跳。只报，按意见重出会自动带上（总导 12-12）
+        try { const li = staleLeadIns(Shots.list(id).filter((s) => s.chapter === chRow.title)).map((x) => x.shot.idx); if (li.length) { leadInStaleWarn = li; broadcast({ projectId: id, type: 'export', phase: '承接已过期', detail: chapter + '：第 ' + li.join('、') + ' 镜开头接的是上一镜换下来的旧片尾帧' }); } } catch { /* 只报 */ }
       }
     }
     // 顺序：先章节 seq 再章内 idx（多章合并按全局 idx 会交叉成「第1章第1镜、第2章第1镜…」）
@@ -143,7 +146,7 @@ export async function POST(req, { params }) {
     // 清旧版（Andy 11-28）：按章导出、交付没失败时，同一章更早的导出删掉只留这一版；要插帧的等插帧任务成了再清（在 export-interp 里）
     let pruned = null;
     if (chapter && !interpQueued && !(delivery && delivery.status === 'failed')) pruned = pruneOlderChapterExports(id, outRel);
-    return NextResponse.json({ ...(storyboardStaleWarn ? { storyboard_stale: storyboardStaleWarn } : {}), interp: interpQueued ? 'queued' : 'off', ...(pruned ? { pruned_exports: pruned.deleted, kept_old_exports: pruned.skipped } : {}), export_path: outRel, url: '/files/projects/' + id + '/' + outRel, shots: done.length, chapter, music: !!music, subtitled: !!subtitles, nosub_path: subtitles ? nosubRel : '', srt_path: subtitles ? srtRel : '', delivery, ...(leadStale.length ? { lead_in_stale: leadStale.map((x) => ({ chapter: x.chapter, idx: x.idx, shot_id: x.shot_id })) } : {}), ...(gateRes.warnings.length ? { dialogue_gate_warnings: gateRes.warnings.map((w) => ({ chapter: w.chapter, idx: w.idx, shot_id: w.shot_id })) } : {}), ...(gateRes.pendingChapters.length ? { pending_chapters: gateRes.pendingChapters.map((p) => ({ chapter: p.chapter, count: p.count, idx: p.shots.map((b) => b.idx) })) } : {}), ...(gateReportRel ? { dialogue_gate_report: gateReportRel } : {}) });
+    return NextResponse.json({ ...(storyboardStaleWarn ? { storyboard_stale: storyboardStaleWarn } : {}), ...(leadInStaleWarn ? { lead_in_stale: leadInStaleWarn } : {}), interp: interpQueued ? 'queued' : 'off', ...(pruned ? { pruned_exports: pruned.deleted, kept_old_exports: pruned.skipped } : {}), export_path: outRel, url: '/files/projects/' + id + '/' + outRel, shots: done.length, chapter, music: !!music, subtitled: !!subtitles, nosub_path: subtitles ? nosubRel : '', srt_path: subtitles ? srtRel : '', delivery, ...(leadStale.length ? { lead_in_stale: leadStale.map((x) => ({ chapter: x.chapter, idx: x.idx, shot_id: x.shot_id })) } : {}), ...(gateRes.warnings.length ? { dialogue_gate_warnings: gateRes.warnings.map((w) => ({ chapter: w.chapter, idx: w.idx, shot_id: w.shot_id })) } : {}), ...(gateRes.pendingChapters.length ? { pending_chapters: gateRes.pendingChapters.map((p) => ({ chapter: p.chapter, count: p.count, idx: p.shots.map((b) => b.idx) })) } : {}), ...(gateReportRel ? { dialogue_gate_report: gateReportRel } : {}) });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 500 });
   }

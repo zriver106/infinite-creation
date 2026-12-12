@@ -424,6 +424,9 @@ export default function ChaptersPage({ projectId, chapters, onRefresh, running, 
                     <StatusPill status={c.genStatus === 'running' ? 'running' : c.genStatus === 'done' ? 'done' : c.genStatus === 'failed' ? 'failed' : 'pending'}>
                       {GEN_LABEL[c.genStatus] || c.status}
                     </StatusPill>
+                    {c.leadInStale && c.leadInStale.length ? (
+                      <span title={'第 ' + c.leadInStale.join('、') + ' 镜开头接的是上一镜换下来的旧片尾帧；按意见重出会自动带上它们'} className="ml-1.5"><StatusPill status="failed">承接已过期 {c.leadInStale.length}</StatusPill></span>
+                    ) : null}
                     {c.storyboardStale ? (
                       <span title="本章剧本在拆分镜之后改过，分镜还是按旧剧本拆的；整章重拆后再导出" className="ml-1.5"><StatusPill status="failed">剧本已变、分镜过期</StatusPill></span>
                     ) : null}
