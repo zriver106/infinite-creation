@@ -1,10 +1,13 @@
 // 资产出图面板（Andy 11-26：「用 ic 工作流，以后用户在 ic 工作流点按钮他就会根据规则生产我们要的图片」）。
 // 按缺图单出图（全部 / 勾选几行）、暂停；每行出图状态、轮次、审图结论（点开看逐件对照表和退回意见）；卡住、需人工显眼；资产分析存疑。
+// 12-11：系统合成的屏幕字 UI 母版待审——看图、版式、母版字、哪些镜在用，批准（approve）或退回（reject_ui_master，可换版式重新合成）。
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ImagePlay, Pause, RefreshCw } from 'lucide-react';
 import { api } from '../lib/api.js';
+import { fileUrl } from '../lib/format.js';
 import { Badge, Button, Checkbox } from './ui.jsx';
 import { Modal } from './overlays.jsx';
+import { ImageLightbox } from './media.jsx';
 import { useToast } from './toast.jsx';
 
 const STATUS = {
@@ -24,6 +27,7 @@ const STATUS = {
   passed: ['已通过', 'success'],
 };
 const ALERT = new Set(['unconfirmed', 'stale_warn', 'stale', 'review_failed', 'needs_human', 'put_failed']);
+const UI_KINDS = [['title', '字卡'], ['computer', '电脑屏幕'], ['app', '手机App页'], ['phone', '手机通知'], ['panel', '光幕']];
 const KIND = { scene: '场景', character: '人物', costume: '服装', prop: '道具', age: '年龄' };
 const CHECK_LABEL = { same_space: '同一空间', style_vs_sample: '画风对比样张', ethnicity: '人种长相', base_image: '对照底图', count_orientation: '数量和朝向', no_text: '不带文字', color_temp: '色温一致', appearance_vs_desc: '人物外形逐项（年龄 / 体型 / 发型 / 衣服颜色）' };
 
@@ -109,6 +113,28 @@ export default function AssetImagePanel({ projectId, canGenerate = true }) {
     catch (e) { toast.error(e.message); }
     finally { setBusy(''); }
   };
+  // 待审的合成 UI 母版（12-11）：批准走 approve；退回作废这张、用它的镜停在缺图，选了版式就按新版式重新合成一张（待审）
+  const [uiPreview, setUiPreview] = useState(null);
+  const [uiApv, setUiApv] = useState(null);
+  const [uiRej, setUiRej] = useState(null);
+  const doUiApprove = async () => {
+    if (!uiApv || !uiApv.reason.trim()) return;
+    setBusy('ui_approve');
+    try { await api.post('/api/projects/' + projectId + '/asset-images', { action: 'approve', asset_id: uiApv.m.asset_id, reason: uiApv.reason }); toast.success('已批准：「' + uiApv.m.name + '」定稿，用到的镜可以出片'); setUiApv(null); await load(); }
+    catch (e) { toast.error(e.message); }
+    finally { setBusy(''); }
+  };
+  const doUiReject = async () => {
+    if (!uiRej || !uiRej.reason.trim()) return;
+    setBusy('ui_reject');
+    try {
+      const x = await api.post('/api/projects/' + projectId + '/asset-images', { action: 'reject_ui_master', asset_id: uiRej.m.asset_id, reason: uiRej.reason, kind: uiRej.kind });
+      toast.success('已退回：' + x.shots.length + ' 镜解绑' + (x.redo_kind ? '，按新版式重新合成 ' + new Set(x.recomposed.map((r) => r.asset_id)).size + ' 张（待审）' : '，停在缺图') + (x.errors.length ? '；' + x.errors.length + ' 镜没合成：' + x.errors[0].error : ''));
+      setUiRej(null); await load();
+    } catch (e) { toast.error(e.message); }
+    finally { setBusy(''); }
+  };
+  const shotsText = (m) => m.shots.length ? m.shots.slice(0, 8).map((s) => (s.chapter || '') + ' 镜' + s.idx).join('、') + (m.shots.length > 8 ? ' 等 ' + m.shots.length + ' 镜' : '') : '没有镜在用';
   const toggle = (id, v) => setSel((s) => { const n = new Set(s); if (v) n.add(id); else n.delete(id); return n; });
 
   if (!data) return null;
@@ -120,6 +146,7 @@ export default function AssetImagePanel({ projectId, canGenerate = true }) {
         <h2 className="m-0 text-[13px] font-medium text-[var(--fg)]">{h3 ? '资产出图（按缺图单派本机 H3-Image 出图' + (data.am_also ? '，am 一起派' : '，am 备用') + '；IC 审图入库）' : '资产出图（按缺图单派 am、IC 审图入库）'}</h2>
         <Badge tone={data.running ? 'accent' : 'neutral'} dot={data.running}>{data.running ? '运行中' : '已暂停'}</Badge>
         {alerts.length ? <Badge tone="danger"><AlertTriangle size={11} /> {alerts.length} 行要人看</Badge> : null}
+        {(data.ui_masters || []).length ? <Badge tone="info">待审 UI 母版 {data.ui_masters.length} 张</Badge> : null}
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           <Checkbox checked={onlyOpen} onChange={setOnlyOpen} label="只看没通过的" />
           <Button variant="ghost" size="sm" onClick={load}><RefreshCw size={12} /></Button>
@@ -167,6 +194,51 @@ export default function AssetImagePanel({ projectId, canGenerate = true }) {
           </tbody>
         </table>
       </div>
+
+      {(data.ui_masters || []).length ? (
+        <div className="flex flex-col gap-2 rounded border border-[var(--line)] p-2">
+          <span className="text-[11.5px] font-medium text-[var(--fg-2)]">待审 UI 母版（系统合成，{data.ui_masters.length} 张）：审过才出片；退回后用它的镜停在缺图，可换版式重新合成</span>
+          {data.ui_masters.map((m) => (
+            <div key={m.asset_id} className="flex gap-3 border-t border-[var(--line)] pt-2 first:border-t-0 first:pt-0">
+              <button type="button" className="h-[90px] w-[160px] shrink-0 cursor-zoom-in overflow-hidden rounded border border-[var(--line)] bg-[repeating-conic-gradient(#2a2a2a_0_25%,#1c1c1c_0_50%)] bg-[length:16px_16px] p-0" title="点开看大图" onClick={() => setUiPreview(m)}>
+                <img src={fileUrl(projectId, m.image_path)} alt={m.name} loading="lazy" className="h-full w-full object-contain" />
+              </button>
+              <div className="flex min-w-0 flex-1 flex-col gap-1 text-[11.5px]">
+                <div className="flex flex-wrap items-center gap-1.5"><span className="break-words text-[var(--fg)]">{m.name}</span><Badge tone="info">{m.kind_label || m.kind}</Badge>{m.work_status && m.work_status !== 'needs_human' ? <Badge>{(STATUS[m.work_status] || [m.work_status])[0]}</Badge> : null}</div>
+                <div className="text-[var(--fg-2)]">母版字：{(m.lines || []).length ? m.lines.map((l, i) => <span key={i} className="mr-1.5 rounded bg-white/[0.05] px-1">{l}</span>) : <span className="text-[var(--fg-4)]">—</span>}</div>
+                <div className="text-[var(--fg-3)]">在用：{shotsText(m)}</div>
+              </div>
+              {canGenerate ? (
+                <div className="flex shrink-0 flex-col gap-1">
+                  <Button variant="primary" size="sm" disabled={!m.can_approve || !!busy} title={m.can_approve ? '' : '出图工作台里没有这张的待审记录（或正在审），批准不了'} onClick={() => setUiApv({ m, reason: '看过，屏幕字和版式对' })}>批准</Button>
+                  <Button variant="secondary" size="sm" disabled={!!busy} onClick={() => setUiRej({ m, reason: '', kind: '' })}>退回</Button>
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      <ImageLightbox open={!!uiPreview} onOpenChange={(o) => !o && setUiPreview(null)} src={uiPreview ? fileUrl(projectId, uiPreview.image_path) : null} title={uiPreview?.name} subtitle={uiPreview ? uiPreview.kind_label : null} />
+
+      <Modal open={!!uiApv} onOpenChange={(o) => !o && setUiApv(null)} title={uiApv ? '批准 UI 母版：' + uiApv.m.name : ''} footer={<><Button variant="ghost" size="md" onClick={() => setUiApv(null)}>取消</Button><Button variant="primary" size="md" disabled={!uiApv || !uiApv.reason.trim() || !!busy} loading={busy === 'ui_approve'} onClick={doUiApprove}>批准，写回定稿</Button></>}>
+        {uiApv ? <div className="flex flex-col gap-2 text-[12px]"><p className="m-0 text-[var(--fg-3)]">批准后这张定稿，{shotsText(uiApv.m)} 下次出片就用它。</p><textarea className="min-h-[70px] w-full rounded border border-[var(--line)] bg-transparent p-2" placeholder="理由（记成人工审核记录）" value={uiApv.reason} onChange={(e) => setUiApv((x) => ({ ...x, reason: e.target.value }))} /></div> : null}
+      </Modal>
+
+      <Modal open={!!uiRej} onOpenChange={(o) => !o && setUiRej(null)} title={uiRej ? '退回 UI 母版：' + uiRej.m.name : ''} footer={<><Button variant="ghost" size="md" onClick={() => setUiRej(null)}>取消</Button><Button variant="primary" size="md" disabled={!uiRej || !uiRej.reason.trim() || !!busy} loading={busy === 'ui_reject'} onClick={doUiReject}>{uiRej && uiRej.kind ? '退回，按新版式重新合成' : '退回，停在缺图'}</Button></>}>
+        {uiRej ? (
+          <div className="flex flex-col gap-2 text-[12px]">
+            <p className="m-0 text-[var(--fg-3)]">这张作废，{shotsText(uiRej.m)} 解绑、停在缺图不出片。同字同版式不会再自动合成；换个版式就马上重新合成一张，仍要在这里审过。</p>
+            <label className="flex items-center gap-2">重新合成
+              <select className="rounded border border-[var(--line)] bg-transparent p-1" value={uiRej.kind} onChange={(e) => setUiRej((x) => ({ ...x, kind: e.target.value }))}>
+                <option value="">不重新合成（等上传母版绑上）</option>
+                {UI_KINDS.filter(([k]) => k !== uiRej.m.kind).map(([k, l]) => <option key={k} value={k}>换成{l}版式</option>)}
+              </select>
+            </label>
+            <textarea className="min-h-[80px] rounded border border-[var(--line)] bg-transparent p-2" placeholder="退回原因（必填），例：余额要在卡片正中、字太小" value={uiRej.reason} onChange={(e) => setUiRej((x) => ({ ...x, reason: e.target.value }))} />
+          </div>
+        ) : null}
+      </Modal>
 
       {(data.doubts || []).length ? (
         <div className="flex flex-col gap-1 rounded border border-[var(--line)] p-2">

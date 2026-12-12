@@ -14,12 +14,15 @@
 // POST { action: 'manual_done', asset_id, reason } → 人工结单：图已人工做好、经 assets/upload 入库，这一行结掉（在途的先 cancel）
 // POST { action: 'revoke', asset_id, reason }  → 撤图：恢复上一版（没有就清空），这一行标需人工
 // POST { action: 'broadcast', text }           → 口径变了，给每个线程发一句「之前的 X 作废，以本条为准」
+// GET 里的 ui_masters：系统合成、待审的屏幕字 UI 母版（图、名字、版式、母版字、哪些镜在用）；批准用 approve（asset_id, reason）
+// POST { action: 'reject_ui_master', asset_id, reason, kind? } → 退回合成母版：作废、解绑用它的镜（停在缺图不出片）；kind 给了就按新版式重新合成（待审）
 import { NextResponse } from 'next/server';
 import { Projects, withWriteContext } from '@/lib/core/index.js';
 import { loadWork, staleRows, threadsOf, rowsWithStatus, THREADS_KEY } from '@/lib/core/asset-image-work.js';
 import { h3Threads, amAlso } from '@/lib/core/h3-thread.js';
 import { getLocations } from '@/lib/core/locations.js';
-import { setRunning, ensureLoop, tick, summary, broadcast, revokeImage, setManualD, manualReturn, manualApprove, reReview, cancelInflight, manualDone } from '@/lib/agent/asset-image.js';
+import { setRunning, ensureLoop, tick, summary, broadcast, revokeImage, setManualD, manualReturn, manualApprove, reReview, cancelInflight, manualDone, rejectUiMaster } from '@/lib/agent/asset-image.js';
+import { pendingUiMasters } from '@/lib/core/ui-master-compose.js';
 
 export const dynamic = 'force-dynamic';
 const LANES = ['person', 'scene', 'prop'];
@@ -32,7 +35,7 @@ export async function GET(_req, { params }) {
   const items = Object.entries(w.items || {}).map(([aid, it]) => ({ asset_id: aid, name: it.name, lane: it.lane, thread: it.thread, step: it.step, round: it.round, status: it.status, note: it.note || '', approved: Object.keys(it.approved || {}), review_job: it.review_job || '' }));
   // 资产分析的存疑（没定的）也给界面显示（总导 11-26）
   const doubts = (getLocations(id).doubts || []).filter((d) => d && !String(d.decided || '').trim());
-  return NextResponse.json({ ...summary(w), threads_config: threadsOf(id), h3_threads: h3Threads(), am_also: amAlso(), items, rows: rowsWithStatus(id, w), doubts });
+  return NextResponse.json({ ...summary(w), threads_config: threadsOf(id), h3_threads: h3Threads(), am_also: amAlso(), items, rows: rowsWithStatus(id, w), doubts, ui_masters: pendingUiMasters(id) });
 }
 
 export async function POST(req, { params }) {
@@ -72,6 +75,9 @@ export async function POST(req, { params }) {
   if (action === 'return') {
     try { return NextResponse.json(await manualReturn(id, String(body.asset_id || ''), { note: String(body.note || ''), step: String(body.step || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
+  if (action === 'reject_ui_master') {
+    try { return NextResponse.json(await rejectUiMaster(id, String(body.asset_id || ''), { reason: String(body.reason || ''), kind: String(body.kind || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
+  }
   if (action === 'set_d') {
     try { return NextResponse.json(await setManualD(id, String(body.asset_id || ''), String(body.from_asset_id || ''), undefined, { fromVersion: String(body.from_version || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
@@ -85,5 +91,5 @@ export async function POST(req, { params }) {
     if (!text) return NextResponse.json({ error: 'broadcast 要给 text（例：之前的「国漫」段作废，以本条为准）' }, { status: 400 });
     return NextResponse.json({ sent: await broadcast(id, text) });
   }
-  return NextResponse.json({ error: 'action 只能是 plan / threads / start / pause / tick / broadcast / revoke / set_d / return / approve / rereview / cancel' }, { status: 400 });
+  return NextResponse.json({ error: 'action 只能是 plan / threads / start / pause / tick / broadcast / revoke / set_d / return / approve / rereview / cancel / manual_done / reject_ui_master' }, { status: 400 });
 }
