@@ -87,7 +87,7 @@ test('按审片意见重出：普通镜重写提示词、出片验收选用；�
   RN.addReviewNotes(p.id, [{ chapter: '第13章', idx: 2, text: '两个同样的人', level: 'A' }, { chapter: '第13章', idx: 3, text: '舞台提示上了屏', level: 'A' }], core.Shots.list(p.id));
   const writes = []; const qaDir = path.join(tmp, 'qa'); fs.mkdirSync(qaDir, { recursive: true });
   const deps = {
-    submitPromptWrite: async (o) => { writes.push({ ids: o.shotIds, target: o.target || 'video_prompt' }); return { job: { id: 'w' + writes.length } }; },
+    submitPromptWrite: async (o) => { for (const id of o.shotIds || []) core.Shots.update(id, o.target === 'visual' ? { visual: '新画面 ' + id } : { video_prompt: '新稿 ' + id }); writes.push({ ids: o.shotIds, target: o.target || 'video_prompt' }); return { job: { id: 'w' + writes.length } }; },
     startRegenerate: async ({ shotId }) => {
       if (shotId === ins.id) core.Shots.update(ins.id, { status: 'pending', error: '待审图：UI 母版「x」是系统合成的，还没审过' });
       else { const v = core.ShotVideos.create(p.id, shotId, { idx: 5, video_path: 'shots/new.mp4' }); fs.writeFileSync(path.join(qaDir, v.id + '.json'), JSON.stringify({ verdict: 'pass', items: [] })); }
@@ -132,7 +132,7 @@ test('按审片意见重出：跟着重出的承接镜也按现行规则书重�
   RN.addReviewNotes(p.id, [{ chapter: '第13章', idx: 38, text: '窗外多出人影', level: 'B' }], core.Shots.list(p.id));
   const writes = []; const qaDir = path.join(tmp, 'qa2'); fs.mkdirSync(qaDir, { recursive: true });
   const deps = {
-    submitPromptWrite: async (o) => { writes.push({ ids: o.shotIds, req: Object.keys(o.requirements || {}) }); return { job: { id: 'w' + writes.length } }; },
+    submitPromptWrite: async (o) => { for (const id of o.shotIds || []) core.Shots.update(id, o.target === 'visual' ? { visual: '新画面 ' + id } : { video_prompt: '新稿 ' + id }); writes.push({ ids: o.shotIds, req: Object.keys(o.requirements || {}) }); return { job: { id: 'w' + writes.length } }; },
     startRegenerate: async ({ shotId }) => { const v = core.ShotVideos.create(p.id, shotId, { idx: 5, video_path: 'shots/n.mp4' }); fs.writeFileSync(path.join(qaDir, v.id + '.json'), JSON.stringify({ verdict: 'pass', items: [] })); return { id: 'r' + shotId }; },
     getJob: () => ({ status: 'done' }), wait: async () => {}, qaFile: (_p, cand) => path.join(qaDir, cand + '.json'),
     unavailable: async () => '', qa: async () => null, exportChapter: async () => ({}),
@@ -165,7 +165,7 @@ test('按审片意见重出：一镜没过不卡后面——没意见的承接�
   RN.addReviewNotes(p.id, [{ chapter: '第10章', idx: 4, text: '多一个人', level: 'B' }, { chapter: '第10章', idx: 6, text: '脸红', level: 'B' }], core.Shots.list(p.id));
   const rendered = []; const qaDir = path.join(tmp, 'qa3'); fs.mkdirSync(qaDir, { recursive: true });
   const deps = {
-    submitPromptWrite: async () => ({ job: { id: 'w' } }),
+    submitPromptWrite: async (o) => { for (const id of o.shotIds || []) core.Shots.update(id, o.target === 'visual' ? { visual: '新画面 ' + id } : { video_prompt: '新稿 ' + id }); return { job: { id: 'w' } }; },
     startRegenerate: async ({ shotId }) => { rendered.push(shotId); const v = core.ShotVideos.create(p.id, shotId, { idx: 5, video_path: 'shots/n.mp4' }); fs.writeFileSync(path.join(qaDir, v.id + '.json'), JSON.stringify(shotId === a.id ? { verdict: 'fail', items: [{ key: 'duplicates', ok: false, note: '两个人' }] } : { verdict: 'pass', items: [] })); return { id: 'r' + shotId }; },
     getJob: () => ({ status: 'done' }), wait: async () => {}, qaFile: (_p, cand) => path.join(qaDir, cand + '.json'),
     unavailable: async () => '', qa: async () => null, exportChapter: async () => ({}),
@@ -185,4 +185,52 @@ test('承接段里就有的毛病：验收时间点落在承接上一镜的那�
   assert.equal(inheritedFromLeadIn(cand, '重复：2.3s 起两部手机'), null);
   assert.equal(inheritedFromLeadIn({ lead_in_frames: 0 }, '0.3s 两部手机'), null);
   assert.equal(inheritedFromLeadIn(cand, '人数不对'), null);
+});
+
+test('按审片意见重出：写稿任务跳过了有意见的镜（规则超预算），不拿旧稿重出，意见标 blocked（12-12 14-10）', async () => {
+  const core = await import('../lib/core/index.js');
+  const p = core.Projects.create({ name: '审片重出跳过', auto_script: false });
+  core.Chapters.create(p.id, { title: '第14章', script: 'x' });
+  const a = core.Shots.create(p.id, { chapter: '第14章', idx: 10, visual: '近景。', video_prompt: '旧稿' });
+  RN.addReviewNotes(p.id, [{ chapter: '第14章', idx: 10, text: '两个江澈', level: 'A' }], core.Shots.list(p.id));
+  const rendered = [];
+  const deps = {
+    submitPromptWrite: async () => ({ job: { id: 'w' } }), splitDense: async () => null,
+    startRegenerate: async ({ shotId }) => { rendered.push(shotId); return { id: 'r' }; },
+    getJob: () => ({ status: 'done' }), wait: async () => {}, qaFile: () => '', unavailable: async () => '', qa: async () => null, exportChapter: async () => ({}),
+  };
+  const { job } = RF.startReviewFix({ projectId: p.id, chapter: '第14章', deps });
+  for (let i = 0; i < 300 && !['done', 'failed', 'cancelled'].includes(core.Jobs.get(job.id).status); i++) await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(rendered, [], '旧稿不重出');
+  assert.equal(RN.loadReviewNotes(p.id).find((n) => n.shot_id === a.id).status, 'blocked');
+  assert.match(core.Jobs.get(job.id).result || core.Jobs.get(job.id).detail || '', /没重写成/);
+});
+
+test('按审片意见重出：出过片、规则超预算的有意见镜先拆成两镜，意见挂前一半，两半都重写重出', async () => {
+  const core = await import('../lib/core/index.js');
+  const p = core.Projects.create({ name: '审片重出拆镜', auto_script: false });
+  core.Chapters.create(p.id, { title: '第14章', script: 'x' });
+  const a = core.Shots.create(p.id, { chapter: '第14章', idx: 10, visual: '近景。', video_prompt: '旧稿', video_path: 'shots/old.mp4', status: 'done' });
+  RN.addReviewNotes(p.id, [{ chapter: '第14章', idx: 10, text: '两个江澈', level: 'A' }], core.Shots.list(p.id));
+  const writes = []; const rendered = []; const qaDir = path.join(tmp, 'qa9'); fs.mkdirSync(qaDir, { recursive: true });
+  const deps = {
+    splitDense: async (pid, s) => {
+      core.Shots.update(s.id, { idx: 10010 }); core.Shots.retire(s.id, { reason: 't' });
+      const first = core.Shots.create(pid, { chapter: '第14章', idx: 10, visual: '前半。' });
+      const second = core.Shots.create(pid, { chapter: '第14章', idx: 11, visual: '后半。' });
+      core.Shots.setCutIn(second.id, { state: 'head', reason: '同一分镜连续' });
+      return { first, second };
+    },
+    afterSplit: async () => {},
+    submitPromptWrite: async (o) => { for (const id of o.shotIds) core.Shots.update(id, { video_prompt: '新稿 ' + id }); writes.push([...o.shotIds].length); return { job: { id: 'w' } }; },
+    startRegenerate: async ({ shotId }) => { rendered.push(core.Shots.get(shotId).idx); const v = core.ShotVideos.create(p.id, shotId, { idx: 1, video_path: 'shots/n.mp4' }); fs.writeFileSync(path.join(qaDir, v.id + '.json'), JSON.stringify({ verdict: 'pass', items: [] })); return { id: 'r' }; },
+    getJob: () => ({ status: 'done' }), wait: async () => {}, qaFile: (_p, cand) => path.join(qaDir, cand + '.json'), unavailable: async () => '', qa: async () => null, exportChapter: async () => ({}),
+  };
+  const { job } = RF.startReviewFix({ projectId: p.id, chapter: '第14章', deps });
+  for (let i = 0; i < 300 && !['done', 'failed', 'cancelled'].includes(core.Jobs.get(job.id).status); i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(core.Jobs.get(job.id).status, 'done', core.Jobs.get(job.id).error || '');
+  assert.deepEqual(writes, [2]);
+  assert.deepEqual(rendered, [10, 11]);
+  const n = RN.loadReviewNotes(p.id)[0];
+  assert.notEqual(n.shot_id, a.id); assert.equal(core.Shots.get(n.shot_id).idx, 10);
 });
