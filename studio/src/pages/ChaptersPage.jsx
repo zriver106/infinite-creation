@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import clsx from 'clsx';
-import { BookOpen, Clapperboard, FileText, GripVertical, Layers, Pencil, Play, Plus, SlidersHorizontal, Square, Wand2, X } from 'lucide-react';
+import { BookOpen, Clapperboard, FileText, GripVertical, Layers, MessageSquareWarning, Pencil, Play, Plus, SlidersHorizontal, Square, Wand2, X } from 'lucide-react';
 import { api, uploadForm } from '../lib/api.js';
 import { fileUrl } from '../lib/format.js';
 import { Button, EmptyState, Field, Input, Progress, StatusPill, Textarea } from '../components/ui.jsx';
@@ -10,6 +10,7 @@ import ReferencePicker from '../components/ReferencePicker.jsx';
 import ChapterOps from '../components/ChapterOps.jsx';
 import { dupLines } from '../lib/duplicates.js';
 import ScriptDialog from '../components/ScriptDialog.jsx';
+import ReviewNotesDialog from '../components/ReviewNotesDialog.jsx';
 import { useToast } from '../components/toast.jsx';
 
 const GEN_LABEL = { empty: '无分镜', pending: '待生成', running: '生成中', done: '完成', failed: '失败' };
@@ -40,6 +41,7 @@ export default function ChaptersPage({ projectId, chapters, onRefresh, running, 
   const [savedRefs, setSavedRefs] = useState([]);
   const [operating, setOperating] = useState(null);
   const [scripting, setScripting] = useState(null);
+  const [reviewing, setReviewing] = useState(null);
   const [submitting, setSubmitting] = useState(null);
   const [sbSubmitting, setSbSubmitting] = useState(null);
   const [pwSubmitting, setPwSubmitting] = useState(null);
@@ -536,6 +538,9 @@ export default function ChaptersPage({ projectId, chapters, onRefresh, running, 
                           <Button variant="secondary" size="iconSm" title="剧本 / 提示词" aria-label="剧本 / 提示词" onClick={() => setScripting(c)}>
                             <FileText size={13} />
                           </Button>
+                          <Button variant="secondary" size="iconSm" title="审片意见：看、加、按意见重出" aria-label="审片意见" onClick={() => setReviewing(c)}>
+                            <MessageSquareWarning size={13} />
+                          </Button>
                           <Button variant="secondary" size="iconSm" title="编辑章节" aria-label="编辑章节" onClick={() => openEdit(c)}>
                             <Pencil size={13} />
                           </Button>
@@ -662,6 +667,7 @@ export default function ChaptersPage({ projectId, chapters, onRefresh, running, 
           onClose={() => setScripting(null)}
         />
       ) : null}
+      {reviewing ? <ReviewNotesDialog key={reviewing.id} projectId={projectId} chapter={reviewing} onClose={() => setReviewing(null)} /> : null}
     </div>
   );
 }
