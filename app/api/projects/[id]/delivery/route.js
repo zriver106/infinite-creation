@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 
 function payload(id) {
   const p = Projects.get(id);
-  return { ...readDeliverySettings(p), canvas: ((p && p.context) || {}).export_canvas === 'source' ? 'source' : '1080', log: readDeliveryLog(id, 10) };
+  return { ...readDeliverySettings(p), canvas: ((p && p.context) || {}).export_canvas === 'source' ? 'source' : '1080', stale_gate: ((p && p.context) || {}).stale_gate || 'auto', log: readDeliveryLog(id, 10) };
 }
 
 export async function GET(_req, { params }) {
@@ -53,7 +53,11 @@ export async function PUT(req, { params }) {
     if (body.canvas !== 'source' && body.canvas !== '1080') return NextResponse.json({ error: "canvas 只能是 'source' / '1080'" }, { status: 400 });
     writes.push(['export_canvas', body.canvas]);
   }
-  if (!writes.length) return NextResponse.json({ error: '缺少 dir / enabled / preview / canvas' }, { status: 400 });
+  if (body && body.stale_gate !== undefined) {
+    if (!['auto', 'warn', 'block'].includes(body.stale_gate)) return NextResponse.json({ error: "stale_gate 只能是 'auto' / 'warn' / 'block'（剧本已变、分镜过期时导出：auto＝480p 预出片提醒、720p 及以上或正式交付拦）" }, { status: 400 });
+    writes.push(['stale_gate', body.stale_gate]);
+  }
+  if (!writes.length) return NextResponse.json({ error: '缺少 dir / enabled / preview / canvas / stale_gate' }, { status: 400 });
   return withWriteContext('PUT /api/projects/:id/delivery', () => {
     for (const [k, v] of writes) Projects.setContextKey(id, k, v);
     return NextResponse.json(payload(id));

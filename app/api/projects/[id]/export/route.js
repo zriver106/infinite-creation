@@ -13,7 +13,7 @@ import { staleLeadInsOf, staleLeadInText } from '@/lib/agent/lead-in-ctx.js';
 import { pruneOlderChapterExports } from '@/lib/core/export-prune.js';
 import { broadcast } from '@/lib/ws.js';
 import { Jobs } from '@/lib/core/index.js';
-import { storyboardStale, ackScriptChange, STALE_TEXT } from '@/lib/core/storyboard-stale.js';
+import { checkStaleForExport } from '@/lib/core/storyboard-stale.js';
 import { assertAssembleGate, assembleGateReport, assembleGateReportNeeded, assembleGateWarnText, pendingChaptersText, ASSEMBLE_GATE_CODE } from '@/lib/core/dialogue-d-gate.js';
 
 export const dynamic = 'force-dynamic';
@@ -37,14 +37,14 @@ export async function POST(req, { params }) {
     // 同一章（或整片）已有导出在跑：不再起第二个，两个导出会抢着覆盖同一个交付文件（12-12 第13章 529dee02、9aef4453 前后 3 秒）
     const busyExport = Jobs.list(id).find((j) => j.type === 'export' && ['running', 'queued'].includes(j.status) && String((j.checkpoint && j.checkpoint.subject) || '') === String(chapter || ''));
     if (busyExport) return NextResponse.json({ error: (chapter ? '「' + chapter + '」' : '整片') + '已有导出在跑（' + busyExport.id.slice(0, 8) + '），等它跑完', code: 'EXPORT_BUSY', job: busyExport }, { status: 409 });
-    // 剧本已变、分镜过期：先标红提醒、不拦（12-12 有 5 章待总导定）；带 ack_script_change 表示核对过局部改已跟上，记下后不再标
+    // 剧本已变、分镜过期：开关 stale_gate（默认 auto：480p 预出片只提醒，720p 及以上或正式交付拦 409）；带 ack_script_change 表示核对过局部改已跟上，记下后不再标
     let storyboardStaleWarn = '';
     if (chapter) {
       const chRow = Chapters.list(id).find((c) => c.title === chapter || c.id === chapter);
       if (chRow) {
-        const st = storyboardStale(id, chRow, Shots.list(id).filter((s) => s.chapter === chRow.title));
-        if (st.stale && body && body.ack_script_change === true) ackScriptChange(id, chRow);
-        else if (st.stale) { storyboardStaleWarn = STALE_TEXT; broadcast({ projectId: id, type: 'export', phase: '剧本已变、分镜过期', detail: chapter + '：' + STALE_TEXT }); }
+        const st = checkStaleForExport(Projects.get(id), chRow, Shots.list(id).filter((s) => s.chapter === chRow.title), { ack: !!(body && body.ack_script_change === true) });
+        if (st.block) return NextResponse.json({ error: st.text, code: 'STORYBOARD_STALE' }, { status: 409 });
+        if (st.stale) { storyboardStaleWarn = st.text; broadcast({ projectId: id, type: 'export', phase: '剧本已变、分镜过期', detail: chapter + '：' + st.text }); }
       }
     }
     // 顺序：先章节 seq 再章内 idx（多章合并按全局 idx 会交叉成「第1章第1镜、第2章第1镜…」）
