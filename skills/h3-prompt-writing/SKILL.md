@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-8099922563 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-062d559f74 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -18,34 +18,34 @@ compatibility: Portable to any agent that can read local files — no external A
 |---|---|---|---|---|
 | A | A 铁律与流程 | 基础（已在上面，必读） | L50–L102 | 每次 |
 | B | B 提示词格式与标签 | 基础（已在上面，必读） | L104–L172 | 每次 |
-| G | G 规划与拆段（一场：时刻 → 生成段 → 逐段写） | 基础（已在上面，必读） | L174–L366 | 每次 |
-| F | F 一致性（人物、服装、场景、道具、站位、人数） | 基础（已在上面，必读） | L368–L444 | 每次 |
-| C | C 心声 | 分册 | L449–L500 | 有心声 |
-| C2 | C2 心声闭嘴嘴形表 | 分册 | L502–L524 | 有心声 |
-| D | D 系统声与光幕 | 分册 | L526–L543 | 每次 |
-| E0 | E0 静默与人声背景（E-009、E-013） | 分册 | L545–L558 | 每次 |
-| E | E 人声与台词 | 分册 | L560–L644 | 有台词 |
-| E2 | E2 多人同镜（开口、视线） | 分册 | L646–L660 | 两人及以上、call |
-| FX | F9 一致性细则（待测：前景半截头肩、机位景别、座位姿态、桌面道具、背景人群、视线、开场状态句、关键道具） | 分册 | L662–L778 | 两人及以上、有道具、桌面、车、绑了场景 |
-| P | P 手机（FX-011、FX-012） | 分册 | L780–L810 | phone |
-| PC | PC 通话声音（E-002、E-005） | 分册 | L812–L820 | call |
-| F5V | F5 多人同场多视角定义图（_MV） | 分册 | L822–L843 | 两人及以上 |
-| F6V | F6 场景多视角总图与机位场景图 | 分册 | L845–L859 | 本镜地点有过审的场景多视角总图 |
-| H1 | H1 镜头、运镜与打戏节奏 | 分册 | L861–L910 | 有运镜、动作、打戏 |
-| H1W | H1W 行进中的戏与静态对话（H1-005） | 分册 | L912–L928 | walk |
-| H2C | H2C 表现通用 | 分册 | L930–L939 | 有【表现】行 |
-| H2 | H2 Q版与特效 | 分册 | L941–L1003 | 【表现】Q版/特效 |
-| H2L | H2L 流行语与谐音 | 分册 | L1005–L1017 | 【表现】流行语/谐音/段子 |
-| H2G | H2G 开场画面与光幕位置（每镜必读） | 分册 | L1019–L1031 | 每次 |
-| J | J 资产与绑定 | 分册 | L1033–L1081 | 绑定、参考图有疑问、绑了场景 |
-| L | L 现实逻辑与剧情 | 分册 | L1083–L1112 | 有交易、冲突、回忆 |
-| B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L1114–L1155 | 用到时再查 |
-| Q | Q 审片 | 分册 | L1157–L1284 | 用到时再查 |
-| X | X 导出、合成与交付 | 分册 | L1286–L1470 | 用到时再查 |
-| G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1472–L1546 | 规划一场时读一次 |
+| G | G 规划与拆段（一场：时刻 → 生成段 → 逐段写） | 基础（已在上面，必读） | L174–L370 | 每次 |
+| F | F 一致性（人物、服装、场景、道具、站位、人数） | 基础（已在上面，必读） | L372–L452 | 每次 |
+| C | C 心声 | 分册 | L457–L508 | 有心声 |
+| C2 | C2 心声闭嘴嘴形表 | 分册 | L510–L532 | 有心声 |
+| D | D 系统声与光幕 | 分册 | L534–L553 | 每次 |
+| E0 | E0 静默与人声背景（E-009、E-013） | 分册 | L555–L568 | 每次 |
+| E | E 人声与台词 | 分册 | L570–L654 | 有台词 |
+| E2 | E2 多人同镜（开口、视线） | 分册 | L656–L670 | 两人及以上、call |
+| FX | F9 一致性细则（待测：前景半截头肩、机位景别、座位姿态、桌面道具、背景人群、视线、开场状态句、关键道具） | 分册 | L672–L791 | 两人及以上、有道具、桌面、车、绑了场景 |
+| P | P 手机（FX-011、FX-012） | 分册 | L793–L823 | phone |
+| PC | PC 通话声音（E-002、E-005） | 分册 | L825–L833 | call |
+| F5V | F5 多人同场多视角定义图（_MV） | 分册 | L835–L856 | 两人及以上 |
+| F6V | F6 场景多视角总图与机位场景图 | 分册 | L858–L872 | 本镜地点有过审的场景多视角总图 |
+| H1 | H1 镜头、运镜与打戏节奏 | 分册 | L874–L923 | 有运镜、动作、打戏 |
+| H1W | H1W 行进中的戏与静态对话（H1-005） | 分册 | L925–L941 | walk |
+| H2C | H2C 表现通用 | 分册 | L943–L952 | 有【表现】行 |
+| H2 | H2 Q版与特效 | 分册 | L954–L1016 | 【表现】Q版/特效 |
+| H2L | H2L 流行语与谐音 | 分册 | L1018–L1030 | 【表现】流行语/谐音/段子 |
+| H2G | H2G 开场画面与光幕位置（每镜必读） | 分册 | L1032–L1044 | 每次 |
+| J | J 资产与绑定 | 分册 | L1046–L1094 | 绑定、参考图有疑问、绑了场景 |
+| L | L 现实逻辑与剧情 | 分册 | L1096–L1125 | 有交易、冲突、回忆 |
+| B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L1127–L1168 | 用到时再查 |
+| Q | Q 审片 | 分册 | L1170–L1297 | 用到时再查 |
+| X | X 导出、合成与交付 | 分册 | L1299–L1483 | 用到时再查 |
+| G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1485–L1559 | 规划一场时读一次 |
 
 地图结束。下面是基础规则。
-本段校验码：CC521945
+本段校验码：8D0B98FF
 
 ## A 铁律与流程
 
@@ -323,7 +323,11 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
   - 换了地点、跳了时间，写无需衔接；
   - 剧本上一场末尾【衔接】写了承接（比如人从办公室直接走到走廊，中间没断），写衔接首帧；
   - 本章第一场和上一章怎么接，见 G-008。
-- 场内部的生成段系统一律衔接首帧，写手不标。
+- 场内部的生成段系统默认衔接首帧，写手不标；但画面以「直接切」「快切」「切回」等开头的段不接上一镜尾帧。
+  - 不接的段，开头画面没有上一镜可接：第一个时刻自己写清机位、画里有谁、每人在哪、什么姿势和状态，不写「接上一镜」「延续上一镜」「上一镜定格松开」这类话。
+  - 开头画里只出现本段绑定的人物。
+  - 正例：「直接切。近景，餐桌右侧朝男人，画里一人：他坐着，右手捏一支牙签，盯着桌上的西瓜。」
+  - 反例：「直接切。上一镜的定格松开，他长出一口气。」（模型不知道上一镜是什么，开头会乱补人和背景）
 - 插入镜（must_see 屏幕插入、插在中间的闪回）系统处理成无需衔接，它后面的时刻接它前面的时刻。
 - 写衔接首帧的场，第一个时刻开头约 1 秒不开口，开场状态照上一场结尾；上一场最后一个时刻结尾约 1 秒不说话、不开新动作。
 
@@ -363,7 +367,7 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 | continuous | 和下一时刻之间不剪写 true |
 
 名字都写资产名，系统换成资产；资产库还没有的照写，系统记下交资产线。
-本段校验码：19EE40AA
+本段校验码：F43C42F3
 
 ## F 一致性（人物、服装、场景、道具、站位、人数）
 
@@ -392,11 +396,15 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 
 #### 〔F-003〕 第2、3集通过后转正：**Prop size lock (TR-V03).** A prop whose reference is a multi-view or a sized sheet gets one fixed size sentence in every shot: `The <prop> is <real-world size from the prop sheet> and it never grows or shrinks.`
 
-#### 〔F-004〕 第2、3集通过后转正：**Adjacent-shot position lock (TR-V10), screen sides only.** Every shot of a scene states who is on which side of whom, as **screen-left / screen-right** only. Never a person's own side (`on his right`, `at <B>'s left`, `right-hand side`): H3 reads it as a screen side and the seating flips (案-F-F004-SIDE-01). Convert with the facing: a person facing the camera has his own right on screen-left. Body parts keep their own side (`his right cheek`). Only for two shots with continuous action does the next shot open with `The characters keep the same left-right positions as in the previous shot: <A> stays on screen-left of <B>.` After a camera change, jump cut or time skip, write only who is on which screen side in the new framing; never tie the camera or frame to the previous shot. With a blocking table and a camera rig the sides are computed (F6V); the pre-render check flags own-side words.
+#### 〔F-004〕 第2、3集通过后转正：**Adjacent-shot position lock (TR-V10), screen sides only.** Every shot of a scene states who is on which side of whom, as **screen-left / screen-right** only. Never a person's own side (`on his right`, `at <B>'s left`, `right-hand side`): H3 reads it as a screen side and the seating flips (案-F-F004-SIDE-01). Convert with the facing: a person facing the camera has his own right on screen-left. Body parts keep their own side (`his right cheek`). Only for two shots with continuous action does the next shot open with `The characters keep the same left-right positions as in the previous shot: <A> stays on screen-left of <B>.` After a camera change, jump cut or time skip, write only who is on which screen side in the new framing; never tie the camera or frame to the previous shot. The same for place and objects: never `the same spot as before`, `as in the previous shot`, `the same desk as before`; each shot writes its own camera direction and the landmarks in view, because the model never sees the previous prompt (it invents a new face and background). With a blocking table and a camera rig the sides are computed (F6V); the pre-render check flags own-side words.
 
 #### 〔F-005〕 第2、3集通过后转正：**Every shot binds a scene (TR-V12).** `scene_ids` is never empty (gate SCENE_UNBOUND); same-scene shots share one scene sentence (F-001 item 14).
 
 #### 〔F-006〕 **Hand props: write where the prop stays and where it never goes.** Anything that could go to the face (cup, glass, bottle, phone, cigarette, food, chopsticks) gets its position for the whole shot (`she holds the cup at chest level the whole time; it never goes to her mouth`); a sip or call gets the exact seconds, and the mouth stays clear during any `<d>` line.
+
+#### 〔F-011〕 **Skin colour changes stay light and local.** Embarrassment, anger, holding breath or heat: write `a faint pink blush on his cheekbones` and keep it to that one shot. Never `deep red`, `turns red`, `a flush spreads over his face`, `his whole face goes red`: H3 paints the whole face red and the next shot carries it over.
+
+#### 〔F-012〕 **Partial undress: name what covers the body and lock the framing.** Bathing, changing, a bare-chested scene: write what covers him (`a white bath towel wrapped around his waist`) in every shot of the scene, the framing that keeps the rest out of frame (`framed from the chest up`), and bind that state as a costume; `costume_ids` is never empty. Never `wearing only shorts` with no costume bound: the towel or shorts vanish between shots.
 
 #### 〔F-007〕 **No glasses unless the story gives a reason.** Write `no glasses` into each lock sentence; a character with glasses by design keeps the same pair in every shot.
 
@@ -441,5 +449,5 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 - dialogue 的说话人必须在这一刻的 characters 或 offscreen 里，名字和资产名一致；旁白除外。
 - 每个场第一个时刻的 visual 开头写开场状态（每人位置和姿势、手里和桌上的东西）；衔接上一场的，和上一场结尾一致，跨集也一样。
 - 资产写名字，系统换成 id。库里没有的起一个名字照写，系统标待建；不借别人的服装、别处的场景顶替。
-本段校验码：E5C80A02
+本段校验码：594B35C5
 
