@@ -43,7 +43,7 @@ export default function ReviewNotesDialog({ projectId, chapter, onClose }) {
         <div className="max-h-[360px] overflow-auto rounded border border-[var(--line)]">
           {notes.length ? notes.map((n) => (
             <div key={n.id} className="flex gap-2 border-t border-[var(--line)] p-2 first:border-t-0">
-              <div className="w-12 shrink-0 text-[var(--fg-3)]">镜 {n.idx}{n.level ? <div><Badge tone={n.level === 'A' ? 'danger' : 'warning'}>{n.level}</Badge></div> : null}</div>
+              <div className="w-12 shrink-0 text-[var(--fg-3)]">镜 {n.idx}{n.level ? <div><Badge tone={n.level === 'A' || n.source === 'clip-qa' ? 'danger' : 'warning'}>{n.source === 'clip-qa' ? '验收' : n.level}</Badge></div> : null}</div>
               <div className="min-w-0 flex-1">
                 <div className="break-words text-[var(--fg)]">{n.text}</div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--fg-4)]">

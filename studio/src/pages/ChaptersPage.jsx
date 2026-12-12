@@ -42,6 +42,12 @@ export default function ChaptersPage({ projectId, chapters, onRefresh, running, 
   const [operating, setOperating] = useState(null);
   const [scripting, setScripting] = useState(null);
   const [reviewing, setReviewing] = useState(null);
+  // 每章没解决的审片意见数（含成片验收自动记的，12-12）：章节行按钮上标红
+  const [openNotes, setOpenNotes] = useState({});
+  const loadOpenNotes = useCallback(() => {
+    api.get('/api/projects/' + projectId + '/review-notes').then((r) => { const m = {}; for (const n of (r && r.notes) || []) if (['open', 'qa_fail', 'blocked', 'waiting_master'].includes(n.status)) m[n.chapter] = (m[n.chapter] || 0) + 1; setOpenNotes(m); }).catch(() => {});
+  }, [projectId]);
+  useEffect(() => { loadOpenNotes(); }, [loadOpenNotes]);
   const [submitting, setSubmitting] = useState(null);
   const [sbSubmitting, setSbSubmitting] = useState(null);
   const [pwSubmitting, setPwSubmitting] = useState(null);
@@ -538,8 +544,9 @@ export default function ChaptersPage({ projectId, chapters, onRefresh, running, 
                           <Button variant="secondary" size="iconSm" title="剧本 / 提示词" aria-label="剧本 / 提示词" onClick={() => setScripting(c)}>
                             <FileText size={13} />
                           </Button>
-                          <Button variant="secondary" size="iconSm" title="审片意见：看、加、按意见重出" aria-label="审片意见" onClick={() => setReviewing(c)}>
-                            <MessageSquareWarning size={13} />
+                          <Button variant="secondary" size="iconSm" title={'审片意见：看、加、按意见重出' + (openNotes[c.title] ? '（' + openNotes[c.title] + ' 条没解决）' : '')} aria-label="审片意见" onClick={() => setReviewing(c)}>
+                            <MessageSquareWarning size={13} className={openNotes[c.title] ? 'text-[var(--danger,#e5484d)]' : ''} />
+                            {openNotes[c.title] ? <span className="ml-0.5 text-[10px] font-semibold text-[var(--danger,#e5484d)]">{openNotes[c.title]}</span> : null}
                           </Button>
                           <Button variant="secondary" size="iconSm" title="编辑章节" aria-label="编辑章节" onClick={() => openEdit(c)}>
                             <Pencil size={13} />
@@ -667,7 +674,7 @@ export default function ChaptersPage({ projectId, chapters, onRefresh, running, 
           onClose={() => setScripting(null)}
         />
       ) : null}
-      {reviewing ? <ReviewNotesDialog key={reviewing.id} projectId={projectId} chapter={reviewing} onClose={() => setReviewing(null)} /> : null}
+      {reviewing ? <ReviewNotesDialog key={reviewing.id} projectId={projectId} chapter={reviewing} onClose={() => { setReviewing(null); loadOpenNotes(); }} /> : null}
     </div>
   );
 }

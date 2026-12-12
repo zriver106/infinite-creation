@@ -32,15 +32,15 @@ test('切回同一地点：场景资产同根（宴中满座是包厢的子资�
 
 test('验收项：有服装才验服装，有对照帧才验切回；缺项算不过', async () => {
   const { qaKeysFor, qaPrompt, normalizeQa } = await import('../lib/agent/clip-qa.js');
-  assert.deepEqual(qaKeysFor({ space: 'x' }), ['blocking', 'landmarks', 'crowd', 'duplicates']);
+  assert.deepEqual(qaKeysFor({ space: 'x' }), ['blocking', 'landmarks', 'crowd', 'duplicates', 'skin']);
   const spec = { visual: '主桌，方芸起身', costumes: ['何启航·深灰Polo：深灰短袖Polo衫'], costumeImages: 1, cutback: '第20镜' };
   const keys = qaKeysFor(spec);
-  assert.deepEqual(keys, ['blocking', 'landmarks', 'crowd', 'duplicates', 'costume', 'cutback']);
+  assert.deepEqual(keys, ['blocking', 'landmarks', 'crowd', 'duplicates', 'costume', 'cutback', 'skin']);
   const p = qaPrompt(spec);
   assert.match(p, /没有站位表/); assert.match(p, /深灰Polo/); assert.match(p, /第20镜中帧/); assert.match(p, /胸牌/); assert.match(p, /菜和道具/);
-  const r = normalizeQa({ items: [{ key: 'costume', ok: false, note: '中帧何启航 Polo 变灰绿' }, ...['blocking', 'landmarks', 'crowd', 'duplicates', 'cutback'].map((key) => ({ key, ok: true }))] }, keys);
+  const r = normalizeQa({ items: [{ key: 'costume', ok: false, note: '中帧何启航 Polo 变灰绿' }, ...['blocking', 'landmarks', 'crowd', 'duplicates', 'cutback', 'skin'].map((key) => ({ key, ok: true }))] }, keys);
   assert.equal(r.verdict, 'fail'); assert.deepEqual(r.failed, ['服装：中帧何启航 Polo 变灰绿']);
-  assert.equal(normalizeQa({ items: [] }, keys).items.length, 6);
+  assert.equal(normalizeQa({ items: [] }, keys).items.length, 7);
 });
 
 test('没有空间段（没走多视角、没站位表）也验，并带上服装和切回对照帧', async () => {
@@ -115,4 +115,20 @@ test('同场背景人衣着：取同一地点、离得最近的镜，带上一�
   const r = sceneBackgroundPeople(list[3], list);
   assert.deepEqual(r.map((x) => x.shot), ['第2章第2镜', '第1章第9镜']);
   assert.match(r[0].text, /brown checked shirt/);
+});
+
+test('12-12 新验收项：认人、画面字、肤色、说话人；静止本机算；随机问题记审片意见', async () => {
+  const m = await import('../lib/agent/clip-qa.js');
+  const shot = { id: 's1', idx: 3, chapter: '第13章', visual: '手机特写。【必见：「余额 4,736,218.50元」】', dialogue: '江澈：多少？\n许曼宁（心声）：别问了' };
+  const spec = { faceImages: 2, faceNames: ['江澈', '许曼宁'], mustSee: m.mustSeeOfShot(shot), lines: m.dialogueLinesOfShot(shot), frameTimes: [0.3, 2.3] };
+  assert.deepEqual(spec.mustSee, ['余额 4,736,218.50元']);
+  assert.deepEqual(m.qaKeysFor(spec), ['blocking', 'landmarks', 'crowd', 'duplicates', 'identity', 'text', 'skin', 'speaker']);
+  const p = m.qaPrompt(spec); assert.match(p, /江澈、许曼宁/); assert.match(p, /4,736,218\.50/); assert.match(p, /涂了一层色块/); assert.match(p, /许曼宁（心声）/);
+  const spans = await m.freezeSpans('x.mp4', { run: async () => '[freezedetect] lavfi.freezedetect.freeze_start: 1.2\n[freezedetect] lavfi.freezedetect.freeze_duration: 7.5\n[freezedetect] lavfi.freezedetect.freeze_start: 9' });
+  assert.deepEqual(spans, [{ start: 1.2, dur: 7.5 }, { start: 9, dur: null }]);
+  const r = { verdict: 'fail', items: [{ key: 'skin', ok: false, note: '2.3 秒江澈脸上一块红' }, { key: 'blocking', ok: false, note: '站错' }, { key: 'duplicates', ok: false, kind: 'clothes', note: '撞衫' }] };
+  const added = []; const deps = { selectedForShot: () => ({ id: 'c1' }), add: (pid, items) => { added.push(...items); return { added: items }; } };
+  m.noteQaFailures('p', shot, 'c1', r, deps);
+  assert.equal(added.length, 1); assert.match(added[0].text, /^成片验收（候选 c1）：肤色：2\.3 秒/); assert.doesNotMatch(added[0].text, /站错|撞衫/); assert.equal(added[0].source, 'clip-qa');
+  assert.equal(m.noteQaFailures('p', shot, 'c2', r, deps), null);
 });
