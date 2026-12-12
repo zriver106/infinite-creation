@@ -134,3 +134,11 @@ test('12-12 新验收项：认人、画面字、肤色、说话人；静止本�
   assert.equal(added.length, 1); assert.match(added[0].text, /^成片验收（候选 c1）：肤色：2\.3 秒/); assert.doesNotMatch(added[0].text, /站错|撞衫/); assert.equal(added[0].source, 'clip-qa');
   assert.equal(m.noteQaFailures('p', shot, 'c2', r, deps), null);
 });
+
+test('验收服装项带上提示词里此刻穿戴的变化（12-28 口罩已摘下）', async () => {
+  const { wearNowOf } = await import('../lib/agent/clip-qa.js');
+  const p = '__MINIMAX_H3_REF_1__ is Jiang Che: plain black baseball cap, white T-shirt; his face mask is off and in his pocket. He drives off.';
+  assert.equal(wearNowOf(p).length, 1);
+  assert.match(wearNowOf(p)[0], /mask is off/);
+  assert.equal(wearNowOf('He turns off the engine.').length, 0);
+});
