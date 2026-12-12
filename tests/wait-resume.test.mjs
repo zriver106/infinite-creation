@@ -57,7 +57,7 @@ test('续出起任务带上本章所有开着、没阻断的意见，和人点�
 
 test('屏幕母版自动审连续两次不过：不再续出、标需人工；人工退回后重新计数；同一镜 30 分钟只起一次（停因文字变了也不起）', async () => {
   const W = await import('../lib/agent/wait-resume.js');
-  const fail = (id, t) => ({ id, name: 'M', image_path: id + '.png', status: 'review', created_at: t, params: JSON.stringify({ ui_master: { auto: true, auto_review: { ok: false, problems: ['版式不对：要聊天界面'] } } }) });
+  const fail = (id, t) => ({ id, name: 'M', image_path: id + '.png', status: 'review', created_at: t, params: JSON.stringify({ ui_master: { auto: true, v: 99, auto_review: { ok: false, problems: ['版式不对：要聊天界面'] } } }) });
   const shot = { id: 's1', chapter: '第12章', idx: 44, mode: 'ui_insert', status: 'done', error: '待审图：UI 母版「M」还没审过' };
   const one = W.waitingShots([shot], [fail('a', 1)]);
   assert.equal(one[0].ready, true, '一次不过还续');
@@ -78,4 +78,16 @@ test('屏幕母版自动审连续两次不过：不再续出、标需人工；�
   shot.error = '待审图：UI 母版「M」还没审过；自动审没过：别的原因';
   await W.resumeTick('p', deps2);
   assert.deepEqual(calls, ['regen'], '停因文字变了，30 分钟内也不再起');
+});
+
+test('合成升级或版式换了：旧母版自动审不过不算数，重新计数、照常续出（总导 12-12）', async () => {
+  const W = await import('../lib/agent/wait-resume.js');
+  const { COMPOSE_VER } = await import('../lib/core/ui-master-compose.js');
+  const mk = (id, t, um) => ({ id, name: 'M', image_path: id + '.png', status: 'review', created_at: t, params: JSON.stringify({ ui_master: { auto: true, text: '梅园国际酒店', auto_review: { ok: false, problems: ['x'] }, ...um } }) });
+  const shot = { id: 's1', chapter: '第12章', idx: 44, mode: 'ui_insert', status: 'done', error: '待审图：UI 母版「M」还没审过',
+    visual: '插入：「梅园国际酒店」。载体：江澈的手机屏幕，聊天App对话界面里对方发来的一张位置卡片（上半是地图缩略图和定位针，下半一行地点名）' };
+  assert.equal(W.autoFails([mk('a', 1, { v: COMPOSE_VER - 1 }), mk('b', 2, { v: COMPOSE_VER - 1 })], 'M', { shot }).n, 0, '旧版合成的不算');
+  assert.equal(W.autoFails([mk('a', 1, { v: COMPOSE_VER, kind: 'app' }), mk('b', 2, { v: COMPOSE_VER, kind: 'app' })], 'M', { shot }).n, 0, '本镜现在判 location，旧的 app 不算');
+  assert.equal(W.autoFails([mk('a', 1, { v: COMPOSE_VER, kind: 'location' }), mk('b', 2, { v: COMPOSE_VER, kind: 'location' })], 'M', { shot }).n, 2);
+  assert.equal(W.waitingShots([shot], [mk('a', 1, { v: COMPOSE_VER - 1, kind: 'app' }), mk('b', 2, { v: COMPOSE_VER - 1, kind: 'app' })])[0].ready, true);
 });
