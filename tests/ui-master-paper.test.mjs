@@ -22,3 +22,11 @@ test('插入镜不复用出图模型画的母版；系统合成的照常', () =>
   const auto = { ...drawn, params: { ui_master: { auto: true, display: { lines: ['16:00'] } } } };
   assert.ok(!uiMasterFit(shot, auto, { mustText: '16:00', insert: true }).why.some((w) => /出图模型画的母版/.test(w)));
 });
+
+test('必见只由几条「」组成：一条一行、引号不上屏；「」外有字照原样', async () => {
+  const { linesOf } = await import('../lib/core/ui-master-fit.js');
+  const { autoMasterName } = await import('../lib/core/ui-master-compose.js');
+  assert.deepEqual(linesOf('「扣款成功」「-550,000.00」'), ['扣款成功', '-550,000.00']);
+  assert.deepEqual(linesOf('程晓棠 邀请你加入了群聊「同学聚会」'), ['程晓棠', '邀请你加入了群聊「同学聚会」']);
+  assert.equal(autoMasterName({ kind: 'app', text: '「扣款成功」「-550,000.00」', owner: '江澈的手机' }), '江澈的手机·屏幕·扣款成功-550,000.00·正视UI母版');
+});
