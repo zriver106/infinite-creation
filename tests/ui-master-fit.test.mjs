@@ -63,9 +63,11 @@ test('2b 屏幕插入镜：母版上的字和必见行数、内容不同不复�
   assert.deepEqual(F.linesOf('【祛病丸】服之可消灾除病'), ['【祛病丸】服之可消灾除病'], '括号外的后半句不丢');
   const s35 = { mode: 'ui_insert', visual: '插入：【祛病丸】服之可消灾除病。。' };
   assert.equal(F.uiMasterFit(s35, PANEL, { mustText: UM.mustSeeTextOf(s35), insert: true }).ok, false);
-  const friend = { name: '客人手机屏幕·添加韩子骁好友页·正视UI母版', image_path: 'x.png', status: 'done', params: { ui_master: { spec: { literals: ['添加好友', '韩子骁', '添加到通讯录'] } } } };
+  const friend = { name: '客人手机屏幕·添加韩子骁好友页·正视UI母版', image_path: 'x.png', status: 'done', params: { ui_master: { auto: true, spec: { literals: ['添加好友', '韩子骁', '添加到通讯录'] } } } };
   assert.equal(F.uiMasterFit({}, friend, { mustText: '添加到通讯录　韩子骁', insert: true }).ok, false, '多一行「添加好友」');
   assert.equal(F.uiMasterFit({}, friend, { mustText: '添加好友 韩子骁 添加到通讯录', insert: true }).ok, true);
+  // 12-12：出图模型画的（没有 auto）插入镜不复用
+  assert.equal(F.uiMasterFit({}, { ...friend, params: { ui_master: { spec: friend.params.ui_master.spec } } }, { mustText: '添加好友 韩子骁 添加到通讯录', insert: true }).ok, false);
   // 旧版系统合成（_auto.png，屏幕外画了背景）不复用
   const legacy = { name: '手机·屏幕·一小时后·正视UI母版', image_path: 'assets/props/a_auto.png', status: 'done', description: '屏幕字插入镜的 UI 母版（系统本机合成，手机屏幕版式）：一小时后' };
   assert.equal(F.isLegacyAutoMaster(legacy), true);

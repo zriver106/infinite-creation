@@ -8,6 +8,7 @@ kind：
 - app：手机 App 页：顶栏色块、图标圆、内容卡片（带数字的行放大）、按钮（「添加」「确认」「支付」这类行画成按钮），下面几条无字列表色块。
 - phone：普通手机通知：锁屏深色渐变上一张白色通知卡片，卡片里一行一个元素。
 - panel：系统光幕：半透明深青底、发光圆角框、四角折线、白色粗体字，第一行最大。
+- paper：纸面、牌子、名片（合同、单据、考勤表、价目牌）：米白纸张带细阴影，黑字，第一行加粗居中当标题，其余左对齐（12-12）。
 除 title 外，画布 1920x1080 透明（PNG 带 alpha），只画屏幕或光幕本体；背景由出片时用本镜场景图垫（lib/core/ui-insert.js）。
 屏幕上只写传进来的字，不另外编字（时间、App 名都不加）。只用本机字体，不联网。
 """
@@ -16,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 W, H = 1920, 1080
 FONT_CANDIDATES = [r'C:\Windows\Fonts\msyhbd.ttc', r'C:\Windows\Fonts\msyh.ttc', r'C:\Windows\Fonts\simhei.ttf', r'C:\Windows\Fonts\NotoSansSC-VF.ttf']
-KINDS = ('title', 'computer', 'app', 'phone', 'panel')
+KINDS = ('title', 'computer', 'app', 'phone', 'panel', 'paper')
 BUTTON_RE = re.compile(r'^(添加|确认|确定|支付|付款|发送|登录|关注|同意|接受|立即|提交|取消|重试|下一步|完成)')
 NUM_RE = re.compile(r'[0-9０-９]|[零〇一二两三四五六七八九十百千万亿]{2,}')
 FAIL_RE = re.compile(r'失败|错误|连接|加载|网络')
@@ -250,6 +251,33 @@ def phone(lines, out):
     img.save(out)
 
 
+def paper(lines, out):
+    img = canvas()
+    bx0, by0, bx1, by1 = 360, 90, W - 360, H - 90
+    sh = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rectangle([bx0 + 14, by0 + 18, bx1 + 14, by1 + 18], fill=(0, 0, 0, 120))
+    img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(16)))
+    d = ImageDraw.Draw(img)
+    d.rectangle([bx0, by0, bx1, by1], fill=(246, 243, 234, 255), outline=(210, 205, 192, 255), width=2)
+    max_w = (bx1 - bx0) - 200
+    tsz = fit_size(d, lines[:1], max_w, 84, 36)
+    rest = lines[1:]
+    rsz, rows = rows_in_box(d, rest, max_w, (by1 - by0) - 160 - int(tsz * 2), min(tsz, 60), 28, 1.6) if rest else (0, [])
+    trows = wrap(d, lines[0], font(tsz), max_w)
+    total = int(tsz * 1.5) * len(trows) + (int(tsz * 0.6) if rows else 0) + int(rsz * 1.6) * len(rows)
+    y = by0 + max(80, ((by1 - by0) - total) // 2)
+    for r in trows:
+        center_text(d, W // 2, y, r, font(tsz), (24, 24, 26, 255)); y += int(tsz * 1.5)
+    if rows:
+        y += int(tsz * 0.6)
+        d.line([bx0 + 100, y - int(tsz * 0.35), bx1 - 100, y - int(tsz * 0.35)], fill=(120, 116, 106, 255), width=2)
+        f = font(rsz)
+        for r in rows:
+            b = d.textbbox((0, 0), r, font=f)
+            d.text((bx0 + 100 - b[0], y - b[1]), r, font=f, fill=(30, 30, 32, 255)); y += int(rsz * 1.6)
+    img.save(out)
+
+
 def panel(lines, out):
     img = canvas()
     bx0, by0, bx1, by1 = 300, 120, W - 300, H - 120
@@ -290,5 +318,5 @@ if __name__ == '__main__':
     if kind not in KINDS:
         sys.exit('kind 只能是 ' + ' / '.join(KINDS))
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    {'title': title, 'computer': computer, 'app': app, 'phone': phone, 'panel': panel}[kind](lines, out)
+    {'title': title, 'computer': computer, 'app': app, 'phone': phone, 'panel': panel, 'paper': paper}[kind](lines, out)
     print(out)
