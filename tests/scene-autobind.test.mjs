@@ -16,7 +16,7 @@ test('场头解析：括号里的「·」不分段', () => {
   assert.deepEqual(segsOf('城市道路（行车过场·通用）'), ['城市道路（行车过场通用）']);
 });
 
-test('同场已绑的先用；地点表按子地点和时段挑变体，不拿别的房间凑；屏幕插入镜和已绑的不动', () => {
+test('同场已绑的先用；地点表按子地点和时段挑变体，不拿别的房间凑；屏幕插入镜只照同场已绑的绑、已绑的不动', () => {
   const shots = [
     S('a', '第1章', 1, '【第1场｜白天｜别墅·一楼客厅】', ['kt']),
     S('b', '第1章', 2, '【第1场｜白天｜别墅·一楼客厅】'),
@@ -25,10 +25,11 @@ test('同场已绑的先用；地点表按子地点和时段挑变体，不拿�
     S('e', '第1章', 5, '【第3场｜白天｜别墅·二楼书房】'),
     S('f', '第1章', 6, '【第4场｜白天｜别墅·前院】'),
     S('g', '第1章', 7, '【第4场｜白天｜别墅·前院】', [], 'ui_insert'),
+    S('h', '第1章', 8, '【第1场｜白天｜别墅·一楼客厅】', [], 'ui_insert'),
   ];
   const r = planSceneBinds('p', {}, { shots, assets, locations });
   const got = Object.fromEntries(r.plan.map((p) => [p.shot.id, p.ids[0]]));
-  assert.deepEqual(got, { b: 'kt', c: 'hyn', d: 'road' });
+  assert.deepEqual(got, { b: 'kt', c: 'hyn', d: 'road', h: 'kt' });   // 插入镜只照同场已绑的绑（垫底用），不进缺图单
   const miss = Object.fromEntries(r.missing.map((m) => [m.place, m.shots.map((s) => s.id)]));
   assert.deepEqual(miss, { '别墅·二楼书房': ['e'], '别墅·前院·白天': ['f'] });   // 地点表写了变体还没出图：缺图单用变体名
 });

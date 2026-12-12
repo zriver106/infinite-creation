@@ -424,6 +424,9 @@ export default function ChaptersPage({ projectId, chapters, onRefresh, running, 
                     <StatusPill status={c.genStatus === 'running' ? 'running' : c.genStatus === 'done' ? 'done' : c.genStatus === 'failed' ? 'failed' : 'pending'}>
                       {GEN_LABEL[c.genStatus] || c.status}
                     </StatusPill>
+                    {c.storyboardStale ? (
+                      <span title="本章剧本在拆分镜之后改过，分镜还是按旧剧本拆的；整章重拆后再导出" className="ml-1.5"><StatusPill status="failed">剧本已变、分镜过期</StatusPill></span>
+                    ) : null}
                   </div>
                 </div>
 
