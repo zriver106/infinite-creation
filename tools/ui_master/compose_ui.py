@@ -1,17 +1,26 @@
 # -*- coding: utf-8 -*-
-"""屏幕字 UI 母版本机合成（总导 12-06：must_see_kind=screen 的段，系统自己合成 UI 母版，不等出图）。
+"""屏幕字 UI 母版本机合成（总导 12-06 起；12-11 分版式、去背景）。
 
-用法：python compose_ui.py <kind: phone|panel> <out.png> <line1> [line2 ...]
-- 画面一律 16:9 横版 1920x1080（插入镜直接铺满全屏）。
-- phone：深色虚化背景 + 竖屏手机（黑边框、白底屏幕、顶部状态栏），屏幕里大字一行一个元素。
-- panel：照项目「系统·光幕A版」的版式——深青色底、发光圆角框、四角装饰，白色粗体字，第一行最大。
-只用本机字体（微软雅黑粗体 / 黑体），不联网。
+用法：python compose_ui.py <kind> <out.png> <line1> [line2 ...]
+kind：
+- title：全屏字卡（「一小时后」「次日」这类时间字）。深色底、白色大字，不画手机。整张不透明。
+- computer：电脑显示器里的浏览器窗口（标题栏三个圆点、地址栏色块），内容区居中写字；写了失败/错误/连接的加一个转圈。
+- app：手机 App 页：顶栏色块、图标圆、内容卡片（带数字的行放大）、按钮（「添加」「确认」「支付」这类行画成按钮），下面几条无字列表色块。
+- phone：普通手机通知：锁屏深色渐变上一张白色通知卡片，卡片里一行一个元素。
+- panel：系统光幕：半透明深青底、发光圆角框、四角折线、白色粗体字，第一行最大。
+除 title 外，画布 1920x1080 透明（PNG 带 alpha），只画屏幕或光幕本体；背景由出片时用本镜场景图垫（lib/core/ui-insert.js）。
+屏幕上只写传进来的字，不另外编字（时间、App 名都不加）。只用本机字体，不联网。
 """
-import sys, os
+import sys, os, re
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 W, H = 1920, 1080
 FONT_CANDIDATES = [r'C:\Windows\Fonts\msyhbd.ttc', r'C:\Windows\Fonts\msyh.ttc', r'C:\Windows\Fonts\simhei.ttf', r'C:\Windows\Fonts\NotoSansSC-VF.ttf']
+KINDS = ('title', 'computer', 'app', 'phone', 'panel')
+BUTTON_RE = re.compile(r'^(添加|确认|确定|支付|付款|发送|登录|关注|同意|接受|立即|提交|取消|重试|下一步|完成)')
+NUM_RE = re.compile(r'[0-9０-９]|[零〇一二两三四五六七八九十百千万亿]{2,}')
+FAIL_RE = re.compile(r'失败|错误|连接|加载|网络')
+MONEY_RE = re.compile(r'余额|到账|转账|金额|贷款|扣款|付款|收款|账')
 
 
 def font(size):
@@ -29,7 +38,7 @@ def text_w(draw, s, f):
     return b[2] - b[0], b[3] - b[1]
 
 
-def fit_size(draw, lines, max_w, start, min_size=36):
+def fit_size(draw, lines, max_w, start, min_size=28):
     size = start
     while size > min_size:
         f = font(size)
@@ -51,67 +60,226 @@ def wrap(draw, s, f, max_w):
     return out
 
 
-def phone(lines, out):
-    bg = Image.new('RGB', (W, H), (38, 34, 30))
-    d = ImageDraw.Draw(bg)
-    # 背景：暖色虚化（像办公室桌面），不出现文字
-    for i in range(12):
-        x = (i * 173) % W; y = (i * 97) % H
-        d.ellipse([x - 160, y - 160, x + 160, y + 160], fill=(70 + i * 5, 58 + i * 3, 46))
-    bg = bg.filter(ImageFilter.GaussianBlur(60))
-    d = ImageDraw.Draw(bg)
-    pw, ph = 560, 1000
-    x0, y0 = (W - pw) // 2, (H - ph) // 2 + 20
-    d.rounded_rectangle([x0, y0, x0 + pw, y0 + ph], radius=70, fill=(18, 18, 20))
-    sx0, sy0, sx1, sy1 = x0 + 22, y0 + 22, x0 + pw - 22, y0 + ph - 22
-    d.rounded_rectangle([sx0, sy0, sx1, sy1], radius=52, fill=(250, 250, 250))
-    # 状态栏（时间在左上，信号电量在右上）
-    sf = font(28)
-    d.text((sx0 + 40, sy0 + 24), lines[0] if lines and len(lines[0]) <= 5 and ':' in lines[0] else '', font=sf, fill=(30, 30, 30))
-    d.rounded_rectangle([sx1 - 90, sy0 + 32, sx1 - 40, sy0 + 52], radius=5, outline=(30, 30, 30), width=3)
-    # 正文：大字一行一个元素，居中
-    max_w = (sx1 - sx0) - 80
-    size = fit_size(d, lines, max_w, 96)
+def center_text(d, cx, y, s, f, fill):
+    tw, _ = text_w(d, s, f)
+    b = d.textbbox((0, 0), s, font=f)
+    d.text((cx - tw // 2 - b[0], y - b[1]), s, font=f, fill=fill)
+
+
+def rows_in_box(d, lines, max_w, max_h, start, min_size=28, gap=1.4):
+    """一行一个元素，字号从 start 往下试，直到宽、高都放得下；返回 (字号, 折行后的行)。"""
+    size = fit_size(d, lines, max_w, start, min_size)
+    while True:
+        f = font(size)
+        rows = [r for ln in lines for r in wrap(d, ln, f, max_w)]
+        if int(size * gap) * len(rows) <= max_h or size <= min_size:
+            return size, rows
+        size -= 4
+
+
+def canvas():
+    return Image.new('RGBA', (W, H), (0, 0, 0, 0))
+
+
+def phone_body(img, top, bottom):
+    """透明画布中间一部竖放手机（黑边框），返回屏幕矩形。屏幕是上下渐变。"""
+    d = ImageDraw.Draw(img)
+    pw, ph = 540, 1020
+    x0, y0 = (W - pw) // 2, (H - ph) // 2
+    sh = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle([x0 + 10, y0 + 16, x0 + pw + 10, y0 + ph + 16], radius=72, fill=(0, 0, 0, 150))
+    img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(18)))
+    d.rounded_rectangle([x0, y0, x0 + pw, y0 + ph], radius=72, fill=(16, 16, 18, 255), outline=(70, 70, 76, 255), width=3)
+    sx0, sy0, sx1, sy1 = x0 + 20, y0 + 20, x0 + pw - 20, y0 + ph - 20
+    grad = Image.new('RGBA', (sx1 - sx0, sy1 - sy0))
+    gd = ImageDraw.Draw(grad)
+    for yy in range(sy1 - sy0):
+        t = yy / max(1, sy1 - sy0 - 1)
+        gd.line([(0, yy), (sx1 - sx0, yy)], fill=tuple(int(a + (b - a) * t) for a, b in zip(top, bottom)) + (255,))
+    mask = Image.new('L', grad.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, grad.size[0] - 1, grad.size[1] - 1], radius=54, fill=255)
+    img.paste(grad, (sx0, sy0), mask)
+    d.rounded_rectangle([W // 2 - 60, sy0 + 16, W // 2 + 60, sy0 + 46], radius=15, fill=(10, 10, 12, 255))
+    return sx0, sy0, sx1, sy1
+
+
+def status_icons(d, sx0, sy0, sx1, color):
+    """状态栏只画信号和电量图形，不写时间（不另外编字）。"""
+    for i in range(4):
+        h = 8 + i * 5
+        d.rectangle([sx0 + 40 + i * 10, sy0 + 46 - h, sx0 + 46 + i * 10, sy0 + 46], fill=color)
+    d.rounded_rectangle([sx1 - 92, sy0 + 28, sx1 - 44, sy0 + 48], radius=5, outline=color, width=3)
+    d.rectangle([sx1 - 88, sy0 + 32, sx1 - 56, sy0 + 44], fill=color)
+
+
+def title(lines, out):
+    img = Image.new('RGBA', (W, H), (12, 12, 14, 255))
+    v = Image.new('L', (W, H), 0)
+    ImageDraw.Draw(v).ellipse([-300, -260, W + 300, H + 260], fill=255)
+    v = v.filter(ImageFilter.GaussianBlur(180))
+    img = Image.composite(Image.new('RGBA', (W, H), (30, 30, 34, 255)), img, v)
+    d = ImageDraw.Draw(img)
+    size, rows = rows_in_box(d, lines, W - 400, H - 300, 150, 48, 1.5)
     f = font(size)
-    rows = []
-    for ln in lines:
-        rows += wrap(d, ln, f, max_w)
-    lh = int(size * 1.35)
-    ty = sy0 + (sy1 - sy0 - lh * len(rows)) // 2
+    lh = int(size * 1.5)
+    y = (H - lh * len(rows)) // 2 + int(size * 0.2)
     for r in rows:
-        tw, _ = text_w(d, r, f)
-        d.text((sx0 + (sx1 - sx0 - tw) // 2, ty), r, font=f, fill=(20, 20, 20))
-        ty += lh
-    bg.save(out)
+        center_text(d, W // 2, y, r, f, (240, 240, 236, 255))
+        y += lh
+    img.save(out)
+
+
+def computer(lines, out):
+    img = canvas()
+    d = ImageDraw.Draw(img)
+    mw, mh = 1440, 840
+    x0, y0 = (W - mw) // 2, 40
+    d.polygon([(W // 2 - 70, y0 + mh), (W // 2 + 70, y0 + mh), (W // 2 + 100, H - 70), (W // 2 - 100, H - 70)], fill=(52, 54, 58, 255))
+    d.rounded_rectangle([W // 2 - 260, H - 76, W // 2 + 260, H - 44], radius=14, fill=(64, 66, 70, 255))
+    d.rounded_rectangle([x0, y0, x0 + mw, y0 + mh], radius=22, fill=(20, 21, 24, 255), outline=(80, 82, 88, 255), width=3)
+    sx0, sy0, sx1, sy1 = x0 + 26, y0 + 26, x0 + mw - 26, y0 + mh - 26
+    d.rectangle([sx0, sy0, sx1, sy1], fill=(244, 245, 247, 255))
+    # 浏览器窗口：标题栏 + 三个圆点 + 标签页 + 地址栏色块（都不写字）
+    d.rectangle([sx0, sy0, sx1, sy0 + 92], fill=(222, 224, 228, 255))
+    for i, c in enumerate([(236, 95, 87), (245, 190, 79), (98, 197, 85)]):
+        d.ellipse([sx0 + 24 + i * 34, sy0 + 18, sx0 + 46 + i * 34, sy0 + 40], fill=c + (255,))
+    d.rounded_rectangle([sx0 + 150, sy0 + 10, sx0 + 420, sy0 + 46], radius=10, fill=(244, 245, 247, 255))
+    d.rounded_rectangle([sx0 + 24, sy0 + 54, sx1 - 24, sy0 + 84], radius=15, fill=(250, 250, 252, 255), outline=(200, 202, 208, 255), width=2)
+    cx = (sx0 + sx1) // 2
+    area_top = sy0 + 92
+    spin = any(FAIL_RE.search(x) for x in lines)
+    size, rows = rows_in_box(d, lines, (sx1 - sx0) - 240, (sy1 - area_top) - (260 if spin else 120), 96, 36, 1.45)
+    f = font(size)
+    lh = int(size * 1.45)
+    y = area_top + ((sy1 - area_top) - (lh * len(rows) + (170 if spin else 0))) // 2
+    if spin:
+        r = 56
+        d.ellipse([cx - r, y, cx + r, y + 2 * r], outline=(214, 216, 222, 255), width=12)
+        d.arc([cx - r, y, cx + r, y + 2 * r], start=-90, end=40, fill=(66, 133, 244, 255), width=12)
+        y += 170
+    for i, rr in enumerate(rows):
+        center_text(d, cx, y, rr, f, (40, 42, 48, 255) if i == 0 else (90, 94, 102, 255))
+        y += lh
+    img.save(out)
+
+
+def app_rows(d, body, big, bsz, ssz, max_w):
+    rows = []
+    for ln in body:
+        sz = bsz if (ln in big or not big) else ssz
+        f = font(sz)
+        rows += [(r, f, sz, ln in big) for r in wrap(d, ln, f, max_w)]
+    return rows
+
+
+def app(lines, out):
+    img = canvas()
+    sx0, sy0, sx1, sy1 = phone_body(img, (246, 247, 249), (238, 240, 243))
+    d = ImageDraw.Draw(img)
+    status_icons(d, sx0, sy0, sx1, (40, 40, 44, 255))
+    money = any(MONEY_RE.search(x) for x in lines)
+    accent = (214, 64, 52, 255) if money else (7, 193, 96, 255)
+    # 顶栏：返回箭头 + 主题色块（不写 App 名）
+    d.rectangle([sx0, sy0 + 64, sx1, sy0 + 150], fill=accent)
+    d.line([(sx0 + 40, sy0 + 107), (sx0 + 58, sy0 + 89)], fill=(255, 255, 255, 255), width=6)
+    d.line([(sx0 + 40, sy0 + 107), (sx0 + 58, sy0 + 125)], fill=(255, 255, 255, 255), width=6)
+    cx = (sx0 + sx1) // 2
+    buttons = [x for x in lines if BUTTON_RE.search(x)]
+    body = [x for x in lines if x not in buttons]
+    # 头像 / 图标：灰色圆＋人形（钱的页面画成方形卡片图标）；不画五官
+    ay = sy0 + 190
+    if money:
+        d.rounded_rectangle([cx - 70, ay + 14, cx + 70, ay + 110], radius=14, fill=accent)
+        d.rectangle([cx - 70, ay + 38, cx + 70, ay + 56], fill=(120, 30, 24, 255))
+    else:
+        d.ellipse([cx - 64, ay, cx + 64, ay + 128], fill=(206, 210, 216, 255))
+        d.ellipse([cx - 24, ay + 26, cx + 24, ay + 74], fill=(240, 242, 245, 255))
+        d.pieslice([cx - 46, ay + 78, cx + 46, ay + 170], start=180, end=360, fill=(240, 242, 245, 255))
+    top = ay + 160
+    btn_h = 96
+    bottom = sy1 - 60 - len(buttons) * (btn_h + 24) - 150
+    max_w = (sx1 - sx0) - 110
+    d.rounded_rectangle([sx0 + 30, top, sx1 - 30, bottom], radius=28, fill=(255, 255, 255, 255))
+    if body:
+        big = [x for x in body if NUM_RE.search(x)]
+        bsz = fit_size(d, big or body[:1], max_w, 76, 32)
+        ssz = min(bsz, fit_size(d, [x for x in body if x not in big] or [''], max_w, 52, 28))
+        rows = app_rows(d, body, big, bsz, ssz, max_w)
+        while sum(int(sz * 1.5) for _, _, sz, _ in rows) > (bottom - top - 40) and bsz > 28:
+            bsz -= 4; ssz = min(ssz, bsz)
+            rows = app_rows(d, body, big, bsz, ssz, max_w)
+        heights = [int(sz * 1.5) for _, _, sz, _ in rows]
+        y = top + ((bottom - top) - sum(heights)) // 2
+        for (r, f, sz, isbig), h in zip(rows, heights):
+            center_text(d, cx, y + int(sz * 0.2), r, f, (24, 24, 28, 255) if isbig or not big else (110, 114, 122, 255))
+            y += h
+    y = bottom + 40
+    for b in buttons:
+        d.rounded_rectangle([sx0 + 50, y, sx1 - 50, y + btn_h], radius=20, fill=accent)
+        sz = fit_size(d, [b], (sx1 - sx0) - 160, 50, 28)
+        center_text(d, cx, y + (btn_h - sz) // 2, b, font(sz), (255, 255, 255, 255))
+        y += btn_h + 24
+    # 无字列表色块
+    for i in range(3):
+        yy = y + 10 + i * 46
+        if yy + 26 > sy1 - 30:
+            break
+        d.rounded_rectangle([sx0 + 50, yy, sx0 + 110, yy + 26], radius=6, fill=(218, 221, 226, 255))
+        d.rounded_rectangle([sx0 + 130, yy, sx1 - 70 - i * 60, yy + 26], radius=6, fill=(226, 229, 233, 255))
+    img.save(out)
+
+
+def phone(lines, out):
+    img = canvas()
+    sx0, sy0, sx1, sy1 = phone_body(img, (38, 52, 78), (18, 22, 34))
+    d = ImageDraw.Draw(img)
+    status_icons(d, sx0, sy0, sx1, (235, 238, 245, 255))
+    cx = (sx0 + sx1) // 2
+    size, rows = rows_in_box(d, lines, (sx1 - sx0) - 130, (sy1 - sy0) - 360, 72, 30, 1.4)
+    f = font(size)
+    lh = int(size * 1.4)
+    ch = lh * len(rows) + 120
+    ct = sy0 + max(170, ((sy1 - sy0) - ch) // 2)
+    card = [sx0 + 30, ct, sx1 - 30, ct + ch]
+    d.rounded_rectangle(card, radius=30, fill=(248, 248, 250, 245))
+    d.rounded_rectangle([card[0] + 26, card[1] + 22, card[0] + 66, card[1] + 62], radius=10, fill=(52, 120, 246, 255))
+    y = card[1] + 82
+    for r in rows:
+        center_text(d, cx, y, r, f, (22, 22, 26, 255))
+        y += lh
+    img.save(out)
 
 
 def panel(lines, out):
-    bg = Image.new('RGB', (W, H), (10, 24, 30))
-    glow = Image.new('RGB', (W, H), (0, 0, 0))
-    g = ImageDraw.Draw(glow)
-    bx0, by0, bx1, by1 = 360, 150, W - 360, H - 150
-    g.rounded_rectangle([bx0, by0, bx1, by1], radius=40, outline=(80, 230, 230), width=18)
-    glow = glow.filter(ImageFilter.GaussianBlur(22))
-    bg = Image.blend(bg, glow, 0.55)
-    d = ImageDraw.Draw(bg)
-    d.rounded_rectangle([bx0, by0, bx1, by1], radius=40, fill=(20, 52, 60), outline=(150, 250, 250), width=4)
+    img = canvas()
+    bx0, by0, bx1, by1 = 300, 120, W - 300, H - 120
+    glow = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(glow).rounded_rectangle([bx0, by0, bx1, by1], radius=40, outline=(80, 230, 230, 200), width=22)
+    img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(22)))
+    body = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(body).rounded_rectangle([bx0, by0, bx1, by1], radius=40, fill=(16, 58, 66, 205), outline=(150, 250, 250, 255), width=4)
+    img.alpha_composite(body)
+    d = ImageDraw.Draw(img)
     for (cx, cy, sx, sy) in [(bx0 + 30, by0 + 30, 1, 1), (bx1 - 30, by0 + 30, -1, 1), (bx0 + 30, by1 - 30, 1, -1), (bx1 - 30, by1 - 30, -1, -1)]:
-        d.line([cx, cy, cx + sx * 90, cy], fill=(150, 250, 250), width=4)
-        d.line([cx, cy, cx, cy + sy * 60], fill=(150, 250, 250), width=4)
-    max_w = (bx1 - bx0) - 160
-    first = font(fit_size(d, lines[:1], max_w, 120))
-    rest_size = fit_size(d, lines[1:] or [''], max_w, 64)
-    rest = font(rest_size)
-    rows = [(ln, first) for ln in wrap(d, lines[0], first, max_w)] if lines else []
-    for ln in lines[1:]:
-        rows += [(r, rest) for r in wrap(d, ln, rest, max_w)]
-    heights = [int((f.size if hasattr(f, 'size') else 60) * 1.45) for _, f in rows]
-    ty = by0 + (by1 - by0 - sum(heights)) // 2
-    for (r, f), h in zip(rows, heights):
-        tw, _ = text_w(d, r, f)
-        d.text(((W - tw) // 2, ty), r, font=f, fill=(245, 255, 255))
+        d.line([cx, cy, cx + sx * 90, cy], fill=(150, 250, 250, 255), width=4)
+        d.line([cx, cy, cx, cy + sy * 60], fill=(150, 250, 250, 255), width=4)
+    max_w = (bx1 - bx0) - 180
+    max_h = (by1 - by0) - 120
+    fsz = fit_size(d, lines[:1], max_w, 110, 40)
+    rsz = min(fsz, fit_size(d, lines[1:] or [''], max_w, 64, 28))
+    while True:
+        rows = [(r, font(fsz), fsz) for r in wrap(d, lines[0], font(fsz), max_w)]
+        for ln in lines[1:]:
+            rows += [(r, font(rsz), rsz) for r in wrap(d, ln, font(rsz), max_w)]
+        heights = [int(sz * 1.45) for _, _, sz in rows]
+        if sum(heights) <= max_h or rsz <= 24:
+            break
+        fsz = max(rsz, fsz - 6); rsz -= 4
+    ty = by0 + ((by1 - by0) - sum(heights)) // 2
+    for (r, f, sz), h in zip(rows, heights):
+        center_text(d, W // 2, ty + int(sz * 0.2), r, f, (245, 255, 255, 255))
         ty += h
-    bg.save(out)
+    img.save(out)
 
 
 if __name__ == '__main__':
@@ -119,6 +287,8 @@ if __name__ == '__main__':
     lines = [x for x in sys.argv[3:] if x.strip()]
     if not lines:
         sys.exit('没有要写的字')
+    if kind not in KINDS:
+        sys.exit('kind 只能是 ' + ' / '.join(KINDS))
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    (panel if kind == 'panel' else phone)(lines, out)
+    {'title': title, 'computer': computer, 'app': app, 'phone': phone, 'panel': panel}[kind](lines, out)
     print(out)
