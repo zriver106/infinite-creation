@@ -36,3 +36,21 @@ test('能续的镜：有意见走按意见重出，没意见直接重出；同�
   await W.resumeTick('p', deps);
   assert.equal(calls.length, 2, '30 分钟内不重复起');
 });
+
+test('续出起任务带上本章所有开着、没阻断的意见，和人点按钮一样（总导 12-12）', async () => {
+  const W = await import('../lib/agent/wait-resume.js');
+  const shots = [{ id: 's1', chapter: '第14章', idx: 29, status: 'pending', error: '待审图：UI 母版「M」还没审过' }];
+  const assets = [{ id: 'm', name: 'M', image_path: 'm.png', status: 'done' }];
+  const notes = [
+    { id: 'n1', chapter: '第14章', shot_id: 's1', status: 'waiting_master' },
+    { id: 'n2', chapter: '第14章', shot_id: 's9', status: 'qa_fail' },
+    { id: 'n3', chapter: '第14章', shot_id: 's8', status: 'open' },
+    { id: 'n4', chapter: '第14章', shot_id: 's7', status: 'blocked' },
+    { id: 'n5', chapter: '第14章', shot_id: 's6', status: 'selected' },
+    { id: 'n6', chapter: '第12章', shot_id: 's5', status: 'open' },
+  ];
+  const calls = [];
+  await W.resumeTick('p', { listShots: () => shots, listAssets: () => assets, notes: () => notes, tried: new Map(),
+    startReviewFix: async (a) => calls.push(a.noteIds), startRegenerate: async () => {} });
+  assert.deepEqual(calls, [['n1', 'n2', 'n3']]);
+});
