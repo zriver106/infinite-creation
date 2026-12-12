@@ -17,8 +17,10 @@ test('解析替换关系：标准标签和【配音】变体都认；没有「�
   assert.equal(applyVoiceSubs('我cy！这车……', [{ from: '我cy', to: '我去' }]), '我去！这车……');
 });
 
-test('台词门：按 visual 的替换关系比；没写替换关系照旧拒；<d> 里念显示字也拒', () => {
-  assert.deepEqual(codes(checkDialogueInD(DLG, PR)), ['DIALOGUE_NOT_IN_D']);
+test('台词门：按 visual 的替换关系比；没写替换关系按内置缩写对照比（12-11 台词栏改写实念字，旧镜兼容）；<d> 里念显示字也拒', () => {
+  assert.deepEqual(codes(checkDialogueInD(DLG, PR)), []);
+  assert.deepEqual(codes(checkDialogueInD(DLG, PR.replace('我去', '我cy'))), ['DIALOGUE_NOT_IN_D']);
+  assert.deepEqual(codes(checkDialogueInD('江澈：哈喽啊！', 'x <d>[Chinese] 你好啊！</d>')), ['DIALOGUE_NOT_IN_D']);
   assert.deepEqual(codes(checkDialogueInD(DLG, PR, STD)), []);
   assert.deepEqual(codes(checkDialogueInD(DLG, PR, '【配音】江澈心声「我cy」读作「我去」')), []);
   assert.deepEqual(codes(checkDialogueInD(DLG, PR.replace('我去', '我cy'), STD)), ['DIALOGUE_NOT_IN_D']);
@@ -28,9 +30,10 @@ test('各入口都把 visual / sub_shots 带给台词门：渲染前硬拦、写
   assert.equal(shotVoiceText({ visual: 'a', sub_shots: [{ t: 'b' }] }), 'a\n[{"t":"b"}]');
   assert.doesNotThrow(() => assertDialogueInD({ idx: 10, dialogue: DLG, visual: STD }, PR));
   assert.doesNotThrow(() => assertDialogueInD({ idx: 10, dialogue: DLG, visual: 'x', sub_shots: JSON.stringify([{ visual: STD }]) }, PR));
-  assert.throws(() => assertDialogueInD({ idx: 10, dialogue: DLG, visual: 'x' }, PR), /DIALOGUE_NOT_IN_D/);
+  assert.doesNotThrow(() => assertDialogueInD({ idx: 10, dialogue: DLG, visual: 'x' }, PR));   // 内置对照兼容
+  assert.throws(() => assertDialogueInD({ idx: 10, dialogue: DLG, visual: 'x' }, PR.replace('我去', '我cy')), /DIALOGUE_NOT_IN_D/);
   const ok = validateShotContent({ video_prompt: PR }, { dialogue: DLG, visual: STD, duration: 8 });
   assert.ok(!ok.some((e) => /DIALOGUE_NOT_IN_D/.test(e)), JSON.stringify(ok));   // 返回的是错误数组
-  const bad = validateShotContent({ video_prompt: PR }, { dialogue: DLG, visual: 'x', duration: 8 });
+  const bad = validateShotContent({ video_prompt: PR.replace('我去', '我cy') }, { dialogue: DLG, visual: 'x', duration: 8 });
   assert.ok(bad.some((e) => /DIALOGUE_NOT_IN_D/.test(e)));
 });

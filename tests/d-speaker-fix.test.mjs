@@ -29,3 +29,9 @@ test('指定镜把 <d> 里的「我cy」换成「我去」，<d> 外和别的字
   assert.equal(p.ok, true); assert.deepEqual(p.swapped, ['我cy→我去']);
   assert.equal(planDSpeakerFix({ id: 's', dialogue: '何启航：我cy，这么多人！', video_prompt: 'He says <d>[Chinese] 我cy，这么多人！</d>' }), null);
 });
+
+test('台词栏还是「我cy」、<d> 已换成「我去」：台词门放行', async () => {
+  const { checkDialogueInD } = await import('../lib/core/dialogue-d-gate.js');
+  const g = checkDialogueInD('何启航：我cy，还真是车钥匙。', 'He says <d>[Chinese] 我去，还真是车钥匙。</d>');
+  assert.deepEqual(g.errors.map((e) => e.code), []);
+});
