@@ -353,30 +353,10 @@ def _split_clauses(sent):
 
 
 # 没标点的长句要硬切时，切点挑词边界（12-12 审片类 12：「我应得的工资记得一｜分不少给我打过来哦」把「一分不少」拆到两屏）。
-# 没有分词库，用几条通用边界：语气词／「的了着过」之后、介词和代词之前算好切点；
-# 数字中间、「一」之后、「一X不Y」「不X不Y」这类四字格内部、引号里面不切。
-_AFTER_OK = '的了着过吧呢啊吗哦呀嘛啦么'
-_BEFORE_OK = '给把被跟和对向在从让叫我你他她它咱您就才都也还又再而但却可'
-_NUM = '0123456789０１２３４５６７８９零一二三四五六七八九十百千万亿两.,'
-
-
-def _bad_cut(chars, i):
-    """在 chars[i] 和 chars[i+1] 之间切是否会拆词。"""
-    a, b = chars[i], chars[i + 1]
-    if a in _NUM and b in _NUM:
-        return True
-    if a == '一':
-        return True
-    for j in range(max(0, i - 2), i + 1):          # 四字格 一X不Y / 不X不Y / 有X有Y / 越X越Y
-        if j + 3 < len(chars) and j < i + 1 <= j + 3 and (chars[j], chars[j + 2]) in (('一', '不'), ('不', '不'), ('有', '有'), ('越', '越'), ('没', '没'), ('一', '一')):
-            return True
-    depth = 0
-    for c in chars[:i + 1]:
-        if c in '「“"（(':
-            depth += 1
-        elif c in '」”"）)':
-            depth = max(0, depth - 1)
-    return depth > 0
+# 断行规则和 UI 母版折行共用 tools/textbreak_zh.py（12-12 总导：同一套规则、一个函数）：
+# 语气词／「的了着过」之后、介词和代词之前算好切点；数字中间、数字和量词之间、「一」之后、四字格内部、引号里面不切。
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools'))
+from textbreak_zh import bad_cut as _bad_cut, AFTER_OK as _AFTER_OK, BEFORE_OK as _BEFORE_OK, NUM as _NUM  # noqa: E402
 
 
 def _hard_split(piece):

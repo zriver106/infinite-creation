@@ -208,6 +208,7 @@ export default function AssetImagePanel({ projectId, canGenerate = true }) {
                 <div className="flex flex-wrap items-center gap-1.5"><span className="break-words text-[var(--fg)]">{m.name}</span><Badge tone="info">{m.kind_label || m.kind}</Badge>{m.work_status && m.work_status !== 'needs_human' ? <Badge>{(STATUS[m.work_status] || [m.work_status])[0]}</Badge> : null}</div>
                 <div className="text-[var(--fg-2)]">母版字：{(m.lines || []).length ? m.lines.map((l, i) => <span key={i} className="mr-1.5 rounded bg-white/[0.05] px-1">{l}</span>) : <span className="text-[var(--fg-4)]">—</span>}</div>
                 <div className="text-[var(--fg-3)]">在用：{shotsText(m)}</div>
+                {m.auto_review && !m.auto_review.ok ? <div className="text-[var(--danger)]">自动审没过：{(m.auto_review.problems || []).join('；')}</div> : null}
               </div>
               {canGenerate ? (
                 <div className="flex shrink-0 flex-col gap-1">

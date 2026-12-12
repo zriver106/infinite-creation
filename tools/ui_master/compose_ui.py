@@ -14,6 +14,8 @@ kind：
 """
 import sys, os, re
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from textbreak_zh import break_lines  # noqa: E402
 
 W, H = 1920, 1080
 FONT_CANDIDATES = [r'C:\Windows\Fonts\msyhbd.ttc', r'C:\Windows\Fonts\msyh.ttc', r'C:\Windows\Fonts\simhei.ttf', r'C:\Windows\Fonts\NotoSansSC-VF.ttf']
@@ -49,25 +51,15 @@ def fit_size(draw, lines, max_w, start, min_size=28):
     return min_size
 
 
+LAST_ROWS = {}
+
+
 def wrap(draw, s, f, max_w):
-    """按宽度折行。「…」整段放得下一行就不拆开（12-12：「同学聚会」折成「同学聚｜会」）。"""
-    import re
-    tokens = [t for t in re.split(r'(「[^」]*」)', s) if t]
-    units = []
-    for t in tokens:
-        if t.startswith('「') and text_w(draw, t, f)[0] <= max_w:
-            units.append(t)
-        else:
-            units.extend(list(t))
-    out, cur = [], ''
-    for u in units:
-        if text_w(draw, cur + u, f)[0] > max_w and cur:
-            out.append(cur); cur = u
-        else:
-            cur += u
-    if cur:
-        out.append(cur)
-    return out
+    """按宽度折行，规则和字幕切屏共用 tools/textbreak_zh.py（12-12：「药｜名」拆开、句号落行首、「两｜盆」拆开）：
+    标点后断优先；数字、数字和量词、四字格、引号里不切；标点不落行首。最后一次折的结果记下，合成完写进 <png>.rows.json 给自动审。"""
+    rows = break_lines(s, lambda t: text_w(draw, t, f)[0] <= max_w)
+    LAST_ROWS[s] = rows
+    return rows
 
 
 def center_text(d, cx, y, s, f, fill):
@@ -328,4 +320,7 @@ if __name__ == '__main__':
         sys.exit('kind 只能是 ' + ' / '.join(KINDS))
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     {'title': title, 'computer': computer, 'app': app, 'phone': phone, 'panel': panel, 'paper': paper}[kind](lines, out)
+    import json
+    with open(out + '.rows.json', 'w', encoding='utf-8') as fh:
+        json.dump([{'line': ln, 'rows': LAST_ROWS.get(ln, [ln])} for ln in lines], fh, ensure_ascii=False)
     print(out)
