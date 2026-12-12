@@ -54,3 +54,28 @@ test('续出起任务带上本章所有开着、没阻断的意见，和人点�
     startReviewFix: async (a) => calls.push(a.noteIds), startRegenerate: async () => {} });
   assert.deepEqual(calls, [['n1', 'n2', 'n3']]);
 });
+
+test('屏幕母版自动审连续两次不过：不再续出、标需人工；人工退回后重新计数；同一镜 30 分钟只起一次（停因文字变了也不起）', async () => {
+  const W = await import('../lib/agent/wait-resume.js');
+  const fail = (id, t) => ({ id, name: 'M', image_path: id + '.png', status: 'review', created_at: t, params: JSON.stringify({ ui_master: { auto: true, auto_review: { ok: false, problems: ['版式不对：要聊天界面'] } } }) });
+  const shot = { id: 's1', chapter: '第12章', idx: 44, mode: 'ui_insert', status: 'done', error: '待审图：UI 母版「M」还没审过' };
+  const one = W.waitingShots([shot], [fail('a', 1)]);
+  assert.equal(one[0].ready, true, '一次不过还续');
+  const two = W.waitingShots([shot], [fail('a', 1), fail('b', 2)]);
+  assert.equal(two[0].ready, false);
+  assert.equal(two[0].manual.fails, 2);
+  assert.match(two[0].manual.why, /聊天界面/);
+  const human = { id: 'c', name: 'M', image_path: 'c.png', status: 'rejected', created_at: 3, params: JSON.stringify({ ui_master: { auto: true, rejected: true } }) };
+  assert.equal(W.waitingShots([shot], [fail('a', 1), fail('b', 2), human])[0].ready, true, '人工退回后重新计数');
+  const marked = []; const calls = []; const tried = new Map();
+  const deps = { listShots: () => [shot], listAssets: () => [fail('a', 1), fail('b', 2)], notes: () => [], tried, markManual: (m) => marked.push(m.name),
+    startReviewFix: async () => calls.push('fix'), startRegenerate: async () => calls.push('regen') };
+  await W.resumeTick('p', deps);
+  assert.deepEqual(calls, []); assert.deepEqual(marked, ['M']);
+  const deps2 = { ...deps, listAssets: () => [fail('a', 1)], markManual: () => {} };
+  await W.resumeTick('p', deps2);
+  assert.deepEqual(calls, ['regen']);
+  shot.error = '待审图：UI 母版「M」还没审过；自动审没过：别的原因';
+  await W.resumeTick('p', deps2);
+  assert.deepEqual(calls, ['regen'], '停因文字变了，30 分钟内也不再起');
+});

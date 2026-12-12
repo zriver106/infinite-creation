@@ -22,7 +22,7 @@ W, H = 1920, 1080
 MIN_TEXT = 44
 COMFORT = 64   # 不折行能放下、又不小于这个字号时，优先整行不折
 FONT_CANDIDATES = [r'C:\Windows\Fonts\msyhbd.ttc', r'C:\Windows\Fonts\msyh.ttc', r'C:\Windows\Fonts\simhei.ttf', r'C:\Windows\Fonts\NotoSansSC-VF.ttf']
-KINDS = ('title', 'computer', 'app', 'phone', 'panel', 'paper', 'lock', 'call', 'list', 'memo', 'sign')
+KINDS = ('title', 'computer', 'app', 'phone', 'panel', 'paper', 'lock', 'call', 'list', 'memo', 'sign', 'chat', 'chat_loc', 'location')
 BUTTON_RE = re.compile(r'^(添加|确认|确定|支付|付款|发送|登录|关注|同意|接受|立即|提交|取消|重试|下一步|完成)')
 NUM_RE = re.compile(r'[0-9０-９]|[零〇一二两三四五六七八九十百千万亿]{2,}')
 FAIL_RE = re.compile(r'失败|错误|连接|加载|网络')
@@ -380,6 +380,163 @@ def listpage(lines, out):
     img.save(out)
 
 
+SYS_TIP_RE = re.compile(r'邀请你?加入|加入了群聊|撤回了|拍了拍|以上是打招呼|已添加|你已添加')
+
+
+def chat_frame(img):
+    """聊天 App 对话界面外壳：浅灰聊天底，顶栏返回箭头加一条无字占位（不写对方名字、App 名），底部输入栏占位。返回 (d, 屏幕矩形, 内容区上沿, 内容区下沿)。"""
+    sx0, sy0, sx1, sy1 = phone_body(img, (237, 237, 237), (237, 237, 237))
+    d = ImageDraw.Draw(img)
+    status_icons(d, sx0, sy0, sx1, (40, 40, 44, 255))
+    d.rectangle([sx0, sy0 + 64, sx1, sy0 + 150], fill=(246, 246, 246, 255))
+    d.line([(sx0, sy0 + 150), (sx1, sy0 + 150)], fill=(220, 220, 222, 255), width=2)
+    d.line([(sx0 + 40, sy0 + 107), (sx0 + 58, sy0 + 89)], fill=(40, 40, 44, 255), width=6)
+    d.line([(sx0 + 40, sy0 + 107), (sx0 + 58, sy0 + 125)], fill=(40, 40, 44, 255), width=6)
+    cx = (sx0 + sx1) // 2
+    d.rounded_rectangle([cx - 70, sy0 + 96, cx + 70, sy0 + 118], radius=8, fill=(214, 214, 218, 255))
+    d.rectangle([sx0, sy1 - 110, sx1, sy1], fill=(246, 246, 246, 255))
+    d.rounded_rectangle([sx0 + 30, sy1 - 92, sx1 - 100, sy1 - 40], radius=12, fill=(255, 255, 255, 255))
+    d.ellipse([sx1 - 82, sy1 - 90, sx1 - 34, sy1 - 42], outline=(150, 150, 156, 255), width=4)
+    return d, (sx0, sy0, sx1, sy1), sy0 + 180, sy1 - 130
+
+
+def chat_avatar(d, x, y):
+    d.rounded_rectangle([x, y, x + 64, y + 64], radius=10, fill=(198, 202, 210, 255))
+    d.ellipse([x + 20, y + 12, x + 44, y + 36], fill=(236, 238, 242, 255))
+    d.pieslice([x + 10, y + 38, x + 54, y + 82], start=180, end=360, fill=(236, 238, 242, 255))
+
+
+def loc_card(d, x, y, w, text=None):
+    """位置卡片：上半地图缩略图（浅色街区、道路、红色定位针），下半一行地点名；text 为空时地点名画成无字占位。返回卡片底边。"""
+    mh = int(w * 0.5)
+    d.rounded_rectangle([x, y, x + w, y + mh + 110], radius=14, fill=(255, 255, 255, 255))
+    d.rectangle([x + 2, y + 2, x + w - 2, y + mh], fill=(226, 236, 224, 255))
+    for k in range(1, 4):
+        d.line([(x + k * w // 4, y + 2), (x + k * w // 4 - 30, y + mh)], fill=(250, 250, 246, 255), width=8)
+    d.line([(x + 2, y + mh // 2), (x + w - 2, y + mh // 2 + 20)], fill=(250, 250, 246, 255), width=12)
+    px, py = x + w // 2, y + mh // 2 - 8
+    d.ellipse([px - 20, py - 46, px + 20, py - 6], fill=(226, 60, 48, 255))
+    d.polygon([(px - 14, py - 16), (px + 14, py - 16), (px, py + 10)], fill=(226, 60, 48, 255))
+    d.ellipse([px - 7, py - 33, px + 7, py - 19], fill=(255, 255, 255, 255))
+    ty = y + mh + 20
+    if text:
+        size, rows = rows_in_box(d, [text], w - 40, 90, 56, MIN_TEXT, 1.25)
+        f = font(size)
+        for r in rows:
+            b = d.textbbox((0, 0), r, font=f)
+            d.text((x + 20 - b[0], ty - b[1]), r, font=f, fill=(24, 24, 28, 255)); ty += int(size * 1.25)
+        return max(y + mh + 110, ty + 16)
+    d.rounded_rectangle([x + 20, ty + 10, x + int(w * 0.7), ty + 42], radius=8, fill=(214, 214, 218, 255))
+    d.rounded_rectangle([x + 20, ty + 56, x + int(w * 0.45), ty + 78], radius=8, fill=(228, 228, 232, 255))
+    return y + mh + 110
+
+
+CLAUSE_RE = re.compile(r'[^，。；！？、,.!?;]+[，。；！？、,.!?;]*')
+
+
+def clause_rows(d, line, max_w, start):
+    """聊天气泡的折行：先按标点切成小句，一行装得下几句就装几句，一句装不下再拆；
+    从 start 往下试字号，取断点都合规的最大字号（不低于字高下限）；都不合规退回 rows_in_box。"""
+    parts = CLAUSE_RE.findall(line) or [line]
+    clean = None
+    for size in range(max(start, MIN_TEXT), MIN_TEXT - 1, -4):
+        f = font(size)
+        rows, cur, split = [], '', False
+        for p in parts:
+            if text_w(d, cur + p, f)[0] <= max_w:
+                cur += p; continue
+            if cur:
+                rows.append(cur)
+            cur = p
+            if text_w(d, cur, f)[0] > max_w:
+                sub = wrap(d, cur, f, max_w); rows += sub[:-1]; cur = sub[-1]; split = True
+        if cur:
+            rows.append(cur)
+        if check_breaks(rows):
+            continue
+        if not split:   # 小句都没拆开：就用这个字号
+            clean = (size, rows); break
+        if clean is None or len(rows) < len(clean[1]):   # 都得拆句：取行数最少的（同样行数取大字号）
+            clean = (size, rows)
+    if clean:
+        LAST_ROWS[line] = clean[1]; LAST_SIZE[line] = clean[0]
+        return clean
+    return rows_in_box(d, [line], max_w, 600, start, MIN_TEXT, 1.35)
+
+
+def bubble(d, x, y, max_w, line, start=56):
+    """对方发来的一条文字气泡（白底、左侧小尖角），字深色。返回气泡底边。"""
+    size, rows = clause_rows(d, line, max_w - 36, start)
+    f = font(size)
+    tw = max(text_w(d, r, f)[0] for r in rows)
+    h = int(size * 1.35) * len(rows) + 36
+    d.rounded_rectangle([x, y, x + tw + 36, y + h], radius=14, fill=(255, 255, 255, 255))
+    d.polygon([(x, y + 26), (x - 14, y + 36), (x, y + 46)], fill=(255, 255, 255, 255))
+    ty = y + 18
+    for r in rows:
+        b = d.textbbox((0, 0), r, font=f)
+        d.text((x + 18 - b[0], ty - b[1]), r, font=f, fill=(24, 24, 28, 255)); ty += int(size * 1.35)
+    return y + h
+
+
+def chat(lines, out, card=False):
+    """聊天 App 对话界面（12-12 12-44/46：要聊天对话，被画成资料页）：必见的字是对方新发来的文字气泡，在最下面；
+    上面一条更早的气泡画成无字占位；card=True 时气泡上方是一张位置卡（地点名占位）。"""
+    # 放不下就先去掉上面的占位气泡，再把字号往下调（不低于字高下限）
+    for start, ph in ((56, True), (56, False), (52, False), (48, False), (44, False)):
+        img = canvas()
+        end = draw_chat(img, lines, card, start, ph or card)
+        if end is not None:
+            break
+    img.save(out)
+
+
+def draw_chat(img, lines, card, start, placeholder):
+    d, (sx0, sy0, sx1, sy1), top, bottom = chat_frame(img)
+    ax, bx = sx0 + 18, sx0 + 96
+    max_w = (sx1 - 12) - bx
+    y = top
+    if not placeholder:
+        pass
+    elif card:
+        chat_avatar(d, ax, y); y = loc_card(d, bx, y, max_w - 40) + 30
+    else:
+        chat_avatar(d, ax, y)
+        d.rounded_rectangle([bx, y, bx + int(max_w * 0.6), y + 64], radius=14, fill=(255, 255, 255, 255))
+        d.rounded_rectangle([bx + 22, y + 22, bx + int(max_w * 0.6) - 22, y + 42], radius=8, fill=(222, 222, 226, 255))
+        y += 94
+    for ln in lines:
+        if SYS_TIP_RE.search(ln):   # 群聊邀请、撤回、拍一拍这类系统提示：居中灰底小条，不是谁发的气泡（13-2）
+            size, rows = rows_in_box(d, [ln], (sx1 - sx0) - 80, 400, min(48, start), MIN_TEXT, 1.3)
+            f = font(size); h = int(size * 1.3) * len(rows) + 24
+            tw = max(text_w(d, r, f)[0] for r in rows)
+            cx = (sx0 + sx1) // 2
+            d.rounded_rectangle([cx - tw // 2 - 20, y, cx + tw // 2 + 20, y + h], radius=10, fill=(218, 218, 222, 255))
+            ty = y + 12
+            for r in rows:
+                center_text(d, cx, ty, r, f, (60, 60, 66, 255)); ty += int(size * 1.3)
+            y += h + 30
+            continue
+        chat_avatar(d, ax, y); y = bubble(d, bx, y, max_w, ln, start) + 30
+    return y if y - 30 <= bottom or start <= MIN_TEXT else None
+
+
+def location(lines, out):
+    """聊天 App 对话界面里对方发来的一张位置卡片：上半地图缩略图和定位针，下半一行地点名（必见的字）。"""
+    img = canvas()
+    d, (sx0, sy0, sx1, sy1), top, bottom = chat_frame(img)
+    ax, bx = sx0 + 24, sx0 + 106
+    w = (sx1 - 30) - bx
+    y = top
+    chat_avatar(d, ax, y)
+    d.rounded_rectangle([bx, y, bx + int(w * 0.55), y + 64], radius=14, fill=(255, 255, 255, 255))
+    d.rounded_rectangle([bx + 22, y + 22, bx + int(w * 0.55) - 22, y + 42], radius=8, fill=(222, 222, 226, 255))
+    y += 94
+    chat_avatar(d, ax, y)
+    loc_card(d, bx, y, w, ' '.join(lines))
+    img.save(out)
+
+
 def memo(lines, out):
     """手机备忘录：浅暖色页面，顶栏只有返回箭头；上面几条已有的条目画成无字占位条，必见的字是最新的一条，
     左对齐深色大字，下面接一根光标。不写 App 名、不写日期（12-12 30-21 备忘录被画成通知卡）。"""
@@ -507,7 +664,7 @@ if __name__ == '__main__':
     if kind not in KINDS:
         sys.exit('kind 只能是 ' + ' / '.join(KINDS))
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    {'title': title, 'computer': computer, 'app': app, 'phone': phone, 'panel': panel, 'paper': paper, 'lock': lock, 'call': call, 'list': listpage, 'memo': memo, 'sign': sign}[kind](lines, out)
+    {'title': title, 'computer': computer, 'app': app, 'phone': phone, 'panel': panel, 'paper': paper, 'lock': lock, 'call': call, 'list': listpage, 'memo': memo, 'sign': sign, 'chat': chat, 'chat_loc': lambda l, o: chat(l, o, card=True), 'location': location}[kind](lines, out)
     import json
     with open(out + '.rows.json', 'w', encoding='utf-8') as fh:
         json.dump([{'line': ln, 'rows': LAST_ROWS.get(ln, [ln]), 'size': LAST_SIZE.get(ln, 0), 'canvas_h': H} for ln in lines], fh, ensure_ascii=False)
