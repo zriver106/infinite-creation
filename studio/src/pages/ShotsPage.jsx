@@ -338,6 +338,24 @@ export default function ShotsPage({ projectId, chapters = [], cursorId, onCursor
     }
   }
 
+  // 单镜拆两镜（总导 12-11）：按子镜头时间轴在两刻交界处拆；原镜作废留片，两镜提示词清空交 IC 重写后再出片。
+  async function splitShot(s) {
+    const base = '/api/projects/' + projectId + '/shots/' + s.id + '/split';
+    try {
+      const pv = await api.get(base);
+      const ans = window.prompt('第' + s.idx + '镜拆成两镜：在第几秒处拆？可选 ' + pv.points.join(' / ') + ' 秒', String(pv.at));
+      if (ans == null) return;
+      const p = await api.get(base + '?at=' + encodeURIComponent(ans.trim()));
+      const ok = window.confirm('在 ' + p.at + ' 秒处拆：\n前一镜 ' + p.first.duration + ' 秒：' + (p.first.dialogue || p.first.visual).slice(0, 60)
+        + '\n后一镜 ' + p.second.duration + ' 秒：' + (p.second.dialogue || p.second.visual).slice(0, 60)
+        + '\n\n原镜作废（片子保留，可恢复），两镜提示词清空，要 IC 重写后再出片。确定拆？');
+      if (!ok) return;
+      const r = await api.post(base, { at: p.at });
+      toast.success('已拆成第' + r.first.idx + '、' + r.second.idx + '镜，提示词待 IC 重写' + (r.next_needs_rerender ? '；第' + r.next_needs_rerender.idx + '镜首帧接原镜尾帧，要跟着重出' : ''));
+      loadShots();
+    } catch (e) { toast.error(e.message); }
+  }
+
   // 手动插入一条自定义分镜：插到某一镜之前（后端会把该章后面的镜号整体后移一位）。
   function openInsert(before) {
     setNewShot({ scene_name: '', camera: '', visual: '', dialogue: '', duration: 5, video_prompt: '', mode: 'reference', scene_ids: [] });
@@ -1010,6 +1028,7 @@ export default function ShotsPage({ projectId, chapters = [], cursorId, onCursor
                         {s.dialogue ? <Detail label="台词" value={s.dialogue} /> : null}
                         {s.narration ? <Detail label="旁白" value={s.narration} /> : null}
                         {s.sub_shots ? <Detail label="子镜头" value={s.sub_shots} pre /> : null}
+                        {s.sub_shots && !running && canEdit ? <div className="flex justify-end"><button type="button" className="rounded px-1 text-[10.5px] text-[var(--accent)] transition-colors hover:underline" onClick={() => splitShot(s)}>拆成两镜</button></div> : null}
                         <div>
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[var(--fg-4)]">视频提示词</span>
