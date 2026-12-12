@@ -274,3 +274,21 @@ test('剧本任务只写剧本：不能拆镜；旧的 part=both / storyboard �
   assert.equal(SW.normScriptPart('both'), 'script'); assert.equal(SW.normScriptPart('storyboard'), 'script');
   assert.throws(() => SW.guardScriptWrite({ projectId: 'x', chapter: '第1章', scriptPart: 'both' }, 'set_storyboard', { shots: [] }), /只改剧本/);
 });
+
+test('改写剧本＝返工：带要求且已有剧本就给旧剧本、只许局部改；mode=rewrite 才从头写（12-12 第12章被整章重写）', async () => {
+  const SW = await import('../lib/agent/script-write.js');
+  assert.equal(SW.scriptReviseOf({ requirement: '余额写死某数', script: '【第1场｜白天｜某地】' }), true);
+  assert.equal(SW.scriptReviseOf({ requirement: '余额写死某数', script: '【第1场】', mode: 'rewrite' }), false);
+  assert.equal(SW.scriptReviseOf({ requirement: '', script: '【第1场】' }), false);
+  assert.equal(SW.scriptReviseOf({ requirement: '加一场', script: '' }), false);
+  assert.throws(() => SW.guardScriptWrite({ projectId: 'x', chapter: '第1章', scriptRevise: true }, 'set_chapter_script', { chapter: '第1章', script: 'x' }), /patch_chapter_script/);
+  const p = SW.buildScriptWriteAgentPrompt({ project: { name: 'P' }, chapter: '第1章', requirement: '余额写死某数', revise: true });
+  assert.match(p, /读本章现有剧本/); assert.match(p, /不调 set_chapter_script/);
+  assert.doesNotMatch(p, /写本章剧本，set_chapter_script/);
+  const q = SW.buildScriptWriteAgentPrompt({ project: { name: 'P' }, chapter: '第1章', requirement: '' });
+  assert.match(q, /写本章剧本，set_chapter_script/);
+  // 返工模式的 MCP 子进程：给旧剧本（不走重写模式）
+  const mc = await import('../lib/agent/external/mcp-config.js');
+  assert.equal(mc.mcpEnv({ projectId: 'x', scriptPart: 'script', scriptRevise: true }).IC_MCP_SCRIPT_REVISE, '1');
+  assert.equal(mc.mcpEnv({ projectId: 'x', scriptPart: 'script' }).IC_MCP_SCRIPT_REVISE, undefined);
+});

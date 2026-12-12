@@ -51,11 +51,11 @@ export default function ScriptDialog({ projectId, chapter, running, onRefresh, o
 
   async function submitScript(requirement) {
     if (running) return;
-    if (hasSaved && !(await toast.confirm('AI 会按原著重写本章剧本并覆盖现有内容，继续？', { danger: true }))) return;
+    if (hasSaved && !requirement && !(await toast.confirm('AI 会按原著重写本章剧本并覆盖现有内容，继续？', { danger: true }))) return;
     setBusy('正在提交…');
     try {
       await api.post('/api/projects/' + projectId + '/chapters/' + chapter.id + '/script/rewrite', { ...(requirement ? { requirement } : {}) });
-      toast.info('已提交「生成剧本」，写完会自动保存' + ((shots || []).length ? '' : '，并接着生成提示词'));
+      toast.info((requirement && hasSaved ? '已提交「改写剧本」：在现有剧本上按要求局部改' : '已提交「生成剧本」') + '，写完会自动保存' + ((shots || []).length ? '' : '，并接着生成提示词'));
       onRefresh && onRefresh();
     } catch (e) { toast.error(e.message); } finally { setBusy(null); }
   }
