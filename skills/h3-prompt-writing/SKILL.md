@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-062d559f74 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-60a22e8d56 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -24,28 +24,28 @@ compatibility: Portable to any agent that can read local files — no external A
 | C2 | C2 心声闭嘴嘴形表 | 分册 | L510–L532 | 有心声 |
 | D | D 系统声与光幕 | 分册 | L534–L553 | 每次 |
 | E0 | E0 静默与人声背景（E-009、E-013） | 分册 | L555–L568 | 每次 |
-| E | E 人声与台词 | 分册 | L570–L654 | 有台词 |
-| E2 | E2 多人同镜（开口、视线） | 分册 | L656–L670 | 两人及以上、call |
-| FX | F9 一致性细则（待测：前景半截头肩、机位景别、座位姿态、桌面道具、背景人群、视线、开场状态句、关键道具） | 分册 | L672–L791 | 两人及以上、有道具、桌面、车、绑了场景 |
-| P | P 手机（FX-011、FX-012） | 分册 | L793–L823 | phone |
-| PC | PC 通话声音（E-002、E-005） | 分册 | L825–L833 | call |
-| F5V | F5 多人同场多视角定义图（_MV） | 分册 | L835–L856 | 两人及以上 |
-| F6V | F6 场景多视角总图与机位场景图 | 分册 | L858–L872 | 本镜地点有过审的场景多视角总图 |
-| H1 | H1 镜头、运镜与打戏节奏 | 分册 | L874–L923 | 有运镜、动作、打戏 |
-| H1W | H1W 行进中的戏与静态对话（H1-005） | 分册 | L925–L941 | walk |
-| H2C | H2C 表现通用 | 分册 | L943–L952 | 有【表现】行 |
-| H2 | H2 Q版与特效 | 分册 | L954–L1016 | 【表现】Q版/特效 |
-| H2L | H2L 流行语与谐音 | 分册 | L1018–L1030 | 【表现】流行语/谐音/段子 |
-| H2G | H2G 开场画面与光幕位置（每镜必读） | 分册 | L1032–L1044 | 每次 |
-| J | J 资产与绑定 | 分册 | L1046–L1094 | 绑定、参考图有疑问、绑了场景 |
-| L | L 现实逻辑与剧情 | 分册 | L1096–L1125 | 有交易、冲突、回忆 |
-| B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L1127–L1168 | 用到时再查 |
-| Q | Q 审片 | 分册 | L1170–L1297 | 用到时再查 |
-| X | X 导出、合成与交付 | 分册 | L1299–L1483 | 用到时再查 |
-| G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1485–L1559 | 规划一场时读一次 |
+| E | E 人声与台词 | 分册 | L570–L663 | 有台词 |
+| E2 | E2 多人同镜（开口、视线） | 分册 | L665–L679 | 两人及以上、call |
+| FX | F9 一致性细则（待测：前景半截头肩、机位景别、座位姿态、桌面道具、背景人群、视线、开场状态句、关键道具） | 分册 | L681–L817 | 两人及以上、有道具、桌面、车、绑了场景 |
+| P | P 手机（FX-011、FX-012） | 分册 | L819–L849 | phone |
+| PC | PC 通话声音（E-002、E-005） | 分册 | L851–L859 | call |
+| F5V | F5 多人同场多视角定义图（_MV） | 分册 | L861–L882 | 两人及以上 |
+| F6V | F6 场景多视角总图与机位场景图 | 分册 | L884–L898 | 本镜地点有过审的场景多视角总图 |
+| H1 | H1 镜头、运镜与打戏节奏 | 分册 | L900–L949 | 有运镜、动作、打戏 |
+| H1W | H1W 行进中的戏与静态对话（H1-005） | 分册 | L951–L967 | walk |
+| H2C | H2C 表现通用 | 分册 | L969–L978 | 有【表现】行 |
+| H2 | H2 Q版与特效 | 分册 | L980–L1042 | 【表现】Q版/特效 |
+| H2L | H2L 流行语与谐音 | 分册 | L1044–L1056 | 【表现】流行语/谐音/段子 |
+| H2G | H2G 开场画面与光幕位置（每镜必读） | 分册 | L1058–L1070 | 每次 |
+| J | J 资产与绑定 | 分册 | L1072–L1120 | 绑定、参考图有疑问、绑了场景 |
+| L | L 现实逻辑与剧情 | 分册 | L1122–L1157 | 有交易、冲突、回忆 |
+| B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L1159–L1200 | 用到时再查 |
+| Q | Q 审片 | 分册 | L1202–L1329 | 用到时再查 |
+| X | X 导出、合成与交付 | 分册 | L1331–L1515 | 用到时再查 |
+| G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1517–L1591 | 规划一场时读一次 |
 
 地图结束。下面是基础规则。
-本段校验码：8D0B98FF
+本段校验码：0AE954AD
 
 ## A 铁律与流程
 
@@ -377,10 +377,12 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 
 1. **Everyone the storyboard places in frame is a reference and is named** (edge of frame, soft-focus foreground, back view, the seat beside the subject included), written into the 0s opening with screen side, facing and state (`lips closed` if silent; in an inner-voice window keep their lips closed as in C-001 rule 7). Never drop a present character because he has no line. **Off screen is real only when the framing excludes him** (a single close-up, or he is behind the camera). Never write an unbound named person as just off screen beside the subject (`<B> stands just off screen-right`, `the seat where <B> sits off screen`): H3 draws someone on that side, usually a copy of a bound person (案-F-F001-OFF-01). If he would be in frame, bind him; otherwise leave him out of the prompt and say what fills that side (`behind her right shoulder only the blurred wall panelling`). For a gaze, write the direction (`looks toward screen-right`), not where he sits. Pre-render check flags both cases.
 2. **Clothing ID for each person (R22 (2))**, also for minor parts, back views and blurred figures, with a gender word (`a man` / `a woman`), in `subject_definitions` and again in the 0s opening: colour + garment + shoes + hair, plus the small pieces the asset names (badge, belt, wristband), copied from the bound costume asset (`__MINIMAX_H3_REF_2__ is <A>, a man: dark green long-sleeve shirt, slicked-back black hair`). No faces, ages or materials; `fully_preserved` alone is not enough. **Asset match (待测):** keep the asset's garment type and main colour (asset knee-length shorts → `knee-length shorts`, never `trousers`; a garment told apart by length or absence also names the bare body part in frame, e.g. `bare lower legs visible`); never add a garment the asset lacks. If `visual` disagrees with the asset, write the asset and report it; gate COSTUME_ASSET_MISMATCH_PROMPT. **Colour words (待测):** copy them from the costume asset text, keep a muted colour muted with its tone (`greyish olive`, never `wine-red`); if the bound image clearly disagrees with the text, the image wins and the mismatch is reported (adapt-rules J-005). Same colour words, word for word, in every shot of the scene.
-3. **Lock sentence** whenever two people could be confused: `Each person's face and clothing come only from his or her own reference; never move one person's clothing onto another person. Exactly one person in the frame wears <garment>.`
+3. **Same uniform or similar clothes:** when two or more people wear the same uniform or near-identical clothes, the clothing ID cannot tell them apart: add each one's hair and build (`<A>: short black hair parted on the left, slim; <B>: shaved sides, heavier build`) in the lock sentence, also in shots that bind only one of them.
+   **Lock sentence** whenever two people could be confused: `Each person's face and clothing come only from his or her own reference; never move one person's clothing onto another person. Exactly one person in the frame wears <garment>.`
 4. **Costume inheritance:** inside one scene and continuous time a character keeps the same `costume_ids` and the same clothing ID, word for word, until the story shows a change (item 11).
 5. **The speaker is already in place at 0s**, never "enters / squeezes in" to his speaking spot: `only <clothing ID> moves his mouth; <others> keep their lips closed`.
-6. **Wide and crowd shots:** named leads are at least medium size or in the foreground with their clothing IDs. **Write the unnamed people's own clothes, positively:** 3–5 of them one by one (all of them when fewer are visible) with garment and colour (`a middle-aged man in a pale yellow short-sleeved shirt, a woman in a wine-red top`), every colour and garment clearly different from the named people in the scene; they stay in the background, softly blurred, not looking at the camera. Also write where they sit or stand, what they are doing and which way they face, as fits the place (`at two or three round tables behind, eating and chatting around each table, side-on or with their backs to the camera`). Keep them off the leads' own table: write that they sit at separate tables several metres behind it; in a reaction shot of the room, put the camera's back to the leads' table and leave that table and every named person out of the frame. Generic wording (`assorted casual clothes`) or a negation alone (`none of them wears a white T-shirt`) is not enough. Same people, same words in every shot of the scene. People at the leads' own table and in the next seat count too; otherwise say the seat is empty.
+6. **Background per segment.** In a prompt with several `[Shot n]` segments, every segment repeats the same background sentence for its framing: two landmarks plus the crowd (`about thirty guests at eight round tables, most seated, talking quietly, soft focus`). The total number of people and the 3–5 example outfits are two separate sentences: the example outfits are not the headcount. Write the same sentence word for word in every segment of the same place and story stage; jumps between segments come from segments that leave it out.
+   **Wide and crowd shots:** named leads are at least medium size or in the foreground with their clothing IDs. **Write the unnamed people's own clothes, positively:** 3–5 of them one by one (all of them when fewer are visible) with garment and colour (`a middle-aged man in a pale yellow short-sleeved shirt, a woman in a wine-red top`), every colour and garment clearly different from the named people in the scene; they stay in the background, softly blurred, not looking at the camera. Also write where they sit or stand, what they are doing and which way they face, as fits the place (`at two or three round tables behind, eating and chatting around each table, side-on or with their backs to the camera`). Keep them off the leads' own table: write that they sit at separate tables several metres behind it; in a reaction shot of the room, put the camera's back to the leads' table and leave that table and every named person out of the frame. Generic wording (`assorted casual clothes`) or a negation alone (`none of them wears a white T-shirt`) is not enough. Same people, same words in every shot of the scene. People at the leads' own table and in the next seat count too; otherwise say the seat is empty.
 7. **Who does the action comes from the novel/script**, not from a similar-looking extra; flag a binding that names someone else.
 8. **Headcount lock in every multi-person shot:** `Exactly <N> people are in this shot and each of them appears only once: <A> (__MINIMAX_H3_REF_a__) in <clothing ID>; <B> (__MINIMAX_H3_REF_b__), a different man with a different face, <clothing ID>, never in <A's garment>. There is never a second <A> or any look-alike of him in the frame.` N counts only named, bound people on screen; unnamed extras stay in the background (F5V-002). Leads and recurring characters also get `the same face in every shot, same hair, no glasses` unless designed otherwise.
 9. **No limb without an owner, no second copy of anyone:** every body part at the frame edge belongs to a named, bound person on screen (`<A>'s half-cropped head and right shoulder at the screen-left edge`; never an over-the-shoulder phrase, which E-001 item 3 and gate OFF_OTS_BANNED reject; never the lead as that edge figure while he is also elsewhere in frame). Add `No stray shoulder, hand or arm without an owner enters the frame, and nobody appears twice.`
@@ -402,9 +404,7 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 
 #### 〔F-006〕 **Hand props: write where the prop stays and where it never goes.** Anything that could go to the face (cup, glass, bottle, phone, cigarette, food, chopsticks) gets its position for the whole shot (`she holds the cup at chest level the whole time; it never goes to her mouth`); a sip or call gets the exact seconds, and the mouth stays clear during any `<d>` line.
 
-#### 〔F-011〕 **Skin colour changes stay light and local.** Embarrassment, anger, holding breath or heat: write `a faint pink blush on his cheekbones` and keep it to that one shot. Never `deep red`, `turns red`, `a flush spreads over his face`, `his whole face goes red`: H3 paints the whole face red and the next shot carries it over.
-
-#### 〔F-012〕 **Partial undress: name what covers the body and lock the framing.** Bathing, changing, a bare-chested scene: write what covers him (`a white bath towel wrapped around his waist`) in every shot of the scene, the framing that keeps the rest out of frame (`framed from the chest up`), and bind that state as a costume; `costume_ids` is never empty. Never `wearing only shorts` with no costume bound: the towel or shorts vanish between shots.
+#### 〔F-011〕 **No skin-colour words for emotion.** Embarrassment, anger, holding breath or heat are shown by expression and action (eyes drop, jaw tightens, he pulls at his collar, a reaction shot of the others), never by colour: no `flush`, `blush`, `red`, `pink`, `turns red` on the face, ears or neck. H3 paints even a faint pink as a flat colour patch and carries it into the next shot. Real marks from the story (a slap mark, a scrape) follow F-002.
 
 #### 〔F-007〕 **No glasses unless the story gives a reason.** Write `no glasses` into each lock sentence; a character with glasses by design keeps the same pair in every shot.
 
@@ -449,5 +449,5 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 - dialogue 的说话人必须在这一刻的 characters 或 offscreen 里，名字和资产名一致；旁白除外。
 - 每个场第一个时刻的 visual 开头写开场状态（每人位置和姿势、手里和桌上的东西）；衔接上一场的，和上一场结尾一致，跨集也一样。
 - 资产写名字，系统换成 id。库里没有的起一个名字照写，系统标待建；不借别人的服装、别处的场景顶替。
-本段校验码：594B35C5
+本段校验码：120238B1
 

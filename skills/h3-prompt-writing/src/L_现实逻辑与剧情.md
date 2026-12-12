@@ -28,3 +28,9 @@
   - `<Name> (Sx), in his usual voice, backing down, quietly and unsteadily, slowly, eyes lowered, says <d>[Chinese] …</d>`
   - 报告句：`Shot <n>: the line / action has no visible cause in the storyboard; returned to storyboard, prompt not written.`
 - 错误案例：见 `C:\Users\usazr\Documents\moviePro\docs\通用规则_错误案例.md` CASE-013、CASE-014、CASE-017、CASE-018
+
+#### 〔L-005〕 【待测】H3 镜里的字和数字只写短的；要读清的交插入镜（12-12 审片）
+
+- H3 镜头里要观众读清的数字只写短整数（`a scale reading 500`）；带小数点、千分位、长串的金额和单号交给屏幕或纸面插入镜，H3 镜里写成背面、斜放或虚焦。
+- 纸面、包装、招牌上不需要读的字写 `no legible text`，并且不给近景：写成背面朝镜头、斜放或虚焦。
+- 反例：秤上读数写成 `1,000.00 g`，成片读成一百万克；登记表近景写 `no legible text`，画出一片假字。
