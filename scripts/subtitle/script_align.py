@@ -352,26 +352,75 @@ def _split_clauses(sent):
     return merged
 
 
+# 没标点的长句要硬切时，切点挑词边界（12-12 审片类 12：「我应得的工资记得一｜分不少给我打过来哦」把「一分不少」拆到两屏）。
+# 没有分词库，用几条通用边界：语气词／「的了着过」之后、介词和代词之前算好切点；
+# 数字中间、「一」之后、「一X不Y」「不X不Y」这类四字格内部、引号里面不切。
+_AFTER_OK = '的了着过吧呢啊吗哦呀嘛啦么'
+_BEFORE_OK = '给把被跟和对向在从让叫我你他她它咱您就才都也还又再而但却可'
+_NUM = '0123456789０１２３４５６７８９零一二三四五六七八九十百千万亿两.,'
+
+
+def _bad_cut(chars, i):
+    """在 chars[i] 和 chars[i+1] 之间切是否会拆词。"""
+    a, b = chars[i], chars[i + 1]
+    if a in _NUM and b in _NUM:
+        return True
+    if a == '一':
+        return True
+    for j in range(max(0, i - 2), i + 1):          # 四字格 一X不Y / 不X不Y / 有X有Y / 越X越Y
+        if j + 3 < len(chars) and j < i + 1 <= j + 3 and (chars[j], chars[j + 2]) in (('一', '不'), ('不', '不'), ('有', '有'), ('越', '越'), ('没', '没'), ('一', '一')):
+            return True
+    depth = 0
+    for c in chars[:i + 1]:
+        if c in '「“"（(':
+            depth += 1
+        elif c in '」”"）)':
+            depth = max(0, depth - 1)
+    return depth > 0
+
+
 def _hard_split(piece):
-    n = _plain_len(piece)
-    k = (n + MAX_CUE_CHARS - 1) // MAX_CUE_CHARS
-    target = (n + k - 1) // k
+    chars = list(piece)
     out = []
-    buf = ''
-    cnt = 0
-    for ch in piece:
-        buf += ch
-        if norm_chars(ch):
-            cnt += 1
-        if cnt >= target:
-            out.append(buf)
-            buf = ''
-            cnt = 0
-    if buf:
-        if out and not norm_chars(buf):
-            out[-1] += buf
+    while _plain_len(''.join(chars)) > MAX_CUE_CHARS:
+        n = _plain_len(''.join(chars))
+        k0 = (n + MAX_CUE_CHARS - 1) // MAX_CUE_CHARS
+        best = -1
+        for k in (k0, k0 + 1):                            # 均分处都在词中间（长数字）就多切一屏
+            ideal = n / k
+            best_score, acc = None, 0
+            for i in range(len(chars) - 1):
+                if norm_chars(chars[i]):
+                    acc += 1
+                if acc > MAX_CUE_CHARS:
+                    break
+                if n - acc > MAX_CUE_CHARS * (k - 1) or not norm_chars(chars[i + 1]):
+                    continue
+                if _bad_cut(chars, i):
+                    continue
+                score = abs(acc - ideal) - (4 if (chars[i] in _AFTER_OK or chars[i + 1] in _BEFORE_OK) else 0)
+                if best_score is None or score < best_score:
+                    best, best_score = i, score
+            if best >= 0:
+                break
+        k = k0
+        if best < 0:                                      # 找不到不拆词的点：按字数均分
+            cnt, best = 0, 0
+            target = (n + k - 1) // k
+            for i, ch in enumerate(chars):
+                if norm_chars(ch):
+                    cnt += 1
+                if cnt >= target:
+                    best = i
+                    break
+        out.append(''.join(chars[:best + 1]))
+        chars = chars[best + 1:]
+    rest = ''.join(chars)
+    if rest:
+        if out and not norm_chars(rest):
+            out[-1] += rest
         else:
-            out.append(buf)
+            out.append(rest)
     return out
 
 
