@@ -33,3 +33,23 @@ test('否定句不算摘下、资产写「不戴」不算戴着（总导 12-12 5
   const withGlasses = { id: 'h', category: 'costume', name: '江澈·西装', description: '黑框眼镜、深灰西装' };
   assert.equal(wearConflicts({ costume_ids: ['h'], video_prompt: 'He took off his glasses.' }, [withGlasses]).length, 1);
 });
+
+test('误建的摘下状态：按现行判定不该换的，换回原服装、缺图单那行作废、没图的槽归档（总导 12-12 5-1）', async () => {
+  const { undoStaleWearStates } = await import('../lib/core/wear-state.js');
+  const base = { id: 'b', category: 'costume', name: '唐知夏·海鲜自助那天', description: '白T恤；不戴眼镜' };
+  const slot = { id: 's', category: 'costume', name: '唐知夏·海鲜自助那天·眼镜已摘下', status: 'pending' };
+  const shot = { id: 'x', costume_ids: ['s'], video_prompt: 'Tang Zhixia: white T-shirt, worn off-white shoes, no glasses' };
+  const log = [];
+  const deps = { assets: () => [base, slot], shots: () => [shot], gaps: () => ({ items: [{ name: slot.name, kind: 'costume', asset_id: 's', base_ref: { asset_id: 'b' }, status: 'active' }] }),
+    update: (id, p) => log.push(['bind', id, p.costume_ids]), voidRow: (r) => log.push(['void', r.name]), archive: (id) => log.push(['archive', id]) };
+  const r = undoStaleWearStates('p', shot, deps);
+  assert.deepEqual(r, [{ from: slot.name, to: base.name }]);
+  assert.deepEqual(log, [['bind', 'x', ['b']], ['void', slot.name], ['archive', 's']]);
+  // 提示词真写了已摘下、原服装真戴着：不动
+  const masked = { id: 'm', category: 'costume', name: '江澈·戴口罩', description: '浅蓝色医用口罩' };
+  const off = { id: 'o', category: 'costume', name: '江澈·戴口罩·口罩已摘下', status: 'done', image_path: 'o.png' };
+  const s2 = { id: 'y', costume_ids: ['o'], video_prompt: 'his face mask is already off and in his pocket' };
+  const log2 = [];
+  assert.deepEqual(undoStaleWearStates('p', s2, { ...deps, assets: () => [masked, off], shots: () => [s2], gaps: () => ({ items: [{ name: off.name, asset_id: 'o', base_ref: { asset_id: 'm' }, status: 'active' }] }), update: () => log2.push(1) }), []);
+  assert.equal(log2.length, 0);
+});
