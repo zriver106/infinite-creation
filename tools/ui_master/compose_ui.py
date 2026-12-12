@@ -19,7 +19,7 @@ from textbreak_zh import break_lines  # noqa: E402
 
 W, H = 1920, 1080
 FONT_CANDIDATES = [r'C:\Windows\Fonts\msyhbd.ttc', r'C:\Windows\Fonts\msyh.ttc', r'C:\Windows\Fonts\simhei.ttf', r'C:\Windows\Fonts\NotoSansSC-VF.ttf']
-KINDS = ('title', 'computer', 'app', 'phone', 'panel', 'paper')
+KINDS = ('title', 'computer', 'app', 'phone', 'panel', 'paper', 'lock', 'call')
 BUTTON_RE = re.compile(r'^(添加|确认|确定|支付|付款|发送|登录|关注|同意|接受|立即|提交|取消|重试|下一步|完成)')
 NUM_RE = re.compile(r'[0-9０-９]|[零〇一二两三四五六七八九十百千万亿]{2,}')
 FAIL_RE = re.compile(r'失败|错误|连接|加载|网络')
@@ -252,6 +252,61 @@ def phone(lines, out):
     img.save(out)
 
 
+def lock(lines, out):
+    """锁屏：第一行大字居中在屏幕上部（时间、日期、或锁屏上要看见的那行字），其余行小一号在下面。没有通知卡。"""
+    img = canvas()
+    sx0, sy0, sx1, sy1 = phone_body(img, (52, 70, 104), (26, 30, 46))
+    d = ImageDraw.Draw(img)
+    status_icons(d, sx0, sy0, sx1, (235, 238, 245, 255))
+    cx = (sx0 + sx1) // 2
+    big, rest = lines[0], lines[1:]
+    size, rows = rows_in_box(d, [big], (sx1 - sx0) - 90, 300, 150, 44, 1.2)
+    f = font(size)
+    lh = int(size * 1.2)
+    y = sy0 + 170
+    for r in rows:
+        center_text(d, cx, y, r, f, (246, 246, 248, 255))
+        y += lh
+    if rest:
+        s2, rows2 = rows_in_box(d, rest, (sx1 - sx0) - 120, (sy1 - y) - 120, 44, 26, 1.4)
+        f2 = font(s2)
+        y += 30
+        for r in rows2:
+            center_text(d, cx, y, r, f2, (225, 228, 236, 255))
+            y += int(s2 * 1.4)
+    d.rounded_rectangle([cx - 70, sy1 - 34, cx + 70, sy1 - 26], radius=4, fill=(235, 238, 245, 200))
+    img.save(out)
+
+
+def call(lines, out):
+    """全屏来电：来电人名字大字在上，第二行（如有）小字；下方左红挂断、右绿接听两个圆钮，钮里只画听筒图形不写字。"""
+    img = canvas()
+    sx0, sy0, sx1, sy1 = phone_body(img, (40, 44, 52), (16, 18, 22))
+    d = ImageDraw.Draw(img)
+    status_icons(d, sx0, sy0, sx1, (235, 238, 245, 255))
+    cx = (sx0 + sx1) // 2
+    size, rows = rows_in_box(d, lines[:1], (sx1 - sx0) - 100, 260, 96, 36, 1.25)
+    f = font(size)
+    y = sy0 + 200
+    for r in rows:
+        center_text(d, cx, y, r, f, (246, 246, 248, 255))
+        y += int(size * 1.25)
+    if len(lines) > 1:
+        s2, rows2 = rows_in_box(d, lines[1:], (sx1 - sx0) - 120, 200, 40, 26, 1.4)
+        f2 = font(s2)
+        y += 16
+        for r in rows2:
+            center_text(d, cx, y, r, f2, (200, 204, 212, 255))
+            y += int(s2 * 1.4)
+    by = sy1 - 190
+    for bx, col, rot in ((sx0 + 120, (235, 64, 52, 255), True), (sx1 - 120, (52, 199, 89, 255), False)):
+        d.ellipse([bx - 52, by - 52, bx + 52, by + 52], fill=col)
+        # 听筒：一段粗弧
+        box = [bx - 26, by - 20, bx + 26, by + 26] if not rot else [bx - 26, by - 26, bx + 26, by + 20]
+        d.arc(box, 200 if not rot else 20, 340 if not rot else 160, fill=(255, 255, 255, 255), width=12)
+    img.save(out)
+
+
 def paper(lines, out):
     img = canvas()
     bx0, by0, bx1, by1 = 360, 90, W - 360, H - 90
@@ -319,7 +374,7 @@ if __name__ == '__main__':
     if kind not in KINDS:
         sys.exit('kind 只能是 ' + ' / '.join(KINDS))
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    {'title': title, 'computer': computer, 'app': app, 'phone': phone, 'panel': panel, 'paper': paper}[kind](lines, out)
+    {'title': title, 'computer': computer, 'app': app, 'phone': phone, 'panel': panel, 'paper': paper, 'lock': lock, 'call': call}[kind](lines, out)
     import json
     with open(out + '.rows.json', 'w', encoding='utf-8') as fh:
         json.dump([{'line': ln, 'rows': LAST_ROWS.get(ln, [ln])} for ln in lines], fh, ensure_ascii=False)

@@ -210,6 +210,21 @@ test('屏幕字 UI 母版自动合成：没绑有图母版的插入镜，合成�
   assert.equal(UM.kindOf({ visual: '插入：【交易系统】。光幕上的字。' }, []), 'panel');
 });
 
+test('待审的旧版合成母版（没有折行记录、版式旧判法）作废并按现行代码重合成（12-12 1-16、1-26、4-30 自动审卡住）', async () => {
+  const UM = await import('../lib/core/ui-master-compose.js');
+  const p = core.Projects.create({ name: 'uirecomp' });
+  const ch = core.Chapters.list(p.id)[0];
+  const run = (py, args) => { fs.mkdirSync(path.dirname(args[4]), { recursive: true }); fs.writeFileSync(args[4], 'png'); };
+  const old = core.withWriteContext('t', () => { const a = core.Assets.create(p.id, { category: 'prop', name: '手机·屏幕·宝宝 来电·正视UI母版' });
+    return core.Assets.update(a.id, { image_path: 'assets/props/old.png', status: 'review', params: { ui_master: { auto: true, v: 3, kind: 'phone', text: '宝宝 来电' } } }); });
+  const s = core.Shots.create(p.id, { chapter: ch.title, idx: 1, mode: 'ui_insert', duration: 2, visual: '插入：宝宝 来电。桌上手机亮着全屏来电界面，下方挂断和接听按钮。', prop_ids: [old.id] });
+  const r = UM.ensureUiMaster(p.id, core.Shots.get(s.id), { run, register: () => {} });
+  assert.equal(r.composed, true); assert.equal(r.kind, 'call');
+  assert.equal(core.Assets.get(old.id).status, 'archived');
+  assert.ok(core.Shots.get(s.id).prop_ids.includes(r.asset.id)); assert.ok(!core.Shots.get(s.id).prop_ids.includes(old.id));
+  assert.equal(UM.ensureUiMaster(p.id, core.Shots.get(s.id), { run, register: () => {} }).composed, false, '现行版本的待审母版不再重合');
+});
+
 test('屏幕字插入镜不写提示词：write_shot_video_prompt、update_shot、缺提示词计数都跳过（总导 12-07）', async () => {
   const PW = await import('../lib/agent/prompt-write.js');
   const p = core.Projects.create({ name: 'uiskip' });
