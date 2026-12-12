@@ -1,12 +1,12 @@
 {
  "skill": "adapt-rules",
  "set": "改编（原著→剧本、分镜）",
- "version": "rules-b9019f731f",
+ "version": "rules-4e0ba19e9f",
  "file": "规则全文.md",
- "file_md5": "E181049CA2615C6E12F3AB8A30C973BA",
- "total_lines": 736,
- "base_end_line": 638,
- "base_chars": 38999,
+ "file_md5": "830B77417B89D5DDF7F3174D5A8E66D2",
+ "total_lines": 730,
+ "base_end_line": 632,
+ "base_chars": 38821,
  "base_budget_chars": 40000,
  "budget_chars": 92000,
  "budget_mode": "total",
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 940,
-   "checksum": "4480D9E0"
+   "checksum": "93C5CAE9"
   },
   {
    "id": "A",
@@ -45,8 +45,8 @@
    "when": [
     "always"
    ],
-   "chars": 11526,
-   "checksum": "DA048AAC"
+   "chars": 11479,
+   "checksum": "49207B6E"
   },
   {
    "id": "S",
@@ -57,8 +57,8 @@
    "when": [
     "always"
    ],
-   "chars": 14885,
-   "checksum": "E07F2AA9"
+   "chars": 15035,
+   "checksum": "C3B1EFC0"
   },
   {
    "id": "C",
@@ -69,39 +69,39 @@
    "when": [
     "always"
    ],
-   "chars": 1784,
-   "checksum": "56DD5824"
+   "chars": 1654,
+   "checksum": "134718AE"
   },
   {
    "id": "J",
    "title": "J 资产与逐镜绑定（每章写分镜必读）",
    "tier": "base",
    "start": 535,
-   "end": 637,
+   "end": 631,
    "when": [
     "always"
    ],
-   "chars": 6229,
-   "checksum": "9685DDF2"
+   "chars": 6078,
+   "checksum": "B045D487"
   },
   {
    "id": "H2",
    "title": "H2 表现手段（Q 版、特效、谐音；冷门）",
    "tier": "volume",
-   "start": 642,
-   "end": 666,
+   "start": 636,
+   "end": 660,
    "when": [
     "expression"
    ],
-   "chars": 2560,
-   "checksum": "00864B9A"
+   "chars": 2613,
+   "checksum": "9FF1B6B6"
   },
   {
    "id": "J2",
    "title": "J2 资产制作（资产分析、派图、审图时读）",
    "tier": "volume",
-   "start": 668,
-   "end": 736,
+   "start": 662,
+   "end": 730,
    "when": [
     "asset"
    ],
