@@ -105,3 +105,9 @@ test('按审片意见重出：普通镜重写提示词、出片验收选用；�
   assert.equal(notes.find((n) => n.shot_id === ins.id).status, 'waiting_master');
   assert.equal(core.Shots.get(a.id).video_path, 'shots/new.mp4');
 });
+
+test('改画面的镜：插入镜，和写成「屏幕特写插入」却没标插入镜的', () => {
+  assert.equal(RF.needsVisual({ visual: '手机屏幕特写插入：付款成功提示，扣款金额五十五万' }), true);
+  assert.equal(RF.needsVisual({ mode: 'ui_insert', visual: '插入：16:00。' }), true);
+  assert.equal(RF.needsVisual({ visual: '近景，他低头看手机屏幕，插入一句心声' }), false);
+});
