@@ -168,3 +168,10 @@ test('合成母版起名：数字落在前 16 个字外面的补在名字后面�
   assert.equal(UM.autoMasterName({ kind: 'computer', text: '网络连接失败' }), '电脑·屏幕·网络连接失败·正视UI母版');
   assert.equal(UM.autoMasterName({ kind: 'panel', text: '【交易系统】【当前可交易物品：黄金、祛病丸】【交易所需物品：面粉】【当前累计交易次数：100】' }), '系统·光幕·交易系统当前可交易物品：黄金、祛·100·正视UI母版');
 });
+
+test('时间字写在手机锁屏上不是字卡；「不是黑底上的字卡」不算要字卡（12-12 30-2）', () => {
+  const v = '插入：「40多分钟后」。直接切。载体是平放在洗手台台面上的江澈的手机，锁屏一亮，显示「40多分钟后」；画面就在一楼洗手间里，不是黑底上的字卡。';
+  assert.equal(F.kindOf({ visual: v }, [], "40多分钟后"), "phone");
+  assert.equal(F.kindOf({ visual: "插入：「40多分钟后」。黑场字卡。" }, [], "40多分钟后"), "title");
+  assert.equal(F.kindOf({ visual: "插入：「第二天」。" }, [], "第二天"), "title");
+});

@@ -80,7 +80,7 @@ export async function POST(req, { params }) {
     try { return NextResponse.json(await manualReturn(id, String(body.asset_id || ''), { note: String(body.note || ''), step: String(body.step || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
   if (action === 'reject_ui_master') {
-    try { return NextResponse.json(await rejectUiMaster(id, String(body.asset_id || ''), { reason: String(body.reason || ''), kind: String(body.kind || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
+    try { return NextResponse.json(await rejectUiMaster(id, String(body.asset_id || ''), { reason: String(body.reason || ''), kind: String(body.kind || ''), retract: body.retract === true })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
   if (action === 'set_d') {
     try { return NextResponse.json(await setManualD(id, String(body.asset_id || ''), String(body.from_asset_id || ''), undefined, { fromVersion: String(body.from_version || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
