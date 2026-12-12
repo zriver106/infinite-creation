@@ -29,13 +29,13 @@ test('声音底子：上一镜没台词取它结尾；上一镜有台词取下�
   assert.equal(UI.pickBedSource(s3[1], s3), null);
 });
 
-test('真跑 ffmpeg：母版铺满 16:9 全屏 + 相邻镜原声 → 1920x1080、24fps、时长对、有音轨；母版不是横版会报出来', async () => {
+test('真跑 ffmpeg：母版等比放进 16:9 画面（没场景图用纯深色底）+ 相邻镜原声 → 1920x1080、24fps、时长对、有音轨', async () => {
   const dir = path.join(tmp, 'p'); fs.mkdirSync(path.join(dir, 'assets', 'props'), { recursive: true }); fs.mkdirSync(path.join(dir, 'shots'), { recursive: true });
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=white:s=540x960', '-frames:v', '1', path.join(dir, 'assets', 'props', 'sms.png')]);
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=gray:s=320x180:d=3', '-f', 'lavfi', '-i', 'sine=f=440:d=3', '-shortest', '-c:v', 'libx264', '-c:a', 'aac', path.join(dir, 'shots', 'prev.mp4')]);
   const shot = { idx: 2, mode: 'ui_insert', duration: 1.6, prop_ids: ['m'] };
   const r = await UI.makeUiInsertClip({ projectDirAbs: dir, shot, assets, chapterShots: [{ idx: 1, video_path: 'shots/prev.mp4', dialogue: '' }, shot], resolvePath: (rel) => path.join(dir, rel), uid: () => 't' });
-  assert.equal(r.bed, 'shot 1 tail'); assert.match(r.warn || '', /不是 16:9/);
+  assert.equal(r.bed, 'shot 1 tail'); assert.equal(r.bg, '纯深色底');
   const out = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,width,height,r_frame_rate', '-of', 'json', path.join(dir, r.rel)]).toString());
   const v = out.streams.find((s) => s.codec_type === 'video');
   assert.equal(v.width, 1920); assert.equal(v.height, 1080); assert.equal(v.r_frame_rate, '24/1');
