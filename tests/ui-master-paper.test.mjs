@@ -30,3 +30,11 @@ test('必见只由几条「」组成：一条一行、引号不上屏；「」�
   assert.deepEqual(linesOf('程晓棠 邀请你加入了群聊「同学聚会」'), ['程晓棠', '邀请你加入了群聊「同学聚会」']);
   assert.equal(autoMasterName({ kind: 'app', text: '「扣款成功」「-550,000.00」', owner: '江澈的手机' }), '江澈的手机·屏幕·扣款成功-550,000.00·正视UI母版');
 });
+
+test('合成代码版本：旧版本合成又被退回的，新版本照同版式重合成；同版本退回的仍挡', async () => {
+  const { rejectedFor, COMPOSE_VER } = await import('../lib/core/ui-master-compose.js');
+  const mk = (v) => ({ id: 'a' + v, status: 'archived', params: { ui_master: { auto: true, v, kind: 'app', text: '「扣款成功」', rejected: { reason: 'x', at: v } } } });
+  const r = rejectedFor([mk(2), mk(COMPOSE_VER)], '「扣款成功」');
+  assert.deepEqual(r.map((x) => x.ver).sort(), [2, COMPOSE_VER].sort());
+  assert.ok(COMPOSE_VER >= 3);
+});

@@ -50,12 +50,21 @@ def fit_size(draw, lines, max_w, start, min_size=28):
 
 
 def wrap(draw, s, f, max_w):
-    out, cur = [], ''
-    for ch in s:
-        if text_w(draw, cur + ch, f)[0] > max_w and cur:
-            out.append(cur); cur = ch
+    """按宽度折行。「…」整段放得下一行就不拆开（12-12：「同学聚会」折成「同学聚｜会」）。"""
+    import re
+    tokens = [t for t in re.split(r'(「[^」]*」)', s) if t]
+    units = []
+    for t in tokens:
+        if t.startswith('「') and text_w(draw, t, f)[0] <= max_w:
+            units.append(t)
         else:
-            cur += ch
+            units.extend(list(t))
+    out, cur = [], ''
+    for u in units:
+        if text_w(draw, cur + u, f)[0] > max_w and cur:
+            out.append(cur); cur = u
+        else:
+            cur += u
     if cur:
         out.append(cur)
     return out
@@ -203,7 +212,7 @@ def app(lines, out):
     d.rounded_rectangle([sx0 + 30, top, sx1 - 30, bottom], radius=28, fill=(255, 255, 255, 255))
     if body:
         big = [x for x in body if NUM_RE.search(x)]
-        bsz = fit_size(d, big or body[:1], max_w, 76, 32)
+        bsz = fit_size(d, big or body, max_w, 76, 32)   # 没有数字行时所有行同一字号：按最长那行定（12-12「谁开车捎我一｜个」只按第一行定字号）
         ssz = min(bsz, fit_size(d, [x for x in body if x not in big] or [''], max_w, 52, 28))
         rows = app_rows(d, body, big, bsz, ssz, max_w)
         while sum(int(sz * 1.5) for _, _, sz, _ in rows) > (bottom - top - 40) and bsz > 28:
