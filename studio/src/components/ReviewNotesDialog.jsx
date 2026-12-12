@@ -6,7 +6,7 @@ import { Badge, Button, Checkbox, Field, Input, Textarea } from './ui.jsx';
 import { Modal } from './overlays.jsx';
 import { useToast } from './toast.jsx';
 
-const ST = { open: ['待处理', 'warning'], rewriting: ['重写中', 'accent'], rendering: ['出片中', 'accent'], selected: ['已选用新片', 'success'], qa_fail: ['新片验收没过', 'danger'], blocked: ['上一镜没过', 'danger'], stale_shot: ['镜已作废', 'neutral'], closed: ['已关闭', 'neutral'] };
+const ST = { open: ['待处理', 'warning'], rewriting: ['重写中', 'accent'], rendering: ['出片中', 'accent'], selected: ['已选用新片', 'success'], qa_fail: ['新片验收没过', 'danger'], blocked: ['上一镜没过', 'danger'], waiting_master: ['等母版审过', 'warning'], stale_shot: ['镜已作废', 'neutral'], closed: ['已关闭', 'neutral'] };
 
 export default function ReviewNotesDialog({ projectId, chapter, onClose }) {
   const toast = useToast();
@@ -26,7 +26,7 @@ export default function ReviewNotesDialog({ projectId, chapter, onClose }) {
     try { const r = await api.post(base, body); if (ok) toast.info(ok(r)); await load(); } catch (e) { toast.error(e.message); } finally { setBusy(''); }
   };
   const notes = (data && data.notes) || [];
-  const pending = notes.filter((n) => ['open', 'qa_fail', 'blocked', 'rewriting', 'rendering'].includes(n.status));
+  const pending = notes.filter((n) => ['open', 'qa_fail', 'blocked', 'waiting_master', 'rewriting', 'rendering'].includes(n.status));
   const run = (data && data.running || []).find((j) => j.chapter === chapter.title);
   return (
     <Modal open onOpenChange={(o) => !o && onClose()} size="lg" title={'审片意见 · ' + chapter.title}

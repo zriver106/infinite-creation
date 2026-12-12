@@ -77,3 +77,31 @@ test('成片验收：本镜有没解决的审片现象就多核一项 review', (
   const n = QA.normalizeQa({ items: [{ key: 'review', ok: false, note: '还有两个' }] }, ['review']);
   assert.equal(n.verdict, 'fail'); assert.match(n.failed[0], /^审片意见：/);
 });
+
+test('按审片意见重出：普通镜重写提示词、出片验收选用；插入镜重写画面，母版待审就停在等母版审过，不算失败', async () => {
+  const core = await import('../lib/core/index.js');
+  const p = core.Projects.create({ name: '审片重出', auto_script: false });
+  core.Chapters.create(p.id, { title: '第13章', script: 'x' });
+  const a = core.Shots.create(p.id, { chapter: '第13章', idx: 2, visual: '近景。', video_prompt: 'x' });
+  const ins = core.Shots.create(p.id, { chapter: '第13章', idx: 3, visual: '插入：「冒个泡」「收到」。', mode: 'ui_insert' });
+  RN.addReviewNotes(p.id, [{ chapter: '第13章', idx: 2, text: '两个同样的人', level: 'A' }, { chapter: '第13章', idx: 3, text: '舞台提示上了屏', level: 'A' }], core.Shots.list(p.id));
+  const writes = []; const qaDir = path.join(tmp, 'qa'); fs.mkdirSync(qaDir, { recursive: true });
+  const deps = {
+    submitPromptWrite: async (o) => { writes.push({ ids: o.shotIds, target: o.target || 'video_prompt' }); return { job: { id: 'w' + writes.length } }; },
+    startRegenerate: async ({ shotId }) => {
+      if (shotId === ins.id) core.Shots.update(ins.id, { status: 'pending', error: '待审图：UI 母版「x」是系统合成的，还没审过' });
+      else { const v = core.ShotVideos.create(p.id, shotId, { idx: 5, video_path: 'shots/new.mp4' }); fs.writeFileSync(path.join(qaDir, v.id + '.json'), JSON.stringify({ verdict: 'pass', items: [] })); }
+      return { id: 'r' + shotId };
+    },
+    getJob: () => ({ status: 'done' }), wait: async () => {}, qaFile: (_p, cand) => path.join(qaDir, cand + '.json'),
+    unavailable: async () => '', qa: async () => null, exportChapter: async () => ({}),
+  };
+  const { job } = RF.startReviewFix({ projectId: p.id, chapter: '第13章', deps });
+  for (let i = 0; i < 300 && !['done', 'failed', 'cancelled'].includes(core.Jobs.get(job.id).status); i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(core.Jobs.get(job.id).status, 'done', core.Jobs.get(job.id).error || '');
+  assert.deepEqual(writes, [{ ids: [a.id], target: 'video_prompt' }, { ids: [ins.id], target: 'visual' }]);
+  const notes = RN.loadReviewNotes(p.id);
+  assert.equal(notes.find((n) => n.shot_id === a.id).status, 'selected');
+  assert.equal(notes.find((n) => n.shot_id === ins.id).status, 'waiting_master');
+  assert.equal(core.Shots.get(a.id).video_path, 'shots/new.mp4');
+});
