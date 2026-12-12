@@ -16,3 +16,12 @@ test('承接镜接的不是上一镜当前选用片：列为承接已过期（1-
   assert.deepEqual(out.map((x) => x.shot.idx), [15]);
   assert.equal(out[0].current, 'new14');
 });
+
+test('跨章承接（第 1 镜接上一章末镜）标 cross，只提醒', async () => {
+  const { staleLeadIns } = await import('../lib/core/lead-in-stale.js');
+  const vids = { old: { id: 'old', shot_id: 'last1' }, nw: { id: 'nw', shot_id: 'last1' }, v: { id: 'v', shot_id: 'f2', lead_in_frames: 22, lead_in_from: 'old' } };
+  const sel = { last1: 'nw', f2: 'v' };
+  const shots = { last1: { id: 'last1', chapter: '第1章', idx: 30 }, f2: { id: 'f2', chapter: '第2章', idx: 1, status: 'done' } };
+  const out = staleLeadIns([shots.f2], { selectedOf: (id) => vids[sel[id]] || null, getVideo: (id) => vids[id] || null, getShot: (id) => shots[id] });
+  assert.equal(out.length, 1); assert.equal(out[0].cross, true);
+});

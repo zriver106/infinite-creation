@@ -47,7 +47,7 @@ export async function POST(req, { params }) {
         if (st.block) return NextResponse.json({ error: st.text, code: 'STORYBOARD_STALE' }, { status: 409 });
         if (st.stale) { storyboardStaleWarn = st.text; broadcast({ projectId: id, type: 'export', phase: '剧本已变、分镜过期', detail: chapter + '：' + st.text }); }
         // 承接已过期：开头接的是上一镜换下来的旧片尾帧，衔接处会跳。只报，按意见重出会自动带上（总导 12-12）
-        try { const li = staleLeadIns(Shots.list(id).filter((s) => s.chapter === chRow.title)).map((x) => x.shot.idx); if (li.length) { leadInStaleWarn = li; broadcast({ projectId: id, type: 'export', phase: '承接已过期', detail: chapter + '：第 ' + li.join('、') + ' 镜开头接的是上一镜换下来的旧片尾帧' }); } } catch { /* 只报 */ }
+        try { const all = staleLeadIns(Shots.list(id).filter((s) => s.chapter === chRow.title)); const li = all.map((x) => x.shot.idx + (x.cross ? '（跨章）' : '')); if (li.length) { leadInStaleWarn = li; broadcast({ projectId: id, type: 'export', phase: '承接已过期', detail: chapter + '：第 ' + li.join('、') + ' 镜开头接的是上一镜换下来的旧片尾帧' }); } } catch { /* 只报 */ }
       }
     }
     // 顺序：先章节 seq 再章内 idx（多章合并按全局 idx 会交叉成「第1章第1镜、第2章第1镜…」）
