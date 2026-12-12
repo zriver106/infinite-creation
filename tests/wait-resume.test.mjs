@@ -91,3 +91,16 @@ test('合成升级或版式换了：旧母版自动审不过不算数，重新�
   assert.equal(W.autoFails([mk('a', 1, { v: COMPOSE_VER, kind: 'location' }), mk('b', 2, { v: COMPOSE_VER, kind: 'location' })], 'M', { shot }).n, 2);
   assert.equal(W.waitingShots([shot], [mk('a', 1, { v: COMPOSE_VER - 1, kind: 'app' }), mk('b', 2, { v: COMPOSE_VER - 1, kind: 'app' })])[0].ready, true);
 });
+
+test('等上一镜：上一镜还要重做时不续；上一镜意见都关了就续出这一章（总导 12-12 5-24）', async () => {
+  const W = await import('../lib/agent/wait-resume.js');
+  const shots = [{ id: 'a', chapter: '第5章', idx: 23, status: 'done', error: '' }, { id: 'b', chapter: '第5章', idx: 24, status: 'done', error: '' }];
+  const nb = { id: 'n24', chapter: '第5章', shot_id: 'b', status: 'waiting_prev', result: { prev_id: 'a' } };
+  const calls = [];
+  const deps = (na) => ({ listShots: () => shots, listAssets: () => [], notes: () => [na, nb], tried: new Map(),
+    startReviewFix: async (x) => calls.push(x.noteIds), startRegenerate: async () => calls.push('regen') });
+  await W.resumeTick('p', deps({ id: 'n23', chapter: '第5章', shot_id: 'a', status: 'qa_fail' }));
+  assert.deepEqual(calls, [], '上一镜还有没过的意见：不续');
+  await W.resumeTick('p', deps({ id: 'n23', chapter: '第5章', shot_id: 'a', status: 'selected' }));
+  assert.deepEqual(calls, [['n24']]);
+});

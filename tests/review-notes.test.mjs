@@ -183,6 +183,32 @@ test('按审片意见重出：一镜没过不卡后面——没意见的承接�
   assert.equal(RN.loadReviewNotes(p.id).find((n) => n.shot_id === c.id).status, 'selected');
 });
 
+test('按审片意见重出：上一镜还要重做（本轮没过、意见还开着）时，有意见的承接镜不出，挂「等上一镜」（12-12 5-24）', async () => {
+  const core = await import('../lib/core/index.js');
+  const p = core.Projects.create({ name: '审片重出等上一镜', auto_script: false });
+  core.Chapters.create(p.id, { title: '第5章', script: 'x' });
+  const a = core.Shots.create(p.id, { chapter: '第5章', idx: 23, visual: '近景。', video_prompt: 'x' });
+  const b = core.Shots.create(p.id, { chapter: '第5章', idx: 24, visual: '同一镜头继续。', video_prompt: 'x' });
+  core.Shots.setCutIn(b.id, { state: 'head', reason: '同一场连续' });
+  RN.addReviewNotes(p.id, [{ chapter: '第5章', idx: 23, text: '红脸', level: 'A' }, { chapter: '第5章', idx: 24, text: '握拳没松开', level: 'B' }], core.Shots.list(p.id));
+  const rendered = []; const qaDir = path.join(tmp, 'qa5'); fs.mkdirSync(qaDir, { recursive: true });
+  const deps = {
+    rewrittenIds: async () => [...WRITTEN],
+    submitPromptWrite: async (o) => { for (const id of o.shotIds || []) { core.Shots.update(id, { video_prompt: '新稿 ' + id }); WRITTEN.add(id); } return { job: { id: 'w' } }; },
+    startRegenerate: async ({ shotId }) => { rendered.push(shotId); const v = core.ShotVideos.create(p.id, shotId, { idx: 5, video_path: 'shots/n.mp4' }); fs.writeFileSync(path.join(qaDir, v.id + '.json'), JSON.stringify(shotId === a.id ? { verdict: 'fail', items: [{ key: 'duplicates', ok: false, note: '两个人' }] } : { verdict: 'pass', items: [] })); return { id: 'r' + shotId }; },
+    getJob: () => ({ status: 'done' }), wait: async () => {}, qaFile: (_p, cand) => path.join(qaDir, cand + '.json'),
+    unavailable: async () => '', qa: async () => null, exportChapter: async () => ({}),
+  };
+  const { job } = RF.startReviewFix({ projectId: p.id, chapter: '第5章', deps });
+  for (let i = 0; i < 300 && !['done', 'failed', 'cancelled'].includes(core.Jobs.get(job.id).status); i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(core.Jobs.get(job.id).status, 'done', core.Jobs.get(job.id).error || '');
+  assert.ok(rendered.includes(a.id));
+  assert.ok(!rendered.includes(b.id), '上一镜还要重做，承接镜不出：' + core.Jobs.get(job.id).detail + ' notes=' + JSON.stringify(RN.loadReviewNotes(p.id).map((n) => [n.idx, n.status])));
+  const nb = RN.loadReviewNotes(p.id).find((n) => n.shot_id === b.id);
+  assert.equal(nb.status, 'waiting_prev');
+  assert.equal(nb.result.prev_id, a.id);
+});
+
 test('承接段里就有的毛病：验收时间点落在承接上一镜的那几帧以内才算（12-29 接 12-28 尾帧两部手机）', async () => {
   const { inheritedFromLeadIn } = await import('../lib/agent/review-fix.js');
   const cand = { lead_in_frames: 22, lead_in_from: 'prevcand' };

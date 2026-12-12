@@ -45,7 +45,7 @@ export default function ChaptersPage({ projectId, chapters, onRefresh, running, 
   // 每章没解决的审片意见数（含成片验收自动记的，12-12）：章节行按钮上标红
   const [openNotes, setOpenNotes] = useState({});
   const loadOpenNotes = useCallback(() => {
-    api.get('/api/projects/' + projectId + '/review-notes').then((r) => { const m = {}; for (const n of (r && r.notes) || []) if (['open', 'qa_fail', 'blocked', 'waiting_master'].includes(n.status)) m[n.chapter] = (m[n.chapter] || 0) + 1; setOpenNotes(m); }).catch(() => {});
+    api.get('/api/projects/' + projectId + '/review-notes').then((r) => { const m = {}; for (const n of (r && r.notes) || []) if (['open', 'qa_fail', 'blocked', 'waiting_master', 'waiting_prev'].includes(n.status)) m[n.chapter] = (m[n.chapter] || 0) + 1; setOpenNotes(m); }).catch(() => {});
   }, [projectId]);
   useEffect(() => { loadOpenNotes(); }, [loadOpenNotes]);
   const [submitting, setSubmitting] = useState(null);
