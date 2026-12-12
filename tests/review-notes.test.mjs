@@ -142,3 +142,13 @@ test('按审片意见重出：跟着重出的承接镜也按现行规则书重�
   assert.equal(core.Jobs.get(job.id).status, 'done', core.Jobs.get(job.id).error || '');
   assert.deepEqual(writes, [{ ids: [a.id, f.id], req: [a.id] }]);
 });
+
+test('出片顺序：屏幕插入镜不带承接镜（承接的是插入镜前一镜）', () => {
+  const list = [
+    { id: 'p2', chapter: '第10章', idx: 2, status: 'done' },
+    { id: 'p3', chapter: '第10章', idx: 3, status: 'done', mode: 'ui_insert', visual: '插入：「扣款成功」' },
+    { id: 'p4', chapter: '第10章', idx: 4, status: 'done', cut_in: JSON.stringify({ state: 'head', reason: '同一场连续' }), visual: '同一镜头继续。' },
+  ];
+  assert.deepEqual(RF.renderOrder(['p3'], list).map((x) => x.shot.id), ['p3']);
+  assert.deepEqual(RF.renderOrder(['p2'], list).map((x) => x.shot.id), ['p2']);
+});
