@@ -1,4 +1,4 @@
-// UI 母版折行和字幕同一套断行规则；合成后 OCR 逐字＋折行自动审（12-12 30-21「药｜名」、14-4 句号落行首、「两｜盆」）
+// UI 母版折行和字幕同一套断行规则；合成后看图逐字＋折行＋版式承载物自动审（12-12 30-21「药｜名」、14-4 句号落行首、「两｜盆」）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -20,12 +20,17 @@ test('断行：标点后断，不拆词，标点不落行首；检查能抓出�
   assert.ok(out[3].some((p) => p.includes('开头是标点')) && out[3].some((p) => p.includes('拆开了词')), JSON.stringify(out[3]));
 });
 
-test('自动审：逐字一致＋折行合规才过；图标零星字符不算，认错字、拆词都不过', { skip: !havePy() && '没有 python' }, () => {
-  const rows = [{ line: '回去先找这一页，把这个药名核准。', rows: ['回去先找这一页，', '把这个药名核准。'] }];
+test('折行一项：合成记下的行过断行规则；没有记录算不过', { skip: !havePy() && '没有 python' }, () => {
+  const good = [{ line: '回去先找这一页，把这个药名核准。', rows: ['回去先找这一页，', '把这个药名核准。'] }];
   const bad = [{ line: '回去先找这一页，把这个药名核准。', rows: ['回去先找这一页，把这个药', '名核准。'] }];
-  const out = py('from auto_review import review\nL=[sys.argv[1]]\nprint(json.dumps([review("x.png",L,ocr_lines=["0","回去先找这一页，","把这个药名核准。"],rows=json.loads(sys.argv[2]))["ok"], review("x.png",L,ocr_lines=["回去先找这一页，","把这个药方核准。"],rows=json.loads(sys.argv[2]))["ok"], review("x.png",L,ocr_lines=["回去先找这一页，把这个药","名核准。"],rows=json.loads(sys.argv[3]))["ok"]]))',
-    '回去先找这一页，把这个药名核准。', JSON.stringify(rows), JSON.stringify(bad));
+  const out = py('from auto_review import review\nprint(json.dumps([review("x.png",rows=json.loads(sys.argv[1]))["ok"], review("x.png",rows=json.loads(sys.argv[2]))["ok"], review("nope.png")["ok"]]))', JSON.stringify(good), JSON.stringify(bad));
   assert.deepEqual(out, [true, false, false]);
+});
+
+test('看图提示词带上要上屏的字、本镜画面和没关的审片意见（版式、承载物要对）', async () => {
+  const { visionPrompt } = await import('../lib/agent/ui-master-autoreview.js');
+  const t = visionPrompt({ lines: ['40多分钟后'], kind: 'title', visual: '载体是平放在洗手台上的手机，锁屏一亮', notes: ['不是洗手台上亮起的手机，是黑底字卡'] });
+  for (const k of ['「40多分钟后」', '字卡', '洗手台', '黑底字卡', 'carrier_ok']) assert.ok(t.includes(k), k);
 });
 
 test('IC 侧：过了按批准写回，没过记原因留待审；同一张图只审一次', async () => {
@@ -38,13 +43,14 @@ test('IC 侧：过了按批准写回，没过记原因留待审；同一张图�
   const mk = (name) => withWriteContext('test', () => { const a = Assets.create(p.id, { category: 'prop', name }); return Assets.update(a.id, { image_path: 'assets/props/' + name + '.png', status: 'review', source: 'composed', params: { ui_master: { auto: true, v: 4, kind: 'phone', text: '「回去」' } } }); });
   const good = mk('a'); const bad = mk('b');
   const approved = [];
-  const r1 = await autoReviewUiMaster(p.id, good.id, { review: () => ({ ok: true, ocr: ['回去'], problems: [] }), approve: async (pid, aid) => { approved.push(aid); } });
+  const pass = { breaks: () => ({ ok: true, problems: [] }), vision: async () => ({ ok: true, problems: [] }) };
+  const r1 = await autoReviewUiMaster(p.id, good.id, {}, { ...pass, approve: async (pid, aid) => { approved.push(aid); } });
   assert.equal(r1.approved, true); assert.deepEqual(approved, [good.id]);
-  const r2 = await autoReviewUiMaster(p.id, bad.id, { review: () => ({ ok: false, ocr: [], problems: ['折行：「药｜名」不是在标点后断的'] }), approve: async () => { throw new Error('不该批'); } });
+  const r2 = await autoReviewUiMaster(p.id, bad.id, {}, { breaks: () => ({ ok: true, problems: [] }), vision: async () => ({ ok: false, problems: ['版式或承载物和本镜画面、审片意见对不上'] }), approve: async () => { throw new Error('不该批'); } });
   assert.equal(r2.approved, false);
   assert.match(Assets.get(bad.id).error, /自动审没过/);
   let calls = 0;
-  const r3 = await autoReviewUiMaster(p.id, bad.id, { review: () => { calls++; return { ok: true }; } });
+  const r3 = await autoReviewUiMaster(p.id, bad.id, {}, { breaks: () => { calls++; return { ok: true, problems: [] }; }, vision: async () => { calls++; return { ok: true, problems: [] }; } });
   assert.equal(r3.skipped, true); assert.equal(calls, 0);
   try { fs.rmSync(TMP, { recursive: true, force: true }); } catch { /* 库文件还开着，留给系统清 */ }
 });

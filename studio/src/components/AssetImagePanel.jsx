@@ -121,7 +121,7 @@ export default function AssetImagePanel({ projectId, canGenerate = true }) {
   const doUiApprove = async () => {
     if (!uiApv || !uiApv.reason.trim()) return;
     setBusy('ui_approve');
-    try { await api.post('/api/projects/' + projectId + '/asset-images', { action: 'approve', asset_id: uiApv.m.asset_id, reason: uiApv.reason }); toast.success('已批准：「' + uiApv.m.name + '」定稿，用到的镜可以出片'); setUiApv(null); await load(); }
+    try { await api.post('/api/projects/' + projectId + '/asset-images', { action: 'approve', asset_id: uiApv.m.asset_id, reason: uiApv.reason }); toast.success('已审：「' + uiApv.m.name + '」定稿，用到的镜可以出片'); setUiApv(null); await load(); }
     catch (e) { toast.error(e.message); }
     finally { setBusy(''); }
   };
@@ -212,7 +212,7 @@ export default function AssetImagePanel({ projectId, canGenerate = true }) {
               </div>
               {canGenerate ? (
                 <div className="flex shrink-0 flex-col gap-1">
-                  <Button variant="primary" size="sm" disabled={!m.can_approve || !!busy} title={m.can_approve ? '' : '出图工作台里没有这张的待审记录（或正在审），批准不了'} onClick={() => setUiApv({ m, reason: '看过，屏幕字和版式对' })}>批准</Button>
+                  <Button variant="primary" size="sm" disabled={!m.can_approve || !!busy} title={m.can_approve ? '' : '出图工作台里没有这张的待审记录（或正在审），批准不了'} onClick={() => setUiApv({ m, reason: '看过，屏幕字和版式对' })}>审过</Button>
                   <Button variant="secondary" size="sm" disabled={!!busy} onClick={() => setUiRej({ m, reason: '', kind: '' })}>退回</Button>
                 </div>
               ) : null}
@@ -223,8 +223,8 @@ export default function AssetImagePanel({ projectId, canGenerate = true }) {
 
       <ImageLightbox open={!!uiPreview} onOpenChange={(o) => !o && setUiPreview(null)} src={uiPreview ? fileUrl(projectId, uiPreview.image_path) : null} title={uiPreview?.name} subtitle={uiPreview ? uiPreview.kind_label : null} />
 
-      <Modal open={!!uiApv} onOpenChange={(o) => !o && setUiApv(null)} title={uiApv ? '批准 UI 母版：' + uiApv.m.name : ''} footer={<><Button variant="ghost" size="md" onClick={() => setUiApv(null)}>取消</Button><Button variant="primary" size="md" disabled={!uiApv || !uiApv.reason.trim() || !!busy} loading={busy === 'ui_approve'} onClick={doUiApprove}>批准，写回定稿</Button></>}>
-        {uiApv ? <div className="flex flex-col gap-2 text-[12px]"><p className="m-0 text-[var(--fg-3)]">批准后这张定稿，{shotsText(uiApv.m)} 下次出片就用它。</p><textarea className="min-h-[70px] w-full rounded border border-[var(--line)] bg-transparent p-2" placeholder="理由（记成人工审核记录）" value={uiApv.reason} onChange={(e) => setUiApv((x) => ({ ...x, reason: e.target.value }))} /></div> : null}
+      <Modal open={!!uiApv} onOpenChange={(o) => !o && setUiApv(null)} title={uiApv ? '审过 UI 母版：' + uiApv.m.name : ''} footer={<><Button variant="ghost" size="md" onClick={() => setUiApv(null)}>取消</Button><Button variant="primary" size="md" disabled={!uiApv || !uiApv.reason.trim() || !!busy} loading={busy === 'ui_approve'} onClick={doUiApprove}>审过，写回定稿</Button></>}>
+        {uiApv ? <div className="flex flex-col gap-2 text-[12px]"><p className="m-0 text-[var(--fg-3)]">审过后这张定稿，{shotsText(uiApv.m)} 下次出片就用它。</p><textarea className="min-h-[70px] w-full rounded border border-[var(--line)] bg-transparent p-2" placeholder="理由（记成人工审核记录）" value={uiApv.reason} onChange={(e) => setUiApv((x) => ({ ...x, reason: e.target.value }))} /></div> : null}
       </Modal>
 
       <Modal open={!!uiRej} onOpenChange={(o) => !o && setUiRej(null)} title={uiRej ? '退回 UI 母版：' + uiRej.m.name : ''} footer={<><Button variant="ghost" size="md" onClick={() => setUiRej(null)}>取消</Button><Button variant="primary" size="md" disabled={!uiRej || !uiRej.reason.trim() || !!busy} loading={busy === 'ui_reject'} onClick={doUiReject}>{uiRej && uiRej.kind ? '退回，按新版式重新合成' : '退回，停在缺图'}</Button></>}>
