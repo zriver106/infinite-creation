@@ -19,3 +19,10 @@ test('不衔接的镜写了「上一镜的近景 from before holds」要报', as
   assert.deepEqual(prevShotRefs('0-1s: the close-up of Shao Tingyue from before holds;'), ['from before holds']);
   assert.deepEqual(prevShotRefs('0-1s: the close-up of Shao Tingyue from before holds;', { isHead: true }), []);
 });
+test('「Guests at the other tables are adults in casual summer clothes; none of them wears …」算没写清背景人衣着', async () => {
+  const { unlockedCrowdSentences } = await import('../lib/agent/prompt-write-mcp.js');
+  const bad = 'Guests at the other tables are adults in casual summer clothes, blurred in the background, seated, still; none of them wears a white T-shirt, an orange T-shirt or a champagne satin dress.';
+  assert.equal(unlockedCrowdSentences(bad).length, 1);
+  const good = 'Guests at the other tables: a middle-aged man in a pale yellow polo shirt, a woman in a dark green blouse, an older man in a grey checked shirt, all blurred.';
+  assert.equal(unlockedCrowdSentences(good).length, 0);
+});
