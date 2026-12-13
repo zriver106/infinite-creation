@@ -60,7 +60,7 @@ test('到点自动恢复；窗口里的等待不算排队超时；排着的能�
 test('窗口里重启：排队任务按原参数、原顺序重排；没开窗口照旧作废', async () => {
   const { Jobs, Projects, Shots } = core;
   const pr = Projects.create({ name: 'win' });
-  const s1 = Shots.create(pr.id, { idx: 1, chapter: '第1章' });
+  const s1 = Shots.create(pr.id, { idx: 1, chapter: '第1章', video_prompt: 'x' });   // 有提示词：不走「先写提示词」
   open();
   const j1 = runner.startRegenerateJob({ projectId: pr.id, shotId: s1.id, feedback: '换个机位', append: true }); await sleep(5);
   const j2 = runner.startChapterVideoJob({ projectId: pr.id, chapter: '第2章' });

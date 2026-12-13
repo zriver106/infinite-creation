@@ -29,7 +29,7 @@ test('整章出到一半断电：中断的排最前只补没出的，半截文�
   const ss = [1, 2, 3, 4].map((i) => Shots.create(p.id, { idx: i, chapter: ch }));
   const j = runner.startChapterVideoJob({ projectId: p.id, chapter: ch }); await sleep(5);
   const q1 = runner.startChapterVideoJob({ projectId: p.id, chapter: '第22章' }); await sleep(5);
-  const q2 = runner.startRegenerateJob({ projectId: p.id, shotId: Shots.create(p.id, { idx: 9, chapter: '第23章' }).id, append: true });
+  const q2 = runner.startRegenerateJob({ projectId: p.id, shotId: Shots.create(p.id, { idx: 9, chapter: '第23章', video_prompt: 'x' }).id, append: true });
   run(j); await revive(j.id);
   done(p.id, ss[0], 'shots/shot1_a.mp4'); done(p.id, ss[1], 'shots/shot2_b.mp4', '坏的');
   Shots.update(ss[2].id, { status: 'generating' });
