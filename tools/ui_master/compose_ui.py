@@ -792,10 +792,32 @@ def panel(lines, out):
 
 
 def panel_float(lines, out):
-    panel(lines, out)
-    im = Image.open(out)
-    im.crop(im.getbbox()).save(out)
-
+    """叠在人物镜头上的光幕卡片：字号固定（标题 92、正文 66），不缩字；每行最多 14 字、最多 3 行由调用方拆块（12-13 总导：长句拆块依次浮现，不缩字号）。"""
+    PW, PAD = 1120, 70
+    tf, bf = font(92), font(66)
+    rows = [(lines[0], tf, 92)] + [(ln, bf, 66) for ln in lines[1:]]
+    if len(lines) == 1:
+        rows = [(lines[0], bf if len(lines[0]) > 8 else tf, 66 if len(lines[0]) > 8 else 92)]
+    heights = [int(sz * 1.5) for _, _, sz in rows]
+    PH = sum(heights) + 2 * PAD
+    img = Image.new('RGBA', (PW + 80, PH + 80), (0, 0, 0, 0))
+    bx0, by0, bx1, by1 = 40, 40, 40 + PW, 40 + PH
+    glow = Image.new('RGBA', img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(glow).rounded_rectangle([bx0, by0, bx1, by1], radius=34, outline=(80, 230, 230, 200), width=16)
+    img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(14)))
+    body = Image.new('RGBA', img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(body).rounded_rectangle([bx0, by0, bx1, by1], radius=34, fill=(16, 58, 66, 215), outline=(150, 250, 250, 255), width=4)
+    img.alpha_composite(body)
+    d = ImageDraw.Draw(img)
+    for (cx, cy, sx, sy) in [(bx0 + 22, by0 + 22, 1, 1), (bx1 - 22, by0 + 22, -1, 1), (bx0 + 22, by1 - 22, 1, -1), (bx1 - 22, by1 - 22, -1, -1)]:
+        d.line([cx, cy, cx + sx * 70, cy], fill=(150, 250, 250, 255), width=4)
+        d.line([cx, cy, cx, cy + sy * 46], fill=(150, 250, 250, 255), width=4)
+    ty = by0 + PAD
+    cx = (bx0 + bx1) // 2
+    for (r, f, sz), h in zip(rows, heights):
+        center_text(d, cx, ty + int(sz * 0.15), r, f, (245, 255, 255, 255))
+        ty += h
+    img.save(out)
 
 if __name__ == '__main__':
     kind, out = sys.argv[1], sys.argv[2]
