@@ -24,7 +24,7 @@ function mk(binding) {
   core.Chapters.create(p.id, { title: '第26章', script: 'x' });
   const A = (category, name, extra = {}) => core.Assets.create(p.id, { category, name, ...extra });
   const jc = A('character', '甲'); const yz = A('character', '乙');
-  const scene = A('scene', '餐厅'); const mv = A('scene', 'S9_MV·餐厅·多视角定义图');
+  const scene = A('scene', '餐厅'); const mv = A('scene', 'S9_MV·餐厅·多视角定义图'); core.Assets.update(mv.id, { image_path: 'mv.png' }); mv.image_path = 'mv.png';
   const lone = A('scene', '路边');
   const jcCos = A('costume', '甲·便装', { parent_id: jc.id });
   const ctx = tools.createToolRuntime({ projectId: p.id, chapter: '第26章' });

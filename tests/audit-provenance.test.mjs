@@ -99,6 +99,7 @@ function world(name) {
   const hall = Assets.create(p.id, { category: 'scene', name: '奥迪4S店展厅', description: '我方资产ID：S095；审核：final；展厅' });
   const hall2 = Assets.create(p.id, { category: 'scene', name: 'S095·奥迪4S店展厅', description: '另一套' });
   const mv = Assets.create(p.id, { category: 'scene', name: '奥迪展厅·前区·多视角定义图', description: '我方资产ID：S095_MV；审核：final；江澈站展车左侧，许曼宁在接待台' });
+  Assets.update(mv.id, { image_path: 'mv.png' });
   const street = Assets.create(p.id, { category: 'scene', name: '街口' });
   const s1 = Shots.create(p.id, { chapter: '第1章', idx: 1, visual: '江澈在街口', dialogue: '', character_ids: [j.id], costume_ids: [cos.id], scene_ids: [street.id] });
   const s2 = Shots.create(p.id, { chapter: '第2章', idx: 1, visual: '江澈进展厅，额头带伤', dialogue: '', character_ids: [j.id], costume_ids: [cos.id], scene_ids: [hall.id] });

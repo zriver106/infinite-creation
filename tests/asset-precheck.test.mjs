@@ -207,7 +207,9 @@ test('起出片任务（startCreateJob，非 renderDisabled）：只列清单写
     assert.ok(cp.assetPrecheck, '应带开渲前检查摘要');
     assert.equal(cp.assetPrecheck.mode, 'list');
     assert.ok(cp.assetPrecheck.listed >= 1);
-    assert.deepEqual(core.Assets.list(pid).map((a) => [a.id, a.image_path, a.source]), before);
+    // 已有资产一张图都不换（缺 _MV 时缺件检查会新建空槽交出图工作台，新槽不算换图）
+    const ids = new Set(before.map((x) => x[0]));
+    assert.deepEqual(core.Assets.list(pid).filter((a) => ids.has(a.id)).map((a) => [a.id, a.image_path, a.source]), before);
   } finally { jr.stopJob(job.id); }
   await new Promise((r) => setTimeout(r, 300));
   const sbJob = jr.startCreateJob({ projectId: pid, chapter: '第16章', onProgress: () => {}, renderDisabled: true });
