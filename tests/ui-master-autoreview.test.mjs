@@ -52,6 +52,10 @@ test('IC 侧：过了按批准写回，没过记原因留待审；同一张图�
   let calls = 0;
   const r3 = await autoReviewUiMaster(p.id, bad.id, {}, { breaks: () => { calls++; return { ok: true, problems: [] }; }, vision: async () => { calls++; return { ok: true, problems: [] }; } });
   assert.equal(r3.skipped, true); assert.equal(calls, 0);
+  // 出片时现合成、不在出图工作台的母版：判过报 NO_ITEM 时直接写定稿，不让出片任务失败（12-12 15-17）
+  const fresh = mk('c');
+  const r4 = await autoReviewUiMaster(p.id, fresh.id, {}, { ...pass, approve: async () => { throw Object.assign(new Error('这一行还没进 IC 出图，没有可判的图'), { code: 'NO_ITEM' }); } });
+  assert.equal(r4.approved, true); assert.equal(Assets.get(fresh.id).status, 'done');
   try { fs.rmSync(TMP, { recursive: true, force: true }); } catch { /* 库文件还开着，留给系统清 */ }
 });
 
