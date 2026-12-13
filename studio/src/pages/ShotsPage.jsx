@@ -204,6 +204,17 @@ export default function ShotsPage({ projectId, chapters = [], cursorId, onCursor
     }
   }
 
+  // 按现行规则重写并出片（Andy 12-13）：不带意见，按现行规则书重写提示词 → 出候选 → 验收（意见只用来核对毛病还在不在）
+  async function ruleRewrite(shot) {
+    if (submitting) return;
+    setSubmitting(shot.id);
+    try {
+      await api.post('/api/projects/' + projectId + '/review-notes', { action: 'fix', chapter: shot.chapter, rule_only: true, shot_ids: [shot.id], export: false });
+      toast.success('已起「按现行规则重写并出片」：第' + shot.idx + '镜');
+      setTimeout(loadShots, 2000);
+    } catch (e) { toast.error(e.message); } finally { setSubmitting(''); }
+  }
+
   function onRegen(shotId) {
     if ((feedback[shotId] || '').trim()) setAsk(shotId);
     else regen(shotId, true, true);
@@ -1094,6 +1105,15 @@ export default function ShotsPage({ projectId, chapters = [], cursorId, onCursor
                       onClick={() => regen(s.id, false)}
                     >
                       <Wand2 size={12} /> 仅改写提示词
+                    </CostButton>
+                    <CostButton
+                      variant="ghost"
+                      size="sm"
+                      disabled={shotBlocked || submitting === s.id}
+                      title="不带反馈和审片意见，按现行规则书重写这一镜的提示词，再出一条候选、跑成片验收（有审片意见的只拿来核对毛病还在不在）"
+                      onClick={() => ruleRewrite(s)}
+                    >
+                      <Wand2 size={12} /> 按现行规则重写并出片
                     </CostButton>
                     <CostButton
                       variant={candidates.length ? 'secondary' : 'primary'}

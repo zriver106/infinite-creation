@@ -16,6 +16,7 @@ export default function ReviewNotesDialog({ projectId, chapter, onClose }) {
   const [idx, setIdx] = useState('');
   const [text, setText] = useState('');
   const [md, setMd] = useState('');
+  const [ruleIdx, setRuleIdx] = useState('');
   const base = '/api/projects/' + projectId + '/review-notes';
   const load = useCallback(async () => {
     try { setData(await api.get(base + '?chapter=' + encodeURIComponent(chapter.title))); } catch (e) { toast.error(e.message); }
@@ -36,6 +37,9 @@ export default function ReviewNotesDialog({ projectId, chapter, onClose }) {
         <Button variant="ghost" size="md" onClick={load}><RefreshCw size={13} /></Button>
         <Button variant="primary" size="md" disabled={(!pending.length && !(chapter.leadInStale && chapter.leadInStale.length)) || !!run || !!busy} loading={busy === 'fix'} onClick={() => post('fix', { action: 'fix', chapter: chapter.title, export: exp }, (r) => '已起「按审片意见重出」：' + r.notes + ' 条')}>
           <Wand2 size={13} /> 按审片意见重出（{pending.length} 条）
+        </Button>
+        <Button variant="secondary" size="md" title="不带意见，只按现行规则书重写提示词再出片；意见只给验收核对毛病还在不在。填了下面的镜号就只做这些镜，不填就做所有待处理意见的镜" disabled={(!pending.length && !ruleIdx.trim()) || !!run || !!busy} loading={busy === 'rule'} onClick={() => post('rule', { action: 'fix', chapter: chapter.title, rule_only: true, export: exp, ...(ruleIdx.trim() ? { idxs: ruleIdx.trim() } : {}) }, (r) => '已起「按现行规则重写并出片」' + (ruleIdx.trim() ? '：镜 ' + ruleIdx.trim() : '：' + r.notes + ' 条意见的镜'))}>
+          <Wand2 size={13} /> 按现行规则重写并出片
         </Button>
       </>}>
       <div className="flex flex-col gap-3 text-[12px]">
@@ -61,6 +65,7 @@ export default function ReviewNotesDialog({ projectId, chapter, onClose }) {
             </div>
           )) : <div className="p-3 text-[var(--fg-4)]">本章还没有审片意见。</div>}
         </div>
+        <Field label="按现行规则重写并出片：镜号（可多个，用逗号隔开；不填 = 所有待处理意见的镜）"><Input value={ruleIdx} onChange={(e) => setRuleIdx(e.target.value)} placeholder="例：1, 23, 24" /></Field>
         <div className="flex items-end gap-2">
           <Field label="镜号" className="w-20"><Input value={idx} onChange={(e) => setIdx(e.target.value)} /></Field>
           <Field label="现象（看到什么，不写修法）" className="flex-1"><Input value={text} onChange={(e) => setText(e.target.value)} placeholder="例：同一画面里有两个江澈，一个过肩前景、一个中景" /></Field>

@@ -21,6 +21,15 @@ export async function GET(req, { params }) {
   return NextResponse.json({ notes, counts, running: jobs.map((j) => ({ id: j.id, chapter: (j.checkpoint || {}).chapter, phase: j.phase, detail: j.detail })) });
 }
 
+// 点名的镜：shot_ids，或本章镜号 idxs（[1, 23] 或 "1,23"）
+function pickedShotIds(all, chapter, body) {
+  if (Array.isArray(body.shot_ids) && body.shot_ids.length) return body.shot_ids.map(String);
+  const raw = Array.isArray(body.idxs) ? body.idxs : String(body.idxs || '').split(/[,，、\s]+/);
+  const want = new Set(raw.map((x) => Number(x)).filter((x) => Number.isFinite(x) && x > 0));
+  if (!want.size) return null;
+  return all.filter((s) => s.chapter === chapter && s.status !== 'obsolete' && want.has(Number(s.idx))).map((s) => s.id);
+}
+
 export async function POST(req, { params }) {
   const { id } = await params;
   if (Projects.get && !Projects.get(id)) return NextResponse.json({ error: '项目不存在' }, { status: 404 });
@@ -41,7 +50,7 @@ export async function POST(req, { params }) {
     const chapter = chapterTitleOf(body.chapter);
     if (!chapter) return NextResponse.json({ error: '要 chapter' }, { status: 400 });
     try {
-      const r = startReviewFix({ projectId: id, chapter, noteIds: Array.isArray(body.note_ids) && body.note_ids.length ? body.note_ids : null, rewrite: body.rewrite !== false, exportAfter: body.export === true });
+      const r = startReviewFix({ projectId: id, chapter, noteIds: Array.isArray(body.note_ids) && body.note_ids.length ? body.note_ids : null, rewrite: body.rewrite !== false, exportAfter: body.export === true, ruleOnly: body.rule_only === true, shotIds: pickedShotIds(shots(), chapter, body) });
       return NextResponse.json(r);
     } catch (e) {
       const st = { NO_CHAPTER: 404, BUSY: 409, NOTHING: 409 }[e && e.code] || 500;

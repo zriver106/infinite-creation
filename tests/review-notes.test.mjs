@@ -294,3 +294,28 @@ test('按审片意见重出：已选用、没意见的镜带着旧的「绑定�
   assert.ok(rendered.includes(fresh.id), '没选用片的照带');
   assert.ok(rendered.includes(named.id), '续出点名的照带');
 });
+
+test('按现行规则重写并出片（rule_only）：写稿不带意见；点名的没意见镜也重写重出；意见留给验收核对（Andy 12-13）', async () => {
+  const core = await import('../lib/core/index.js');
+  const p = core.Projects.create({ name: '无意见重写', auto_script: false });
+  core.Chapters.create(p.id, { title: '第20章', script: 'x' });
+  const a = core.Shots.create(p.id, { chapter: '第20章', idx: 1, visual: '直接切。大厅。', video_prompt: 'old a', video_path: 'shots/a.mp4' });
+  const b = core.Shots.create(p.id, { chapter: '第20章', idx: 23, visual: '直接切。近景。', video_prompt: 'old b', video_path: 'shots/b.mp4' });
+  core.Shots.create(p.id, { chapter: '第20章', idx: 24, visual: '直接切。别的。', video_prompt: 'old c', video_path: 'shots/c.mp4' });
+  RN.addReviewNotes(p.id, [{ chapter: '第20章', idx: 23, text: '换了脸', level: 'A' }], core.Shots.list(p.id));
+  const writes = []; const rendered = []; const qaDir = path.join(tmp, 'qa-rule'); fs.mkdirSync(qaDir, { recursive: true });
+  const deps = {
+    rewrittenIds: async () => [...WRITTEN],
+    submitPromptWrite: async (o) => { for (const id of o.shotIds || []) { core.Shots.update(id, { video_prompt: '新稿 ' + id }); WRITTEN.add(id); } writes.push({ ids: [...o.shotIds].sort(), req: Object.keys(o.requirements || {}) }); return { job: { id: 'w' + writes.length } }; },
+    startRegenerate: async ({ shotId }) => { rendered.push(shotId); const v = core.ShotVideos.create(p.id, shotId, { idx: 5, video_path: 'shots/n.mp4' }); fs.writeFileSync(path.join(qaDir, v.id + '.json'), JSON.stringify({ verdict: 'pass', items: [] })); return { id: 'r' + shotId }; },
+    getJob: () => ({ status: 'done' }), wait: async () => {}, qaFile: (_p, cand) => path.join(qaDir, cand + '.json'),
+    unavailable: async () => '', qa: async () => null, exportChapter: async () => ({}), staleLeadIns: () => [],
+  };
+  const { job } = RF.startReviewFix({ projectId: p.id, chapter: '第20章', ruleOnly: true, shotIds: [a.id, b.id], deps });
+  for (let i = 0; i < 300 && !['done', 'failed', 'cancelled'].includes(core.Jobs.get(job.id).status); i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(core.Jobs.get(job.id).status, 'done', core.Jobs.get(job.id).error || '');
+  assert.deepEqual(writes, [{ ids: [a.id, b.id].sort(), req: [] }], '写稿不带意见');
+  assert.deepEqual(rendered.sort(), [a.id, b.id].sort(), '只出点名的两镜');
+  const n = RN.loadReviewNotes(p.id).find((x) => x.shot_id === b.id);
+  assert.equal(n.result && n.result.rule_only, true, '意见结果标了按规则重写');
+});
