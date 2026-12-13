@@ -39,3 +39,22 @@ test('同一张状态图跨阶段、洗掉后还绑脏图：章节资产检查�
   const r2 = ac.checkChapterAssets(p.id, '第24章');
   assert.ok(r2.missing.some((x) => x.reason === 'state_stage' && /洗掉阶段/.test(x.name)));
 });
+
+test('出片口按阶段换绑：画面写苗头、绑的是满身那张 → 换「（苗头阶段）」；已对的、正在变化的、洗掉的不换（总导 12-13 24-7）', async () => {
+  const { stageSwaps, assetStage } = await import('../lib/core/state-stage.js');
+  const full = { id: 'f', category: 'costume', name: '江澈·洗筋排灰褐污垢', image_path: 'f.png' };
+  const start = { id: 's', category: 'costume', name: '江澈·洗筋排灰褐污垢（苗头阶段）', image_path: 's.png' };
+  const shirt = { id: 't', category: 'costume', name: '江澈·白T恤' };
+  assert.equal(assetStage(full), 'full'); assert.equal(assetStage(start), 'start');
+  const s7 = { costume_ids: JSON.stringify(['f', 't']), visual: '江澈手臂上开始冒出零星灰褐色小点' };
+  const sw = stageSwaps(s7, [full, shirt]);
+  assert.equal(sw.length, 1); assert.equal(sw[0].target, start.name); assert.equal(sw[0].have, null, '还没出图：进缺图单');
+  assert.equal(stageSwaps(s7, [full, start, shirt])[0].have.id, 's');
+  assert.equal(stageSwaps({ costume_ids: ['s'], visual: '江澈手臂渗出零星灰点' }, [full, start]).length, 0, '已是苗头图');
+  assert.equal(stageSwaps({ costume_ids: ['f'], visual: '江澈浑身糊满灰褐污垢' }, [full, start]).length, 0, '满身绑满身');
+  const back = stageSwaps({ costume_ids: ['s'], visual: '江澈浑身糊满灰褐污垢' }, [full, start]);
+  assert.equal(back.length, 1); assert.equal(back[0].have.id, 'f', '写满身却绑苗头：换回');
+  assert.equal(stageSwaps({ costume_ids: ['f'], visual: '江澈皮肤先冒出零星灰点，几秒后浑身糊满' }, [full, start]).length, 0, '一镜里从苗头到满身＝正在变化，不换');
+  assert.equal(stageSwaps({ costume_ids: ['f'], visual: '江澈把污垢冲干净' }, [full, start]).length, 0, '洗掉的只报不换');
+  assert.equal(stageSwaps({ costume_ids: ['t'], visual: '零星灰点' }, [shirt]).length, 0, '不是状态图不管');
+});
