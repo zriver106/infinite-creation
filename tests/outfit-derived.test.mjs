@@ -35,10 +35,18 @@ test('审图：派生服装判过要逐件对照 帽子、上衣、下装、鞋�
   assert.equal(validateReview({ ...base, checklist: [] }, { hasBase: true, isPerson: true }), '', '非派生照旧');
 });
 
-test('已审过写回的单张图被人工退回：资产撤回上一版（没有就清空、标待出），等图续出不再当它好了', async () => {
+test('退回重出不动资产现有定稿（总导 12-12 浴巾图 r4 被撤成没图）；撤掉的图能用 restore_revoked 放回', async () => {
   const src = fs.readFileSync(new URL('../lib/agent/asset-image.js', import.meta.url), 'utf8');
-  assert.match(src, /it\.pre_return\.status === 'passed'/);
-  assert.match(src, /action: 'revoke_on_return'/);
-  const { assetReady } = await import('../lib/agent/wait-resume.js');
-  assert.equal(assetReady({ image_path: '', status: 'pending' }), false);
+  assert.doesNotMatch(src, /action: 'revoke_on_return'/);
+  const A = await import('../lib/agent/asset-image.js');
+  const p = core.Projects.create({ name: '恢复撤图', auto_script: false });
+  const ch = core.Assets.create(p.id, { name: '某人', category: 'character', status: 'done' });
+  const a = core.Assets.create(p.id, { name: '某人·浴巾', category: 'costume', status: 'pending', parent_id: ch.id });
+  const rel = 'assets/costumes/x.png'; const abs = path.join(core.projectDir(p.id), rel);
+  fs.mkdirSync(path.dirname(abs), { recursive: true }); fs.writeFileSync(abs, 'png');
+  const w = W.loadWork(p.id); w.items[a.id] = { name: a.name, lane: 'person', steps: ['main'], stepIdx: 0, step: 'main', round: 5, status: 'needs_human', approved: {}, returns: [], history: [{ at: 1, action: 'revoke_on_return', removed: rel, restored: '' }] }; W.saveWork(p.id, w);
+  const r = await A.restoreRevoked(p.id, a.id, '恢复 r4');
+  assert.equal(r.restored, rel);
+  const now = core.Assets.get(a.id); assert.equal(now.image_path, rel); assert.equal(now.status, 'done');
+  assert.equal(W.loadWork(p.id).items[a.id].status, 'needs_human', '工作台这一行状态不动');
 });

@@ -22,7 +22,7 @@ import { Projects, withWriteContext } from '@/lib/core/index.js';
 import { loadWork, staleRows, threadsOf, rowsWithStatus, THREADS_KEY } from '@/lib/core/asset-image-work.js';
 import { h3Threads, amAlso } from '@/lib/core/h3-thread.js';
 import { getLocations } from '@/lib/core/locations.js';
-import { setRunning, ensureLoop, tick, summary, broadcast, revokeImage, setManualD, manualReturn, manualApprove, reReview, cancelInflight, manualDone, rejectUiMaster, dropUnused } from '@/lib/agent/asset-image.js';
+import { setRunning, ensureLoop, tick, summary, broadcast, revokeImage, restoreRevoked, setManualD, manualReturn, manualApprove, reReview, cancelInflight, manualDone, rejectUiMaster, dropUnused } from '@/lib/agent/asset-image.js';
 import { pendingUiMasters } from '@/lib/core/ui-master-compose.js';
 
 export const dynamic = 'force-dynamic';
@@ -84,6 +84,11 @@ export async function POST(req, { params }) {
   }
   if (action === 'set_d') {
     try { return NextResponse.json(await setManualD(id, String(body.asset_id || ''), String(body.from_asset_id || ''), undefined, { fromVersion: String(body.from_version || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
+  }
+  if (action === 'restore_revoked') {
+    const aid = String(body.asset_id || '');
+    if (!aid) return NextResponse.json({ error: 'restore_revoked 要给 asset_id' }, { status: 400 });
+    try { return NextResponse.json(await restoreRevoked(id, aid, String(body.reason || ''))); } catch (e) { return NextResponse.json({ error: e.message, code: e.code }, { status: 400 }); }
   }
   if (action === 'revoke') {
     const aid = String(body.asset_id || '');
