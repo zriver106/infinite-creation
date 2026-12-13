@@ -9,3 +9,8 @@ test('站位验收说明：光幕后期叠加不算缺，画里一人只看露�
   assert.match(t, /只有这一个人露脸/);
   assert.match(t, /背景无人/);
 });
+
+test('屏幕朝向：身后过肩、来电亮屏不算错（12-13 1-19、1-27 误判）', () => {
+  const t = qaPrompt({ visual: '江澈下单', subShots: '5-7s：从江澈身后略高处拍，屏幕朝他', screenHidden: true });
+  assert.match(t, /屏幕朝向（screen）/); assert.match(t, /身后、过肩/); assert.match(t, /来电/);
+});
