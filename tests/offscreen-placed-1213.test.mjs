@@ -1,0 +1,21 @@
+// 12-13 7-19：分镜写程晓棠、邵廷岳在画外两侧，提示词却写成三人同框，成片开头邵廷岳独占。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+const { offscreenPlacedInFrame } = await import('../lib/agent/prompt-write-mcp.js');
+const refs = [{ label: '江澈（…）' }, { label: '程晓棠（…）' }, { label: '邵廷岳（…）' }];
+const defs = 'subject_definitions:\n__MINIMAX_H3_REF_1__ is Jiang Che, a man\n__MINIMAX_H3_REF_2__ is Cheng Xiaotang, a woman\n__MINIMAX_H3_REF_3__ is Shao Tingyue, a man\n\nsummary:\n';
+const sb = '镜头从中景缓推到江澈近景。程晓棠着急、邵廷岳僵着笑在画外两侧。';
+test('画外的人被摆进画里：报出来', () => {
+  const t = defs + 'Jiang Che stands on screen-left. Cheng Xiaotang stands right of centre. Shao Tingyue stands on screen-right next to her.';
+  assert.deepEqual(offscreenPlacedInFrame(sb, t, refs, ['江澈', '程晓棠', '邵廷岳']).map((x) => x.zh).sort(), ['程晓棠', '邵廷岳']);
+});
+test('写成画外就不报；「江澈看着画外的X」不把江澈算画外', () => {
+  const t = defs + 'Jiang Che stands on screen-left. Cheng Xiaotang stands off screen-right, never in frame. Shao Tingyue is off screen-left, never in frame.';
+  assert.equal(offscreenPlacedInFrame(sb, t, refs, ['江澈', '程晓棠', '邵廷岳']).length, 0);
+  assert.equal(offscreenPlacedInFrame('江澈看着在画外的邵廷岳', defs + 'Jiang Che stands on screen-left.', refs, ['江澈', '邵廷岳']).length, 0);
+});
+test('不衔接的镜写了「上一镜的近景 from before holds」要报', async () => {
+  const { prevShotRefs } = await import('../lib/core/cut-type.js');
+  assert.deepEqual(prevShotRefs('0-1s: the close-up of Shao Tingyue from before holds;'), ['from before holds']);
+  assert.deepEqual(prevShotRefs('0-1s: the close-up of Shao Tingyue from before holds;', { isHead: true }), []);
+});
