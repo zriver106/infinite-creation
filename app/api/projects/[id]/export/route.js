@@ -138,7 +138,9 @@ export async function POST(req, { params }) {
         }
         if (gateReportRel) fs.writeFileSync(resolveProjectPath(id, gateReportRel), JSON.stringify(assembleGateReport({ chapter, exportPath: outRel, warnings: gateRes.warnings, pendingChapters: gateRes.pendingChapters }), null, 1), 'utf8');
         // 交付放在导出任务里面（12-11 第 24 章：任务先记完成、交付还在跑，换版重启把交付打断了）。交付目录（与 hAssembleVideo 同一个函数）：只在按章导出时、且项目启用了交付才复制；失败只报错不拦
-        if (chapter) {
+        // 验证片（总导 12-13 第1章光幕验证）：no_deliver=true 只导出到 exports/，不覆盖交付
+        if (chapter && body.no_deliver === true) emit({ phase: '交付', detail: '验证片：不交付（no_deliver）' });
+        else if (chapter) {
           emit({ phase: '交付', detail: '复制到交付目录' });
           const d = await deliverChapterExport({ projectId: id, chapterTitle: chapter, exportRel: outRel, source: 'export-route' });
           if (d.status !== 'skipped') {
