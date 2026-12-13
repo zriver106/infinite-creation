@@ -121,6 +121,7 @@ export async function POST(req, { params }) {
         const canvas = ((p && p.context) || {}).export_canvas === 'source' ? 'source' : '1080';
         await mergeVideos(inputs, resolveProjectPath(id, outRel), { music, subtitles, canvas });
         if (subtitles) {
+          emit({ phase: '合并', detail: '合成无字幕版' });
           await mergeVideos(inputs, resolveProjectPath(id, nosubRel), { music, canvas });
           // 附带一份 SRT 字幕文件：不进成片列表，只作为「下载字幕」按钮的素材
           fs.writeFileSync(resolveProjectPath(id, srtRel), subtitles, 'utf8');
@@ -129,12 +130,14 @@ export async function POST(req, { params }) {
         // 插到 30 帧另起 export-interp 任务（见下），走视频任务闸门排在出片后面——网页导出不在文本通道，按次借卡的那道闸会直接放行，
         // 上一版因此和正在出的片同时占卡，RIFE 失败后又静默退回。
         for (const rel of [outRel, subtitles ? nosubRel : ''].filter(Boolean)) {
+          emit({ phase: '裁边', detail: path.basename(rel) + '：裁边到标准档' });
           const f = await finalizeExport(id, resolveProjectPath(id, rel), { report: (d) => emit(d), interp: false });
           emit({ phase: '裁边', detail: path.basename(rel) + '：' + f.note });
         }
         if (gateReportRel) fs.writeFileSync(resolveProjectPath(id, gateReportRel), JSON.stringify(assembleGateReport({ chapter, exportPath: outRel, warnings: gateRes.warnings, pendingChapters: gateRes.pendingChapters }), null, 1), 'utf8');
         // 交付放在导出任务里面（12-11 第 24 章：任务先记完成、交付还在跑，换版重启把交付打断了）。交付目录（与 hAssembleVideo 同一个函数）：只在按章导出时、且项目启用了交付才复制；失败只报错不拦
         if (chapter) {
+          emit({ phase: '交付', detail: '复制到交付目录' });
           const d = await deliverChapterExport({ projectId: id, chapterTitle: chapter, exportRel: outRel, source: 'export-route' });
           if (d.status !== 'skipped') {
             delivery = { status: d.status, ep: d.ep, error: d.error || '' };
