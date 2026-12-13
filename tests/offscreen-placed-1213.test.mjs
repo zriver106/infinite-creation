@@ -39,3 +39,11 @@ test('「carries straight on from the moment before」也算写了接上一镜�
   const { prevShotRefs } = await import('../lib/core/cut-type.js');
   assert.ok(prevShotRefs('0-1s: the opening second carries straight on from the moment before;').length >= 1);
 });
+test('分镜里在画里开口的人，提示词人物名单没有他：报（12-13 22-13）；只出声的不报', async () => {
+  const { speakerMissingFromCast } = await import('../lib/agent/prompt-write-mcp.js');
+  const refs = [{ label: '方芸（…）' }, { label: '江澈（…）' }];
+  const t = 'subject_definitions:\n__MINIMAX_H3_REF_1__ is Fang Yun, a woman\n__MINIMAX_H3_REF_2__ is Jiang Che, a man\n\nsummary:\nExactly 1 named person is visible in this shot: Jiang Che (__MINIMAX_H3_REF_2__).';
+  const sb = '0-5s：方芸从另一边车门坐进来，隔着车厢看他。｜方芸：那就先睡几个好觉。';
+  assert.deepEqual(speakerMissingFromCast(sb, '', t, refs, ['方芸', '江澈']).map((x) => x.zh), ['方芸']);
+  assert.equal(speakerMissingFromCast('0-4s：门里传出方芸的声音，江澈侧耳听。｜方芸：两顿！', '', t, refs, ['方芸', '江澈']).length, 0);
+});

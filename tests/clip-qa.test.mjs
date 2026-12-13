@@ -142,3 +142,21 @@ test('验收服装项带上提示词里此刻穿戴的变化（12-28 口罩已�
   assert.match(wearNowOf(p)[0], /mask is off/);
   assert.equal(wearNowOf('He turns off the engine.').length, 0);
 });
+
+test('承接上一镜的候选：验收从导出剪点之后抽帧，时间按剪后算（12-13 第22章）', async () => {
+  const { qaClip } = await import('../lib/agent/clip-qa.js');
+  const { projectDir } = await import('../lib/core/index.js');
+  const pid = 'p-qa-lead';
+  const dir = projectDir(pid); fs.mkdirSync(path.join(dir, 'shots'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'shots', 'c.mp4'), 'x');
+  const shot = { id: 'L', chapter: '第22章', idx: 2, scene_ids: [], costume_ids: [], visual: '江澈近景', duration: 8 };
+  const seenAt = []; let sent = null;
+  await qaClip({ projectId: pid, cfg: {} }, shot, 'shots/c.mp4', 'candL', [], {
+    probe: async () => ({ duration: 9, fps: 24 }), getVideo: () => ({ lead_in_frames: 24 }),
+    extract: async (src, f, o) => { seenAt.push(o.atSec); fs.writeFileSync(f, Buffer.from([0xff, 0xd8, 0xff, 0xd9])); },
+    getAsset: () => null, listShots: () => [shot], selectedForShot: () => null,
+    chat: async (cfg, msgs) => { sent = msgs; return { content: JSON.stringify({ items: [{ key: 'blocking', ok: true }], verdict: 'pass' }) }; },
+  });
+  assert.equal(seenAt[0], 1.3, seenAt.join(','));
+  assert.match(JSON.stringify(sent), /0\.3 秒/);
+});
