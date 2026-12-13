@@ -142,3 +142,11 @@ test('绑定改过（plan_stale）的镜：续出走按意见重出（重写→�
   await W.resumeTick('p', deps());
   assert.equal(calls.length, 2, '又改了一次绑定，再带一次');
 });
+
+test('停因点名的资产都已作废（误建槽归档、换回原服装）：按本镜现在绑的资产判，都有图就续（12-12 5-1）', async () => {
+  const W = await import('../lib/agent/wait-resume.js');
+  const assets = [{ id: 'g', name: '江澈·T恤·眼镜已摘下', status: 'archived', image_path: '' }, { id: 'c', name: '江澈·T恤', status: 'done', image_path: 'c.png' }];
+  const s = { id: 's1', chapter: '第5章', idx: 1, status: 'done', error: '缺图：资产「江澈·T恤·眼镜已摘下」还没出图', costume_ids: JSON.stringify(['c']) };
+  assert.deepEqual(W.waitingShots([s], assets).map((x) => x.ready), [true]);
+  assert.deepEqual(W.waitingShots([{ ...s, costume_ids: JSON.stringify(['g']) }], assets).map((x) => x.ready), [false]);
+});
