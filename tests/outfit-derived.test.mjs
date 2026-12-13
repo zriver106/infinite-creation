@@ -1,0 +1,36 @@
+// 12-12 口罩已摘下：派生服装槽底图被换成人物的脸，出图整身重画、审图判过。底图要是原服装定稿；出图照同一身；审图逐件对。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+process.env.IC_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ic-outfit-'));
+const core = await import('../lib/core/index.js');
+const W = await import('../lib/core/asset-image-work.js');
+const { validateReview, REVIEW_CHECKS } = await import('../lib/agent/asset-image-review-mcp.js');
+
+test('「同「X」那一身」的派生槽：底图认原服装（哪怕 base_ref 登记成了脸），算 outfit；出图文字照同一身', () => {
+  const p = core.Projects.create({ name: '派生服装', auto_script: false });
+  const face = core.Assets.create(p.id, { category: 'character', name: '江澈' }); core.Assets.update(face.id, { image_path: 'f.png' });
+  const cos = core.Assets.create(p.id, { category: 'costume', name: '江澈·戴鸭舌帽和口罩', parent_id: face.id }); core.Assets.update(cos.id, { image_path: 'c.png' });
+  const slot = core.Assets.create(p.id, { category: 'costume', name: '江澈·戴鸭舌帽和口罩·口罩已摘下', parent_id: face.id });
+  const row = { kind: 'costume', name: slot.name, asset_id: slot.id, requirement: '同「江澈·戴鸭舌帽和口罩」那一身（同一张脸、同样的衣服和颜色），只是口罩已摘下', base_ref: { asset_id: face.id, role: 'face', name: '江澈' } };
+  assert.equal(W.resolveBaseRef(p.id, row).asset_id, cos.id);
+  assert.equal(W.outfitBase(p.id, row).id, cos.id);
+  const t = W.buildDispatchText(row, { step: 'main', round: 1, refRemote: 'ref/base.png', outfit: true, kind: 'character' });
+  assert.match(t, /同一身衣服/); assert.match(t, /帽子、上衣、下装、鞋、发型、配饰/); assert.doesNotMatch(t, /文字只决定衣服/);
+  // 普通服装（底图是脸）不算 outfit
+  assert.equal(W.outfitBase(p.id, { kind: 'costume', name: '江澈·西装', asset_id: 'x', requirement: '一身西装', base_ref: { asset_id: face.id } }), null);
+});
+
+test('审图：派生服装判过要逐件对照 帽子、上衣、下装、鞋、发型、配饰', () => {
+  const checks = Object.fromEntries(Object.keys(REVIEW_CHECKS).map((k) => [k, { ok: true, note: '看过' }]));
+  const base = { verdict: 'pass', checks };
+  assert.match(validateReview({ ...base, checklist: [] }, { hasBase: true, isPerson: true, outfit: true }), /逐件对底图/);
+  const full = ['帽子', '上衣', '下装', '鞋', '发型', '配饰'].map((item) => ({ item, expected: 'x', seen: 'x', ok: true }));
+  assert.equal(validateReview({ ...base, checklist: full }, { hasBase: true, isPerson: true, outfit: true }), '');
+  const bad = full.map((x) => (x.item === '下装' ? { ...x, seen: '深灰长裤', ok: false } : x));
+  assert.match(validateReview({ ...base, checklist: bad }, { hasBase: true, isPerson: true, outfit: true }), /不过的项/);
+  assert.equal(validateReview({ ...base, checklist: [] }, { hasBase: true, isPerson: true }), '', '非派生照旧');
+});
