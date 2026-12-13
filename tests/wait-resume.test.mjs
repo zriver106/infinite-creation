@@ -150,3 +150,9 @@ test('停因点名的资产都已作废（误建槽归档、换回原服装）�
   assert.deepEqual(W.waitingShots([s], assets).map((x) => x.ready), [true]);
   assert.deepEqual(W.waitingShots([{ ...s, costume_ids: JSON.stringify(['g']) }], assets).map((x) => x.ready), [false]);
 });
+
+test('派单顺序：有镜停在缺图等的资产排在没人等的 _MV 前面（12-12 滨海大学·综合楼）', async () => {
+  const W = await import('../lib/core/asset-image-work.js');
+  const names = W.blockingNames([{ status: 'done', error: '缺图：资产「滨海大学·综合楼」还没出图' }, { status: 'obsolete', error: '缺图：资产「X」' }, { status: 'done', error: '' }]);
+  assert.deepEqual([...names], ['滨海大学·综合楼']);
+});
