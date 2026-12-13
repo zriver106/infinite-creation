@@ -19,6 +19,25 @@ test('等图的镜：点名的资产审过写回才算能续；出图端卡住�
   assert.equal(W.stuckAssets(ws, { running: true, items: { a: { status: 'sent', sent_at: now - 31 * 60e3 } } }, now).length, 1);
   assert.equal(W.stuckAssets(ws, { running: true, items: { a: { status: 'sent', sent_at: now - 5 * 60e3 } } }, now).length, 0);
   assert.match(W.stuckAssets(ws, { running: false, items: {} }, now)[0].why, /没开/);
+  // 工作台开着、但被「只出选中的」名单挡住没派：要报（12-12 口罩已摘下）
+  const wsOld = ws.map((x) => ({ ...x, assets: x.assets.map((y) => ({ ...y, created_at: now - 60 * 60e3 })) }));
+  assert.match(W.stuckAssets(wsOld, { running: true, allow: ['zzz'], allow_at: now - 10 * 60e3, items: {} }, now)[0].why, /选中/);
+  // 名单之后新建的槽不算挡住；开着、建槽超过 30 分钟还没派也要报
+  const wsNew = ws.map((x) => ({ ...x, assets: x.assets.map((y) => ({ ...y, created_at: now - 5 * 60e3 })) }));
+  assert.equal(W.stuckAssets(wsNew, { running: true, allow: ['zzz'], allow_at: now - 10 * 60e3, items: {} }, now).length, 0);
+  assert.match(W.stuckAssets(wsOld, { running: true, items: {} }, now)[0].why, /还没派/);
+});
+
+test('「只出选中的」名单只挡点选前就有的行：之后新建的槽照样派', async () => {
+  const { allowedRow, allowAtOf } = await import('../lib/core/asset-image-work.js');
+  const w = { allow: ['a'], allow_at: 1000, items: {} };
+  assert.equal(allowedRow(w, 'a', 0), true);
+  assert.equal(allowedRow(w, 'b', 500), false);
+  assert.equal(allowedRow(w, 'b', 2000), true);
+  assert.equal(allowedRow({ allow: [], items: {} }, 'b', 0), true);
+  // 老状态没记 allow_at：按名单里最早派单时刻；都没派过按全挡
+  assert.equal(allowAtOf({ allow: ['a'], items: { a: { sent_at: 3000 } } }), 3000);
+  assert.equal(allowAtOf({ allow: ['a'], items: {} }), Infinity);
 });
 
 test('能续的镜：有意见走按意见重出，没意见直接重出；同一停因 30 分钟内不重复起', async () => {

@@ -59,7 +59,7 @@ export default function AssetImagePanel({ projectId, canGenerate = true }) {
     finally { setBusy(''); }
   }
   const startAll = () => post({ action: 'start', allow: [] }, '已开始：按缺图单出图（全部）');
-  const startSel = () => post({ action: 'start', allow: [...sel] }, '已开始：只出选中的 ' + sel.size + ' 行');
+  const startSel = () => post({ action: 'start', allow: [...sel] }, '已开始：只出选中的 ' + sel.size + ' 行（之后缺图单新建的槽照样自动派）');
   const pause = () => post({ action: 'pause' }, '已暂停派新单（在途的照常收图、审图）');
   const openDetail = async (r) => {
     try { setDetail({ row: r, ...(await api.get('/api/projects/' + projectId + '/asset-images/review?asset_id=' + r.asset_id)) }); }
