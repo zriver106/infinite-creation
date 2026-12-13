@@ -26,3 +26,11 @@ test('同一天的便装（同学聚会装）不算制服', async () => {
   const A = { a: { name: '何启航·同学聚会装', parent_id: 'p1' }, b: { name: '许曼宁·同学聚会装', parent_id: 'p2' }, p1: { name: '何启航' }, p2: { name: '许曼宁' } };
   assert.deepEqual(uniformGroups({ costume_ids: ['a', 'b'] }, (id) => A[id]), []);
 });
+test('审片意见写的是改法：验收按「做到没有」看，不当旧问题（12-13 7-19）', async () => {
+  const { reviewNoteIsFix } = await import('../lib/agent/clip-qa.js');
+  assert.equal(reviewNoteIsFix('开头直接切到江澈中景，不承接上一镜邵廷岳的近景'), true);
+  assert.equal(reviewNoteIsFix('（0:06–0:08）江澈桌上键盘左右各放一部黑色手机'), false);
+  const p = qaPrompt({ frameTimes: [0.3, 2.3], review: ['开头直接切到江澈中景，不承接上一镜邵廷岳的近景'] });
+  assert.match(p, /【改法】开头直接切到/);
+  assert.match(p, /做到了就是解决了/);
+});
