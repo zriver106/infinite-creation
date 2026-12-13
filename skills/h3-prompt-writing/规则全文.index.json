@@ -1,10 +1,10 @@
 {
  "skill": "h3-prompt-writing",
  "set": "写视频提示词",
- "version": "rules-5db8b5d4c1",
+ "version": "rules-2258d871db",
  "file": "规则全文.md",
- "file_md5": "32D3C152B58835DDBBD92B6B53999023",
- "total_lines": 1590,
+ "file_md5": "DDC958A3E00962936E5AB3A000388908",
+ "total_lines": 1594,
  "base_end_line": 457,
  "base_chars": 38944,
  "base_budget_chars": 40000,
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 3048,
-   "checksum": "103ED955"
+   "checksum": "8D3D27BB"
   },
   {
    "id": "A",
@@ -284,20 +284,20 @@
    "title": "J 资产与绑定",
    "tier": "volume",
    "start": 1070,
-   "end": 1118,
+   "end": 1122,
    "when": [
     "binding",
     "scene"
    ],
-   "chars": 6138,
-   "checksum": "282D1352"
+   "chars": 6687,
+   "checksum": "4A32CF3C"
   },
   {
    "id": "L",
    "title": "L 现实逻辑与剧情",
    "tier": "volume",
-   "start": 1120,
-   "end": 1156,
+   "start": 1124,
+   "end": 1160,
    "when": [
     "logic"
    ],
@@ -308,8 +308,8 @@
    "id": "B2",
    "title": "B2 生成模式、全参考与多段（冷门）",
    "tier": "volume",
-   "start": 1158,
-   "end": 1199,
+   "start": 1162,
+   "end": 1203,
    "when": [
     "rare"
    ],
@@ -320,8 +320,8 @@
    "id": "Q",
    "title": "Q 审片",
    "tier": "volume",
-   "start": 1201,
-   "end": 1328,
+   "start": 1205,
+   "end": 1332,
    "when": [
     "rare"
    ],
@@ -332,8 +332,8 @@
    "id": "X",
    "title": "X 导出、合成与交付",
    "tier": "volume",
-   "start": 1330,
-   "end": 1514,
+   "start": 1334,
+   "end": 1518,
    "when": [
     "rare"
    ],
@@ -344,8 +344,8 @@
    "id": "G9",
    "title": "G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词",
    "tier": "volume",
-   "start": 1516,
-   "end": 1590,
+   "start": 1520,
+   "end": 1594,
    "when": [
     "plan"
    ],

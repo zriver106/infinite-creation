@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-5db8b5d4c1 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-2258d871db 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -37,15 +37,15 @@ compatibility: Portable to any agent that can read local files — no external A
 | H2 | H2 Q版与特效 | 分册 | L977–L1039 | 【表现】Q版/特效 |
 | H2L | H2L 流行语与谐音 | 分册 | L1041–L1053 | 【表现】流行语/谐音/段子 |
 | H2G | H2G 开场画面与光幕位置（每镜必读） | 分册 | L1055–L1068 | 每次 |
-| J | J 资产与绑定 | 分册 | L1070–L1118 | 绑定、参考图有疑问、绑了场景 |
-| L | L 现实逻辑与剧情 | 分册 | L1120–L1156 | 有交易、冲突、回忆 |
-| B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L1158–L1199 | 用到时再查 |
-| Q | Q 审片 | 分册 | L1201–L1328 | 用到时再查 |
-| X | X 导出、合成与交付 | 分册 | L1330–L1514 | 用到时再查 |
-| G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1516–L1590 | 规划一场时读一次 |
+| J | J 资产与绑定 | 分册 | L1070–L1122 | 绑定、参考图有疑问、绑了场景 |
+| L | L 现实逻辑与剧情 | 分册 | L1124–L1160 | 有交易、冲突、回忆 |
+| B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L1162–L1203 | 用到时再查 |
+| Q | Q 审片 | 分册 | L1205–L1332 | 用到时再查 |
+| X | X 导出、合成与交付 | 分册 | L1334–L1518 | 用到时再查 |
+| G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1520–L1594 | 规划一场时读一次 |
 
 地图结束。下面是基础规则。
-本段校验码：103ED955
+本段校验码：8D3D27BB
 
 ## A 铁律与流程
 
