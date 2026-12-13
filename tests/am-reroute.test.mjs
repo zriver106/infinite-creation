@@ -45,3 +45,25 @@ test('改派 am 那一单没送到（carry 还在）再人工退回：整单重�
   assert.doesNotMatch(sent[0], /黑色/);
   assert.equal(W.loadWork(p.id).items[a.id].carry, undefined, '送到后 carry 清掉');
 });
+
+test('am 登录过期时退回：不卡未确认，转成可重试、整单重派带这一条意见（12-13）', async () => {
+  const core = await import('../lib/core/index.js');
+  const W = await import('../lib/core/asset-image-work.js');
+  const G = await import('../lib/core/asset-gaps.js');
+  const A = await import('../lib/agent/asset-image.js');
+  const p = core.Projects.create({ name: 'am 401', auto_script: false });
+  const a = core.Assets.create(p.id, { category: 'prop', name: '某人的包', description: '棕色皮包' });
+  core.withWriteContext('test', () => G.mergeGapList(p.id, { items: [{ name: '某人的包', kind: 'prop', asset_id: a.id, requirement: '棕色皮包' }] }, { job_id: 't' }));
+  const lane = W.laneOf({ kind: 'prop', name: '某人的包' });
+  core.Projects.setContextKey(p.id, W.THREADS_KEY, [{ name: '道具1', session: 's1', lane }]);
+  const w = W.loadWork(p.id);
+  w.items[a.id] = { name: '某人的包', lane, steps: ['main'], stepIdx: 0, step: 'main', round: 2, thread: '道具1', prefer_am: true, status: 'passed', approved: {}, returns: [], history: [] };
+  W.saveWork(p.id, w);
+  let n = 0;
+  const deps = { send: async () => { n += 1; return { confirmed: false, auth: true, error: 'muse-cli 登录过期' }; }, put: async () => ({ ok: true }), cellSpec: null };
+  await A.manualReturn(p.id, a.id, { note: '包改成黑色' }, deps);
+  const it = W.loadWork(p.id).items[a.id];
+  assert.equal(it.status, 'put_failed');
+  assert.match(it.carry.note, /包改成黑色/);
+  assert.equal(it.round, 3);
+});
