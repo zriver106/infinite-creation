@@ -7,6 +7,10 @@ import path from 'node:path';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ic-amrr-'));
 process.env.IC_DATA_DIR = path.join(tmp, 'data');
+// 这几条测 am 备用那套：显式打开 useAm（缺省不用 am，Andy 12-13）
+const cfgPath = path.join(tmp, 'config.json');
+fs.writeFileSync(cfgPath, JSON.stringify({ assetImage: { useAm: true } }));
+process.env.IC_CONFIG = cfgPath;
 
 test('rerouteAmThread：点名改派或 H3 连退够轮数才换 am；已在 am 上 / 没 am 线程不换', async () => {
   const core = await import('../lib/core/index.js');
@@ -66,4 +70,12 @@ test('am 登录过期时退回：不卡未确认，转成可重试、整单重�
   assert.equal(it.status, 'put_failed');
   assert.match(it.carry.note, /包改成黑色/);
   assert.equal(it.round, 3);
+});
+
+test('缺省不用 am（Andy 12-13）：不改派 am；am 上的单退回回本机 H3 线程，带这一条意见', async () => {
+  const H = await import('../lib/core/h3-thread.js');
+  assert.equal(H.noAm({ assetImage: {} }), true);
+  assert.equal(H.noAm({ assetImage: { useAm: true } }), false);
+  assert.equal(H.amAlso({ assetImage: { amAlso: true } }), false, '不用 am 时 amAlso 也不派');
+  assert.equal(H.noAm({ assetImage: { h3: false } }), false, '没有 H3 线程只能用 am');
 });
