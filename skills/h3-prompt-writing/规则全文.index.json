@@ -1,10 +1,10 @@
 {
  "skill": "h3-prompt-writing",
  "set": "写视频提示词",
- "version": "rules-8a59f262a9",
+ "version": "rules-24f359927e",
  "file": "规则全文.md",
- "file_md5": "D4AAC78635A20D9BB9A07F1EDA763592",
- "total_lines": 1563,
+ "file_md5": "9780DE8C1660C37C59BD55BD635ED438",
+ "total_lines": 1572,
  "base_end_line": 457,
  "base_chars": 38984,
  "base_budget_chars": 40000,
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 3048,
-   "checksum": "D110E2F7"
+   "checksum": "B4DC4483"
   },
   {
    "id": "A",
@@ -150,21 +150,21 @@
    "title": "F9 一致性细则（待测：前景半截头肩、机位景别、座位姿态、桌面道具、背景人群、视线、开场状态句、关键道具）",
    "tier": "volume",
    "start": 685,
-   "end": 789,
+   "end": 792,
    "when": [
     "multi",
     "prop",
     "scene"
    ],
-   "chars": 6445,
-   "checksum": "0A615698"
+   "chars": 6947,
+   "checksum": "6C3C57A7"
   },
   {
    "id": "P",
    "title": "P 手机（FX-011、FX-012）",
    "tier": "volume",
-   "start": 791,
-   "end": 821,
+   "start": 794,
+   "end": 824,
    "when": [
     "phone"
    ],
@@ -175,8 +175,8 @@
    "id": "PC",
    "title": "PC 通话声音（E-002、E-005）",
    "tier": "volume",
-   "start": 823,
-   "end": 831,
+   "start": 826,
+   "end": 834,
    "when": [
     "call"
    ],
@@ -187,8 +187,8 @@
    "id": "F5V",
    "title": "F5 多人同场多视角定义图（_MV）",
    "tier": "volume",
-   "start": 833,
-   "end": 854,
+   "start": 836,
+   "end": 857,
    "when": [
     "multi"
    ],
@@ -199,8 +199,8 @@
    "id": "F6V",
    "title": "F6 场景多视角总图与机位场景图",
    "tier": "volume",
-   "start": 856,
-   "end": 870,
+   "start": 859,
+   "end": 873,
    "when": [
     "scene_mv"
    ],
@@ -211,20 +211,20 @@
    "id": "H1",
    "title": "H1 镜头、运镜与打戏节奏",
    "tier": "volume",
-   "start": 872,
-   "end": 921,
+   "start": 875,
+   "end": 929,
    "when": [
     "motion"
    ],
-   "chars": 7189,
-   "checksum": "21D830A3"
+   "chars": 7379,
+   "checksum": "E3FC4547"
   },
   {
    "id": "H1W",
    "title": "H1W 行进中的戏与静态对话（H1-005）",
    "tier": "volume",
-   "start": 923,
-   "end": 939,
+   "start": 931,
+   "end": 947,
    "when": [
     "walk"
    ],
@@ -235,8 +235,8 @@
    "id": "H2C",
    "title": "H2C 表现通用",
    "tier": "volume",
-   "start": 941,
-   "end": 950,
+   "start": 949,
+   "end": 958,
    "when": [
     "expression_any"
    ],
@@ -247,8 +247,8 @@
    "id": "H2",
    "title": "H2 Q版与特效",
    "tier": "volume",
-   "start": 952,
-   "end": 1014,
+   "start": 960,
+   "end": 1022,
    "when": [
     "expression_qv"
    ],
@@ -259,8 +259,8 @@
    "id": "H2L",
    "title": "H2L 流行语与谐音",
    "tier": "volume",
-   "start": 1016,
-   "end": 1028,
+   "start": 1024,
+   "end": 1036,
    "when": [
     "expression_slang"
    ],
@@ -271,8 +271,8 @@
    "id": "H2G",
    "title": "H2G 开场画面与光幕位置（每镜必读）",
    "tier": "volume",
-   "start": 1030,
-   "end": 1042,
+   "start": 1038,
+   "end": 1050,
    "when": [
     "always"
    ],
@@ -283,8 +283,8 @@
    "id": "J",
    "title": "J 资产与绑定",
    "tier": "volume",
-   "start": 1044,
-   "end": 1092,
+   "start": 1052,
+   "end": 1100,
    "when": [
     "binding",
     "scene"
@@ -296,20 +296,20 @@
    "id": "L",
    "title": "L 现实逻辑与剧情",
    "tier": "volume",
-   "start": 1094,
-   "end": 1129,
+   "start": 1102,
+   "end": 1138,
    "when": [
     "logic"
    ],
-   "chars": 2119,
-   "checksum": "5CABFE0B"
+   "chars": 2194,
+   "checksum": "00B1BB9E"
   },
   {
    "id": "B2",
    "title": "B2 生成模式、全参考与多段（冷门）",
    "tier": "volume",
-   "start": 1131,
-   "end": 1172,
+   "start": 1140,
+   "end": 1181,
    "when": [
     "rare"
    ],
@@ -320,8 +320,8 @@
    "id": "Q",
    "title": "Q 审片",
    "tier": "volume",
-   "start": 1174,
-   "end": 1301,
+   "start": 1183,
+   "end": 1310,
    "when": [
     "rare"
    ],
@@ -332,8 +332,8 @@
    "id": "X",
    "title": "X 导出、合成与交付",
    "tier": "volume",
-   "start": 1303,
-   "end": 1487,
+   "start": 1312,
+   "end": 1496,
    "when": [
     "rare"
    ],
@@ -344,8 +344,8 @@
    "id": "G9",
    "title": "G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词",
    "tier": "volume",
-   "start": 1489,
-   "end": 1563,
+   "start": 1498,
+   "end": 1572,
    "when": [
     "plan"
    ],
