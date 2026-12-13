@@ -26,3 +26,8 @@ test('承接首帧：上一镜最后一拍的主语本镜没写到 → 改硬切
   const p = presencePlan([s1, s2], A, ['b']);
   assert.ok(p[0].hardCut && /韩子骁/.test(p[0].hardCut.why));
 });
+test('简称也算写到：拿手机支架的青年 ↔ 支架青年；两字的「青年」不算', async () => {
+  const { mentions } = await import('../lib/agent/presence-autobind.js');
+  assert.equal(mentions('唐知夏盯着支架青年删视频', '拿手机支架的青年'), true);
+  assert.equal(mentions('门口站着个青年', '拿手机支架的青年'), false);
+});
