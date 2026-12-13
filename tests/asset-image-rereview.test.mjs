@@ -204,7 +204,7 @@ test('_MV 的 A 还没过时只能退 A（12-13 店门外_MV 在 A 没定稿时�
   G.mergeGapList(p.id, { items: [{ kind: 'scene', name: 'L10_MV·某地·多视角定义图', location_id: 'L10', requirement: 'a' }] });
   const doc = G.getGapList(p.id); doc.items[0].asset_id = mv.id; fs.writeFileSync(path.join(core.projectDir(p.id), 'asset_gaps', 'gaps.json'), JSON.stringify(doc));
   const w = W.loadWork(p.id);
-  w.items[mv.id] = { name: 'L10_MV·某地·多视角定义图', lane: 'scene', steps: ['A', 'B', 'C', 'D'], stepIdx: 0, step: 'A', round: 3, status: 'needs_human', approved: {}, returns: [], history: [] };
+  w.items[mv.id] = { name: 'L10_MV·某地·多视角定义图', lane: 'scene', steps: ['A', 'B', 'C', 'D'], stepIdx: 0, step: 'A', round: 3, status: 'needs_human', approved: {}, returns: [], history: [{ at: 1, action: 'review', step: 'A', verdict: 'return' }] };
   W.saveWork(p.id, w);
   const am = fakeAm(); am.runReview = async () => {};
   await assert.rejects(AI.manualReturn(p.id, mv.id, { note: '按现行机位说明重出本格', step: 'B' }, am), /A 格还没审过/);
