@@ -35,3 +35,7 @@ test('脸红：分镜没写不许写；写了也不许 throughout / 开场帧（
   assert.equal(flushProblems('经理耳根一点点红上来。', 'summary:\nA flush creeps up his ears at 5s.').length, 0);
   assert.equal(flushProblems('', 'summary:\nNormal skin tone, no flush, no redness.').length, 0);
 });
+test('「carries straight on from the moment before」也算写了接上一镜（12-13 5-28）', async () => {
+  const { prevShotRefs } = await import('../lib/core/cut-type.js');
+  assert.ok(prevShotRefs('0-1s: the opening second carries straight on from the moment before;').length >= 1);
+});
