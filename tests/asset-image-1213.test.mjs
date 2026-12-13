@@ -22,5 +22,23 @@ test('B/C 派单写明重新构图、单幅；脸部状态只画形状', () => {
 });
 test('审图：单格不要求 2×2；脸部状态不要求泛红', () => {
   const p = buildReviewAgentPrompt({ project: { name: 'x' }, cp: { name: 'n', step: 'B' } });
-  assert.match(p, /不因为不是 2×2 退回/); assert.match(p, /不要在退回意见里要求「淡红」/);
+  assert.match(p, /不因为不是 2×2 或缺别的格退回/); assert.match(p, /不要在退回意见里要求「淡红」/);
+});
+test('画不了的行不派：占位描述、没写屏幕字的 UI 母版；本机合成的不拦（12-13）', async () => {
+  const { drawBlocker, exposedBodyLine } = await import('../lib/core/asset-image-work.js');
+  assert.match(drawBlocker({ name: '许曼宁的手机', kind: 'prop' }, '按剧本和原著写外观（款式、颜色、大小）'), /占位句/);
+  assert.match(drawBlocker({ name: '顾闻山的手机·屏幕·第11镜内容·正视UI母版' }, '手机正视，聊天页'), /屏幕字/);
+  assert.equal(drawBlocker({ name: '顾闻山的手机·屏幕·到账·正视UI母版' }, '屏幕字：到账 1,000,000.00元'), '');
+  assert.equal(drawBlocker({ name: '江澈的手机·屏幕·星期六·正视UI母版' }, '屏幕字插入镜的 UI 母版（系统本机合成，手机通知版式）'), '');
+  assert.match(exposedBodyLine({ name: '江澈·赤膊围白浴巾·冲洗干净' }, true), /看不出腹肌分块/);
+});
+test('审图：带人场景图人数差三成以内不退；A 格单幅不要求 2×2', async () => {
+  const p = buildReviewAgentPrompt({ project: { name: 'x' }, cp: { name: 'n', step: 'A' } });
+  assert.match(p, /差三成以内不退/); assert.match(p, /3c0\. 单格审交回的就是这一格（A 格）/);
+});
+test('多处地点的说明：用分区说明；推算提示写明只取这一处', async () => {
+  const { areaNoteKey, cellSpecPrompt } = await import('../lib/agent/asset-cell-spec.js');
+  assert.equal(areaNoteKey(['L18', 'L18·一楼客厅'], 'L18', { name: '龙津小区1301号别墅·一楼客厅·家具覆膜·白天_MV' }), 'L18·一楼客厅');
+  assert.equal(areaNoteKey(['L18', 'L18·一楼客厅'], 'L18', { name: '龙津小区1301号别墅·一楼厨房餐厅·上午_MV' }), 'L18');
+  assert.match(cellSpecPrompt({ name: '龙津小区1301号别墅·一楼厨房餐厅·上午_MV', requirement: '' }, 'A', 'x', null), /本张是「一楼厨房餐厅·上午」/);
 });
