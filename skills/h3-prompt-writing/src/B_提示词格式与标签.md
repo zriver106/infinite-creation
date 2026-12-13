@@ -24,7 +24,7 @@ Every shot's video prompt in this project writes the music section as exactly `n
 - **Speaker IDs follow the speaking order inside this shot**: each IC shot is its own video, and H3 gives `(S1)` to the first voice heard in it and `(S2)` to the next new voice (`references/ref-en.txt` §5.4). So the first voice in this shot, OS included, is `(S1)`; never fix an ID for the whole chapter. The voice-reference line uses the same ID as that character's lines, whatever its REF number (`__MINIMAX_H3_REF_4__ is the lead's voice (S2)` is fine); in the OS fixed sentences `(S1)` means the OS speaker's ID in this shot. Jobs 70f12d2f shot 17 and 231e6bc2 shots 1–2 tagged the shop owner, who spoke first, `(S2)`: both voices came out swapped.
 
 ### 〔B-VIS〕 总规则：只写看得见的
-All fields: write what the frame shows, never `no tie / without glasses / no redness` (H3 draws the noun): `collar open, throat bare`, `even skin tone on both cheeks`; else drop it.
+All fields: write what the frame shows, never `no tie / without glasses / no redness`: `collar open, throat bare`, `even skin tone on both cheeks`; else drop it.
 
 ### 〔B-003〕 不写画风锁定句，改写实景锁
 

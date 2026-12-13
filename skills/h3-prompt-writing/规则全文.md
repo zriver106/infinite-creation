@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-615da791d5 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-abf6f6a728 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -45,7 +45,7 @@ compatibility: Portable to any agent that can read local files — no external A
 | G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1519–L1593 | 规划一场时读一次 |
 
 地图结束。下面是基础规则。
-本段校验码：C9B1C9C2
+本段校验码：B7EA94DD
 
 ## A 铁律与流程
 
@@ -126,7 +126,7 @@ Every shot's video prompt in this project writes the music section as exactly `n
 - **Speaker IDs follow the speaking order inside this shot**: each IC shot is its own video, and H3 gives `(S1)` to the first voice heard in it and `(S2)` to the next new voice (`references/ref-en.txt` §5.4). So the first voice in this shot, OS included, is `(S1)`; never fix an ID for the whole chapter. The voice-reference line uses the same ID as that character's lines, whatever its REF number (`__MINIMAX_H3_REF_4__ is the lead's voice (S2)` is fine); in the OS fixed sentences `(S1)` means the OS speaker's ID in this shot. Jobs 70f12d2f shot 17 and 231e6bc2 shots 1–2 tagged the shop owner, who spoke first, `(S2)`: both voices came out swapped.
 
 ### 〔B-VIS〕 总规则：只写看得见的
-All fields: write what the frame shows, never `no tie / without glasses / no redness` (H3 draws the noun): `collar open, throat bare`, `even skin tone on both cheeks`; else drop it.
+All fields: write what the frame shows, never `no tie / without glasses / no redness`: `collar open, throat bare`, `even skin tone on both cheeks`; else drop it.
 
 ### 〔B-003〕 不写画风锁定句，改写实景锁
 
@@ -172,7 +172,7 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 7. 空间：有系统算好的空间段就照抄；没有就按站位和场景写清，不留空。
 
 存盘会查开头画面和最后一帧，缺了提示。
-本段校验码：681322E0
+本段校验码：DE06C316
 
 ## G 规划与拆段（一场：时刻 → 系统装生成段 → 逐段写提示词）
 
@@ -312,7 +312,7 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 - 路线走得通，不穿栏杆、墙、柜台、家具、车身和人。楼梯、扶梯、旋转门、窄过道剧情不用就不让人走；要走就写清脚踩台阶、扶手在身体外侧。
 - 人、车、物移动写方向和起止，不倒退（剧情要求除外）。车只在路面、车位上；国内左舵；写清谁坐哪个座位，手和头只从自己座位旁的窗出；前排没对话时面朝前。
 
-**机位（camera）**：景别、机位在哪个空间（车里还是车外、柜台里还是外）、在谁哪一侧、朝哪、俯仰、画里几个人、运镜。不写坐标，坐标由系统按场景母本换算。例：「近景，后厨内案板右侧，朝林远，微仰，画里一人，固定。」
+**机位（camera）**：景别、机位在哪个空间（车里外、柜台里外）、在谁哪侧、朝向、俯仰、画里几个人（「画里一人」＝只一人露脸；要空写「背景无人」）、运镜。不写坐标（系统换算）。例：「近景，后厨内案板右侧，朝林远，微仰，画里一人，固定。」
 - 机位远近拍得出要求的景别：要近景就在被拍的人跟前，中间没有别人。
 - 不用过肩、越肩构图，看手机也不用。对话用单人正反打加侧面双人中景。
 - 说台词的人不背对镜头。看不见脸的人只在画里没有别人露脸时开口；否则给他一个看得见脸的机位，或让这句单独一个时刻、画里只有他。
@@ -372,7 +372,7 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 名字都写资产名，系统换成资产；资产库还没有的照写，系统记下交资产线。
 
 整章一次写完：segments 从第 1 个分镜写到最后一个，每次写入都以本次为准。被拒时按报错把整批改好，再整批重交；不分批交，不单交一段试写。
-本段校验码：B96E6276
+本段校验码：A982AAF8
 
 ## F 一致性（人物、服装、场景、道具、站位、人数）
 
