@@ -25,3 +25,9 @@ test('必见写的是手、动作或时间字幕的不算要读的字', () => {
   const s = sh({ id: 'a', idx: 19, sub_shots: '0-2s：直接切。特写顾闻山攥着手机的手。｜特写，固定｜【必见：顾闻山攥着手机、指节发白的手】\n2-5s：直接切。江澈看着。｜近景，固定' });
   assert.equal(mergedScreenInserts([s]).length, 0);
 });
+test('车钥匙上的车标这类标志特写也认作插入；手捏钥匙的动作不算（12-13 22-4）', () => {
+  const s = sh({ id: 'k', idx: 4, sub_shots: '0-6s：江澈摸出手机。｜中景，固定\n10-14s：江澈把车钥匙往顾闻山手里一放。钥匙在灯下一晃。｜【必见：车钥匙上的四个圈】特写' });
+  assert.equal(mergedScreenInserts([s]).length, 1);
+  const t = sh({ id: 'm', idx: 6, sub_shots: '5-7s：直接切。江澈拇指在车钥匙上连摁两下。｜特写，固定｜【必见：江澈拇指连摁两下车钥匙】特写\n7-9s：直接切。远处车灯闪。｜远景，固定' });
+  assert.equal(mergedScreenInserts([t]).length, 0);
+});
