@@ -47,9 +47,9 @@ test('有字 UI 排除底图名称，保留实际余额、付款正文和正文�
   assert.equal(W.uiElementHint('照已审「手机A」，参考「手机B」'), '');
 });
 
-test('缺省有三条 H3 线程（人物 / 场景 / 道具UI），am 只当备用', () => {
+test('缺省三个车道都有 H3 线程（人物 / 场景 / 道具UI；12-12 起每车道可多条），am 只当备用', () => {
   const t = H.h3Threads();
-  assert.deepEqual(t.map((x) => x.lane), ['person', 'scene', 'prop']);
+  assert.deepEqual([...new Set(t.map((x) => x.lane))], ['person', 'scene', 'prop']);
   assert.ok(t.every(H.isH3Thread));
   assert.equal(H.amAlso(), false);
   assert.deepEqual(H.h3Threads({ assetImage: { h3: false } }), []);
