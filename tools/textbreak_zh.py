@@ -9,8 +9,10 @@
 check_breaks 给自动审用：每个断点都在标点后或好切点上才算过，否则当疑似拆词交人看。
 """
 
-AFTER_OK = '的了着过吧呢啊吗哦呀嘛啦么'
+AFTER_OK = '的了着过完吧呢啊吗哦呀嘛啦么'
 BEFORE_OK = '给把被跟和对向在从让叫我你他她它咱您就才都也还又再而但却可'
+# 常见动作动词开头也是词界（「回家｜拿爷爷的书」，12-12 29-18 自动审当成拆词）
+VERB_START = '拿回去来找买看带送接取放问打开关'
 NUM = '0123456789０１２３４５６７８９零一二三四五六七八九十百千万亿两.,'
 PUNCT_AFTER = '，、；：。！？…—,;:!?'
 NO_LINE_START = PUNCT_AFTER + '）」』”’)]》%％'
@@ -34,6 +36,8 @@ def bad_cut(chars, i):
         return True                                  # 「块五」「点五」这类金额、小数读法
     if a == '一':
         return True
+    if is_cjk(a) and a == b:
+        return True                                  # 叠字是一个词（爷爷、妈妈、刚刚、慢慢），12-12 29-18「拿爷｜爷」
     if i >= 1 and chars[i - 1] in NUM and a in ':：' and b in NUM:
         return True                                  # 时刻「10:00」冒号后不切（12-12 15-15「10:｜00」）
     if a in NUM and b in ':：' and i + 2 < len(chars) and chars[i + 2] in NUM:
@@ -54,7 +58,8 @@ def good_cut(chars, i):
     """切在 chars[i] 后面是好切点：标点后，或语气词之后、介词代词之前。"""
     a, b = chars[i], chars[i + 1]
     # 空格本身就是词界（12-12 15-2「到账 ｜1,000,000.00元」标签和金额之间断，被当成拆词）
-    return a in PUNCT_AFTER or a in CLOSE_Q or a in AFTER_OK or b in BEFORE_OK or a.isspace() or b.isspace()
+    return (a in PUNCT_AFTER or a in CLOSE_Q or a in AFTER_OK or b in BEFORE_OK or a.isspace() or b.isspace()
+            or (b in VERB_START and is_cjk(a) and a != b and a not in NUM))
 
 
 def _legal(chars, i):

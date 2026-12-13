@@ -31,3 +31,10 @@ test('compose_ui 新版式都能出图', () => {
     if (kind === 'reminder') assert.deepEqual(rows[0].rows, ['周三 10:00 过户'], '提醒一行写完');
   }
 });
+
+test('折行：叠字不拆、动作动词前可断（12-12 29-18「回家｜拿爷爷的书」）', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const out = execFileSync('python', ['-X', 'utf8', '-c', "import sys;sys.path.insert(0,'tools');import textbreak_zh as t;L=t.break_lines('校庆完回家拿爷爷的书',lambda x:len(x)<=6);print('|'.join(L));print(len(t.check_breaks(L)));print(t.bad_cut(list('拿爷爷'),1))"], { encoding: 'utf8' }).trim().split(/\r?\n/);
+  const assert = (await import('node:assert/strict')).default;
+  assert.equal(out[0], '校庆完回家|拿爷爷的书'); assert.equal(out[1], '0'); assert.equal(out[2], 'True');
+});
