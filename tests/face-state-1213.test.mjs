@@ -24,3 +24,9 @@ test('伤肿类派单：要画什么里的泛红、红肿去掉颜色（12-13 �
   const txt = W.buildDispatchText({ kind: 'costume', name: '韩子骁·聚会装（右脸微肿）', requirement: '右脸颊略鼓、微微泛红。黑色polo' }, { step: 'main', round: 5 });
   assert.ok(!/微微泛红/.test(txt)); assert.match(txt, /只画形状/);
 });
+
+test('伤肿去颜色词：走派单模板时也生效（12-13 对账发现只加在无模板分支）', () => {
+  const tpl = '【{名称}】{轮}\n{要画什么}\n{画风}';
+  const txt = W.buildDispatchText({ kind: 'costume', name: '韩子骁·聚会装（右脸微肿）', requirement: '右脸颊略鼓、微微泛红。黑色polo' }, { step: 'main', round: 5, template: tpl });
+  assert.ok(!/泛红/.test(txt)); assert.match(txt, /略鼓/); assert.match(txt, /同一种自然肤色/);
+});

@@ -14,3 +14,8 @@ test('屏幕朝向：身后过肩、来电亮屏不算错（12-13 1-19、1-27 �
   const t = qaPrompt({ visual: '江澈下单', subShots: '5-7s：从江澈身后略高处拍，屏幕朝他', screenHidden: true });
   assert.match(t, /屏幕朝向（screen）/); assert.match(t, /身后、过肩/); assert.match(t, /来电/);
 });
+
+test('硬伤：前排椅背挡住不算空座、左舵按机位判镜像（12-13 对账补落点）', () => {
+  const t = qaPrompt({ visual: '车里，江澈开车', space: 'x' });
+  assert.match(t, /前排两座之间朝后拍/); assert.match(t, /FX-014 第 8 条/); assert.match(t, /后座朝前拍在画左/);
+});

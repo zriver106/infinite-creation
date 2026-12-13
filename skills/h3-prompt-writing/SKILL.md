@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-9f5f27cee6 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-35040e3bb2 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -45,7 +45,7 @@ compatibility: Portable to any agent that can read local files — no external A
 | G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1520–L1594 | 规划一场时读一次 |
 
 地图结束。下面是基础规则。
-本段校验码：29009F4A
+本段校验码：76969939
 
 ## A 铁律与流程
 
@@ -92,14 +92,14 @@ compatibility: Portable to any agent that can read local files — no external A
 - 校验：剧本和分镜有看不懂、接不上的地方，退回分镜环节，不自己按原著改。
 - 正例：剧本写他站到队尾跟着打太极，就照这个写；剧本写他跑完调匀呼吸、低头看手、嘴角带笑，就写这几个动作。反例：只看分镜一句写成边跑边看；只写「他在跑步，心声：……」；剧本没写的事按原著加进来。
 
-### 〔L-005〕 【待测】日常动作按现实常识写，能力提升不改日常行为（2026-11-26 用户点出）
+### 〔L-009〕 【待测】日常动作按现实常识写，能力提升不改日常行为（2026-11-26 用户点出）
 
 - 目的：用户原话：「一定要符合常识，除非特殊能力赋予的东西可以表现不一样」「主角能力提升了，手机使用姿势也不会变」。
 - 做法：用手机、开车、吃饭、走路、开门，照现实里普通人的做法写（手机见 FX-012）。
 - 要求：只有剧情明确交代的特殊能力或系统效果才可不同；能力提升不改日常行为。
 - 校验：自问现实里有人这样做吗。
 - 正例：升级后照常低头看手机、开门上车。反例：手机举到脸前屏幕朝外；车无故倒着进来。
-本段校验码：34736A7B
+本段校验码：EF5FBE16
 
 ## B 提示词格式与标签
 
@@ -303,7 +303,7 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 - 快切、反应、特写照常写成时刻，系统装进生成段内部，不单独生成。
 - 两拨人在两处说话、一个画面放不下，按站位分成不同时刻，不把两桌压成一桌。
 - 渐进的身体变化（冒汗、渗出杂质、伤口泛红）排在相邻时刻，每个时刻写到哪一步，后一刻从前一刻的程度接着走。
-- 剧本【必见】写进 must_see，并标 must_see_kind：屏幕、手机、光幕上的字标 screen。不单独拆插入镜、不切全屏界面：写进人物的时刻里，人物拿着手机看、或侧头看身边的光幕（光幕由后期合成），字的内容靠台词或系统声说出来（FX-014、〔D-001〕）。
+- 剧本【必见】写进 must_see，并标 must_see_kind：屏幕、手机、光幕上的字标 screen。不单独拆插入镜、不切全屏界面：写进人物的时刻里，人物拿着手机看、或侧头看身边的光幕（光幕由后期合成），字的内容靠台词或系统声说出来（FX-025、〔D-001〕）。
 
 ### 〔G-006〕 站位和机位意图
 
@@ -372,7 +372,7 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 名字都写资产名，系统换成资产；资产库还没有的照写，系统记下交资产线。
 
 整章一次写完：segments 从第 1 个分镜写到最后一个，每次写入都以本次为准。被拒时按报错把整批改好，再整批重交；不分批交，不单交一段试写。
-本段校验码：A982AAF8
+本段校验码：81FAE312
 
 ## F 一致性（人物、服装、场景、道具、站位、人数）
 

@@ -18,8 +18,9 @@ test('拆镜验收：缺场、台词覆盖不到八成判没拆完（第 22 章�
   assert.equal(full.scenes, 2); assert.equal(full.lines, 4);
 });
 
-test('屏幕字必见的时刻带台词：装段前就报是哪个分镜哪个时刻', () => {
+// 12-13 对账：插入镜开关（screenInsert.split）默认关后，屏幕字叠在人物镜头上、台词同时刻说出来（G-005），不再拦；开关打开时才拦
+test('屏幕字必见的时刻带台词：插入镜开关关着时不拦', () => {
   const errs = validateSegments([{ no: 5, scene_name: '第1场', scene: '酒店门前', moments: [
     { seconds: 6, visual: '手机亮起', must_see: '江澈 来电', must_see_kind: 'screen', dialogue: ['江澈：喂，老师，您到家了吗？'] }] }]);
-  assert.ok(errs.some((e) => /第5个分镜第1个时刻是屏幕字必见/.test(e)), errs.join('；'));
+  assert.ok(!errs.some((e) => /屏幕字必见/.test(e)), errs.join('；'));
 });

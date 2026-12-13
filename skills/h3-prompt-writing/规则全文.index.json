@@ -1,9 +1,9 @@
 {
  "skill": "h3-prompt-writing",
  "set": "写视频提示词",
- "version": "rules-9f5f27cee6",
+ "version": "rules-35040e3bb2",
  "file": "规则全文.md",
- "file_md5": "F3B853B961880A1F7E571DEDEFFD3FB5",
+ "file_md5": "537900A3AE6E8239F58982BDF954E5DA",
  "total_lines": 1594,
  "base_end_line": 460,
  "base_chars": 38983,
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 3048,
-   "checksum": "29009F4A"
+   "checksum": "76969939"
   },
   {
    "id": "A",
@@ -34,7 +34,7 @@
     "always"
    ],
    "chars": 3283,
-   "checksum": "34736A7B"
+   "checksum": "EF5FBE16"
   },
   {
    "id": "B",
@@ -58,7 +58,7 @@
     "always"
    ],
    "chars": 7775,
-   "checksum": "A982AAF8"
+   "checksum": "81FAE312"
   },
   {
    "id": "F",
@@ -156,8 +156,8 @@
     "prop",
     "scene"
    ],
-   "chars": 8495,
-   "checksum": "D6C0CE78"
+   "chars": 8578,
+   "checksum": "B3BA1E07"
   },
   {
    "id": "P",
@@ -169,7 +169,7 @@
     "phone"
    ],
    "chars": 3561,
-   "checksum": "CA923311"
+   "checksum": "0E11E757"
   },
   {
    "id": "PC",
@@ -217,7 +217,7 @@
     "motion"
    ],
    "chars": 7389,
-   "checksum": "7E9976CD"
+   "checksum": "821D403A"
   },
   {
    "id": "H1W",
@@ -326,7 +326,7 @@
     "rare"
    ],
    "chars": 6496,
-   "checksum": "0C6F6C35"
+   "checksum": "7783A6A0"
   },
   {
    "id": "X",

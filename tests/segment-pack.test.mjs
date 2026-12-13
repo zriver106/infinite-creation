@@ -257,3 +257,10 @@ test('set_storyboard(segments) 只交一部分分镜（第 22 章分批交、单
   await assert.rejects(tools.runTool(ctx, 'set_storyboard', { chapter: ch.title, segments: [seg(7)] }), /一次写全章/);
   assert.equal(core.Shots.list(p.id).filter((s) => s.chapter === ch.title && s.status !== 'obsolete').length, before);
 });
+
+test('屏幕字必见带台词：插入镜开关关着时不拦（12-13 对账：G-005 让台词同时刻说出来）', async () => {
+  const { validateSegments } = await import('../lib/core/segment-pack.js');
+  const segs = [{ scene: 'S1', moments: [{ seconds: 3, visual: '江澈看手机', dialogue: '江澈：三百块？', must_see: '【余额 300】', must_see_kind: 'screen' }] }];
+  const errs = validateSegments(segs);
+  assert.ok(!errs.some((e) => /单独装成/.test(e)), errs.join('；'));
+});
