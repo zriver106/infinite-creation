@@ -49,3 +49,22 @@ test('配乐挑曲：给了 cfg 就走主通道（不再要求 llm 配好）', a
   const r = await B.pickDefaultTrack({ map, chapter: { title: '第1章', script: 'x' }, cfg: {} }, { chat: async () => ({ content: '{"no":"02","reason":"r"}' }) });
   assert.equal(r.no, '02'); assert.equal(r.by, 'llm');
 });
+
+test('candidateQa：每条候选列验收结论，没验收文件的是 null', async () => {
+  const Q = await import('../lib/agent/clip-qa.js');
+  const r = Q.candidateQa('p', { chapter: '第12章' }, {
+    shots: [{ id: 's23', chapter: '第12章', idx: 23 }, { id: 'x', chapter: '第1章', idx: 1 }],
+    listByShot: () => [{ id: 'c1', selected: 0 }, { id: 'c2', selected: 1 }],
+    read: (c) => (c === 'c1' ? { verdict: 'fail', failed: ['站位：老板缺位'] } : null),
+  });
+  assert.deepEqual(r.map((x) => [x.idx, x.cand, x.selected, x.verdict, x.failed]), [[23, 'c1', false, 'fail', ['站位：老板缺位']], [23, 'c2', true, null, null]]);
+});
+
+test('jobError：出片任务失败以任务报错为准，不被镜上的旧「缺图」带偏（12-28）', async () => {
+  const R = await import('../lib/agent/review-fix.js');
+  const stale = { error: '缺图：服装状态「x·口罩已摘下」还没出图' };
+  assert.match(R.jobError({ status: 'failed', error: '第28镜的绑定改过，提示词和首尾帧要按新的重出' }, stale), /绑定改过/);
+  assert.match(R.jobError({ status: 'done' }, stale), /^缺图/);
+  const src = fs.readFileSync(new URL('../lib/agent/review-fix.js', import.meta.url), 'utf8');
+  assert.match(src, /REVIEW_WAITING\.has\(n\.status\)\) \|\| staleNow\.has\(sid\)/, '等母版的镜绑定改过也要重写');
+});
