@@ -34,6 +34,10 @@ def bad_cut(chars, i):
         return True                                  # 「块五」「点五」这类金额、小数读法
     if a == '一':
         return True
+    if i >= 1 and chars[i - 1] in NUM and a in ':：' and b in NUM:
+        return True                                  # 时刻「10:00」冒号后不切（12-12 15-15「10:｜00」）
+    if a in NUM and b in ':：' and i + 2 < len(chars) and chars[i + 2] in NUM:
+        return True
     for j in range(max(0, i - 2), i + 1):
         if j + 3 < len(chars) and j < i + 1 <= j + 3 and (chars[j], chars[j + 2]) in FOUR:
             return True
@@ -49,7 +53,8 @@ def bad_cut(chars, i):
 def good_cut(chars, i):
     """切在 chars[i] 后面是好切点：标点后，或语气词之后、介词代词之前。"""
     a, b = chars[i], chars[i + 1]
-    return a in PUNCT_AFTER or a in CLOSE_Q or a in AFTER_OK or b in BEFORE_OK
+    # 空格本身就是词界（12-12 15-2「到账 ｜1,000,000.00元」标签和金额之间断，被当成拆词）
+    return a in PUNCT_AFTER or a in CLOSE_Q or a in AFTER_OK or b in BEFORE_OK or a.isspace() or b.isspace()
 
 
 def _legal(chars, i):
@@ -83,7 +88,7 @@ def break_lines(text, fits):
                 if relax < 1 and bad_cut(chars, i):
                     continue
                 score = abs((i + 1) - ideal)
-                if chars[i] in PUNCT_AFTER or chars[i] in CLOSE_Q:
+                if chars[i] in PUNCT_AFTER or chars[i] in CLOSE_Q or chars[i].isspace():
                     score -= cap
                 elif good_cut(chars, i):
                     score -= 3
