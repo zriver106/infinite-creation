@@ -17,3 +17,10 @@ test('衣服上的污渍、汗衫不算脸部状态', () => {
 test('整张脸晒黑不算脸部状态（是肤色，不是局部色块）', () => {
   assert.equal(W.faceStateLine({ name: '江澈·18岁', requirement: '同一张脸更青涩、更瘦、晒黑' }, true), '');
 });
+
+test('伤肿类派单：要画什么里的泛红、红肿去掉颜色（12-13 韩子骁右脸微肿 4 轮连退）', () => {
+  const t = W.stripFaceColour('本人右脸颊比左脸略鼓、微微泛红，不青紫、无血；左脸红肿');
+  assert.ok(!/泛红|红肿/.test(t)); assert.match(t, /略鼓/); assert.match(t, /左脸肿/);
+  const txt = W.buildDispatchText({ kind: 'costume', name: '韩子骁·聚会装（右脸微肿）', requirement: '右脸颊略鼓、微微泛红。黑色polo' }, { step: 'main', round: 5 });
+  assert.ok(!/微微泛红/.test(txt)); assert.match(txt, /只画形状/);
+});

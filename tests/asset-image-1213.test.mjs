@@ -17,7 +17,7 @@ test('本格机位推不出就认得出', () => {
 test('B/C 派单写明重新构图、单幅；脸部状态只画形状', () => {
   const t = buildDispatchText({ name: '学生街·品牌服装店_MV', kind: 'scene' }, { step: 'C', round: 1 });
   assert.match(t, /重新构图，不是在 A 上改/); assert.match(t, /一张单幅图/);
-  assert.match(faceStateLine({ name: '韩子骁·同学聚会装（右脸微肿）' }, true), /不加红色/);
+  assert.match(faceStateLine({ name: '韩子骁·同学聚会装（右脸微肿）' }, true), /同一种自然肤色/);   // 12-13 改正面写法（总规则：只写看得见的）
   assert.equal(faceStateLine({ name: '韩子骁·同学聚会装' }, true), '');
 });
 test('审图：单格不要求 2×2；脸部状态不要求泛红', () => {
