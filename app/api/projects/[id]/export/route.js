@@ -1,4 +1,5 @@
 // SwotAtmk/infinite-creation · 开源地址 https://github.com/SwotAtmk/infinite-creation
+import { applyPanelOverlays } from '@/lib/core/panel-overlay.js';
 import { NextResponse } from 'next/server';
 import { pendingClipQa } from '@/lib/agent/clip-qa.js';
 import { newerUnselected, newerUnselectedText } from '@/lib/core/newer-candidate.js';
@@ -99,6 +100,7 @@ export async function POST(req, { params }) {
       async (emit) => {
         // 无台词镜里模型自带的人声：合成前去掉（与 hAssembleVideo 同一个函数），原片不动
         inputs = (await devoiceSilentShots({ projectId: id, chapter, shots: done, inputs, exportRel: outRel, report: (d) => emit({ phase: '无台词镜去人声', detail: d }) })).inputs;
+        inputs = (await applyPanelOverlays({ projectId: id, chapter, shots: done, inputs, report: (d) => emit({ phase: '光幕合成', detail: d }) })).inputs;
         if (p.enable_subtitles !== false) {
           const r = await resolveSubtitles({
             projectId: id,
