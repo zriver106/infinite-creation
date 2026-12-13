@@ -360,3 +360,26 @@ test('第二轮又没过：选验收问题最轻的一条、意见标 fallback�
   assert.ok(sel && /n(2|4)\.mp4/.test(sel.video_path), '选了只差一项的那条');
   assert.equal(exported, 1, '兜底后照常导出');
 });
+
+test('两轮兜底选不出（候选全是硬伤）：进根因清单，不选不导出（总导 12-13）', async () => {
+  const core = await import('../lib/core/index.js');
+  const p = core.Projects.create({ name: '两轮硬伤', auto_script: false });
+  core.Chapters.create(p.id, { title: '第12章', script: 'x' });
+  core.Shots.create(p.id, { chapter: '第12章', idx: 29, visual: '近景。', video_prompt: 'x', video_path: 'shots/old.mp4' });
+  RN.addReviewNotes(p.id, [{ chapter: '第12章', idx: 29, text: '两部手机', level: 'A' }], core.Shots.list(p.id));
+  const qaDir = path.join(tmp, 'qa-hz'); fs.mkdirSync(qaDir, { recursive: true });
+  let n = 0; let exported = 0;
+  const deps = {
+    rewrittenIds: async () => [...WRITTEN],
+    submitPromptWrite: async (o) => { for (const id of o.shotIds || []) { core.Shots.update(id, { video_prompt: '新稿 ' + id }); WRITTEN.add(id); } return { job: { id: 'w' } }; },
+    startRegenerate: async ({ shotId }) => { n += 1; const v = core.ShotVideos.create(p.id, shotId, { idx: n, video_path: 'shots/h' + n + '.mp4' }); fs.writeFileSync(path.join(qaDir, v.id + '.json'), JSON.stringify({ verdict: 'fail', items: [{ key: 'hazard', ok: false }], failed: ['hazard'] })); return { id: 'r' + n }; },
+    getJob: () => ({ status: 'done' }), wait: async () => {}, qaFile: (_p, cand) => path.join(qaDir, cand + '.json'),
+    unavailable: async () => '', qa: async () => null, exportChapter: async () => { exported += 1; return {}; }, staleLeadIns: () => [],
+  };
+  const run = async () => { const { job } = RF.startReviewFix({ projectId: p.id, chapter: '第12章', exportAfter: true, deps }); for (let i = 0; i < 300 && !['done', 'failed', 'cancelled'].includes(core.Jobs.get(job.id).status); i++) await new Promise((r) => setTimeout(r, 10)); };
+  await run(); await run();
+  assert.equal(RN.loadReviewNotes(p.id)[0].status, 'qa_fail');
+  assert.equal(exported, 0);
+  const q = fs.readFileSync(path.join(core.projectDir(p.id), 'root_cause_queue.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.equal(q.length, 1); assert.equal(q[0].idx, 29);
+});
