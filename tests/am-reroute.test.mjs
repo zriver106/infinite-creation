@@ -24,3 +24,24 @@ test('rerouteAmThread：点名改派或 H3 连退够轮数才换 am；已在 am 
   assert.equal(A.rerouteAmThread(p.id, w, many, { name: '人物1', lane: 'person' }), null, '已在 am 上不再换');
   assert.equal(A.rerouteAmThread(p.id, w, { ...many, lane: 'scene' }, h3), null, '没有同车道 am 线程不换');
 });
+
+test('改派 am 那一单没送到（carry 还在）再人工退回：整单重派，带最新一条意见、不带上一条（12-13）', async () => {
+  const core = await import('../lib/core/index.js');
+  const W = await import('../lib/core/asset-image-work.js');
+  const G = await import('../lib/core/asset-gaps.js');
+  const A = await import('../lib/agent/asset-image.js');
+  const p = core.Projects.create({ name: 'am 重派', auto_script: false });
+  const a = core.Assets.create(p.id, { category: 'prop', name: '某人的手机', description: '白色外壳直板手机' });
+  core.withWriteContext('test', () => G.mergeGapList(p.id, { items: [{ name: '某人的手机', kind: 'prop', asset_id: a.id, requirement: '白色外壳直板手机' }] }, { job_id: 't' }));
+  core.Projects.setContextKey(p.id, W.THREADS_KEY, [{ name: '道具1', session: 's1', lane: W.laneOf({ kind: 'prop', name: '某人的手机' }) }]);
+  const w = W.loadWork(p.id);
+  w.items[a.id] = { name: '某人的手机', lane: W.laneOf({ kind: 'prop', name: '某人的手机' }), steps: ['main'], stepIdx: 0, step: 'main', round: 5, thread: '道具1', prefer_am: true, status: 'unconfirmed', approved: {}, returns: [], history: [], carry: { note: '【人工退回】黑色直板手机', prev: '' } };
+  W.saveWork(p.id, w);
+  const sent = [];
+  const deps = { send: async (s, text) => { sent.push(text); return { confirmed: true }; }, put: async () => ({ ok: true }), cellSpec: null };
+  await A.manualReturn(p.id, a.id, { note: '白色外壳直板手机' }, deps);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0], /【上一轮没过，照这里改】【人工退回】白色外壳直板手机/);
+  assert.doesNotMatch(sent[0], /黑色/);
+  assert.equal(W.loadWork(p.id).items[a.id].carry, undefined, '送到后 carry 清掉');
+});
