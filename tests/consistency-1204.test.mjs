@@ -58,9 +58,11 @@ describe('一致性 12-04', { concurrency: 1 }, () => {
     assert.ok(!r1.facingNotes.some((n) => /没有一张场景图能送/.test(n)));
   });
 
-  test('光幕服装的主人没绑进本镜：按 UI 母版单独送', async () => {
+  test('光幕服装的主人没绑进本镜：人物镜不送（后期合成），插入镜按 UI 母版单独送', async () => {
     const { p, jc, ui } = mk('orphan-ui');
-    const r = await run(p, { id: 's2', idx: 2, character_ids: [jc.id], costume_ids: [ui.id], visual: '光幕特写' });
+    const r0 = await run(p, { id: 's2', idx: 2, character_ids: [jc.id], costume_ids: [ui.id], visual: '光幕特写' });
+    assert.ok(!r0.references.some((x) => x.orphanCostume));
+    const r = await run(p, { id: 's2', idx: 2, mode: 'ui_insert', character_ids: [jc.id], costume_ids: [ui.id], visual: '插入：光幕' });
     const u = r.references.find((x) => x.orphanCostume);
     assert.ok(u && /UI 母版/.test(u.label) && u.filename.includes(ui.id.slice(0, 8)));
   });

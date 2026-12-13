@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-8a0f68b124 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-8c8fd82909 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -22,30 +22,30 @@ compatibility: Portable to any agent that can read local files — no external A
 | F | F 一致性（人物、服装、场景、道具、站位、人数） | 基础（已在上面，必读） | L374–L456 | 每次 |
 | C | C 心声 | 分册 | L461–L512 | 有心声 |
 | C2 | C2 心声闭嘴嘴形表 | 分册 | L514–L536 | 有心声 |
-| D | D 系统声与光幕 | 分册 | L538–L557 | 每次 |
-| E0 | E0 静默与人声背景（E-009、E-013） | 分册 | L559–L572 | 每次 |
-| E | E 人声与台词 | 分册 | L574–L667 | 有台词 |
-| E2 | E2 多人同镜（开口、视线） | 分册 | L669–L683 | 两人及以上、call |
-| FX | F9 一致性细则（待测：前景半截头肩、机位景别、座位姿态、桌面道具、背景人群、视线、开场状态句、关键道具） | 分册 | L685–L795 | 两人及以上、有道具、桌面、车、绑了场景 |
-| P | P 手机（FX-011、FX-012） | 分册 | L797–L827 | phone |
-| PC | PC 通话声音（E-002、E-005） | 分册 | L829–L837 | call |
-| F5V | F5 多人同场多视角定义图（_MV） | 分册 | L839–L860 | 两人及以上 |
-| F6V | F6 场景多视角总图与机位场景图 | 分册 | L862–L876 | 本镜地点有过审的场景多视角总图 |
-| H1 | H1 镜头、运镜与打戏节奏 | 分册 | L878–L932 | 有运镜、动作、打戏 |
-| H1W | H1W 行进中的戏与静态对话（H1-005） | 分册 | L934–L950 | walk |
-| H2C | H2C 表现通用 | 分册 | L952–L961 | 有【表现】行 |
-| H2 | H2 Q版与特效 | 分册 | L963–L1025 | 【表现】Q版/特效 |
-| H2L | H2L 流行语与谐音 | 分册 | L1027–L1039 | 【表现】流行语/谐音/段子 |
-| H2G | H2G 开场画面与光幕位置（每镜必读） | 分册 | L1041–L1053 | 每次 |
-| J | J 资产与绑定 | 分册 | L1055–L1103 | 绑定、参考图有疑问、绑了场景 |
-| L | L 现实逻辑与剧情 | 分册 | L1105–L1141 | 有交易、冲突、回忆 |
-| B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L1143–L1184 | 用到时再查 |
-| Q | Q 审片 | 分册 | L1186–L1313 | 用到时再查 |
-| X | X 导出、合成与交付 | 分册 | L1315–L1499 | 用到时再查 |
-| G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1501–L1575 | 规划一场时读一次 |
+| D | D 系统声与光幕 | 分册 | L538–L556 | 每次 |
+| E0 | E0 静默与人声背景（E-009、E-013） | 分册 | L558–L571 | 每次 |
+| E | E 人声与台词 | 分册 | L573–L666 | 有台词 |
+| E2 | E2 多人同镜（开口、视线） | 分册 | L668–L682 | 两人及以上、call |
+| FX | F9 一致性细则（待测：前景半截头肩、机位景别、座位姿态、桌面道具、背景人群、视线、开场状态句、关键道具） | 分册 | L684–L794 | 两人及以上、有道具、桌面、车、绑了场景 |
+| P | P 手机（FX-011、FX-012） | 分册 | L796–L834 | phone |
+| PC | PC 通话声音（E-002、E-005） | 分册 | L836–L844 | call |
+| F5V | F5 多人同场多视角定义图（_MV） | 分册 | L846–L867 | 两人及以上 |
+| F6V | F6 场景多视角总图与机位场景图 | 分册 | L869–L883 | 本镜地点有过审的场景多视角总图 |
+| H1 | H1 镜头、运镜与打戏节奏 | 分册 | L885–L939 | 有运镜、动作、打戏 |
+| H1W | H1W 行进中的戏与静态对话（H1-005） | 分册 | L941–L957 | walk |
+| H2C | H2C 表现通用 | 分册 | L959–L968 | 有【表现】行 |
+| H2 | H2 Q版与特效 | 分册 | L970–L1032 | 【表现】Q版/特效 |
+| H2L | H2L 流行语与谐音 | 分册 | L1034–L1046 | 【表现】流行语/谐音/段子 |
+| H2G | H2G 开场画面与光幕位置（每镜必读） | 分册 | L1048–L1059 | 每次 |
+| J | J 资产与绑定 | 分册 | L1061–L1109 | 绑定、参考图有疑问、绑了场景 |
+| L | L 现实逻辑与剧情 | 分册 | L1111–L1147 | 有交易、冲突、回忆 |
+| B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L1149–L1190 | 用到时再查 |
+| Q | Q 审片 | 分册 | L1192–L1319 | 用到时再查 |
+| X | X 导出、合成与交付 | 分册 | L1321–L1505 | 用到时再查 |
+| G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1507–L1581 | 规划一场时读一次 |
 
 地图结束。下面是基础规则。
-本段校验码：1435B0FC
+本段校验码：BE73A86D
 
 ## A 铁律与流程
 
@@ -300,7 +300,7 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 - 快切、反应、特写照常写成时刻，系统装进生成段内部，不单独生成。
 - 两拨人在两处说话、一个画面放不下，按站位分成不同时刻，不把两桌压成一桌。
 - 渐进的身体变化（冒汗、渗出杂质、伤口泛红）排在相邻时刻，每个时刻写到哪一步，后一刻从前一刻的程度接着走。
-- 剧本【必见】写进 must_see，并标 must_see_kind：屏幕、手机、光幕上的字标 screen，单独写一个时刻，系统用母版做成 1–2 秒的插入镜，这个时刻不写台词（同时说的话写进前后的人物时刻）；前一个时刻只拍人看屏幕、屏幕朝着他自己；秤上读数、手里的东西这类实物标 object，留在原时刻里，camera 给特写，seconds 至少 2，让观众看清。
+- 剧本【必见】写进 must_see，并标 must_see_kind：屏幕、手机、光幕上的字标 screen。不单独拆插入镜、不切全屏界面：写进人物的时刻里，人物拿着手机看、或侧头看身边的光幕（光幕由后期合成），字的内容靠台词或系统声说出来（FX-014、〔D-001〕）。
 
 ### 〔G-006〕 站位和机位意图
 
@@ -369,7 +369,7 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 名字都写资产名，系统换成资产；资产库还没有的照写，系统记下交资产线。
 
 整章一次写完：segments 从第 1 个分镜写到最后一个，每次写入都以本次为准。被拒时按报错把整批改好，再整批重交；不分批交，不单交一段试写。
-本段校验码：A6294381
+本段校验码：B96E6276
 
 ## F 一致性（人物、服装、场景、道具、站位、人数）
 
@@ -449,9 +449,9 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 - 服装：照剧本场头的服装名。每人第一次出现写 costumes，之后沿用；换装那一刻必须写新的，换装只在剧本写明的那一拍。同一剧情日没换装就一直是这一身，跨场、跨集照接。伤做成服装变体，写清哪一侧、什么样，持续到剧本写好了为止；脏、湿、累写进 visual，不换服装。回忆、跳时写 ages 和那个时期的服装。
 - visual 里写到谁的衣服，照抄他服装资产的描述。
 - 道具：会被看清、拿起、有字或品牌的东西进 props；同一个东西全剧一个名字。能数的写数量和位置；离手写去了谁手里或放在哪；自己的东西写物主和位置（他面前键盘旁、他自己的手机）。
-- 系统是角色：说话写「系统」，光幕是它的状态变体，出现光幕在 characters 写对应那一版。
+- 系统是角色：说话写「系统」。光幕不画进视频（后期合成），characters 里不写光幕版，画面只写人物看向身边。
 - dialogue 的说话人必须在这一刻的 characters 或 offscreen 里，名字和资产名一致；旁白除外。
 - 每个场第一个时刻的 visual 开头写开场状态（每人位置和姿势、手里和桌上的东西）；衔接上一场的，和上一场结尾一致，跨集也一样。
 - 资产写名字，系统换成 id。库里没有的起一个名字照写，系统标待建；不借别人的服装、别处的场景顶替。
-本段校验码：9671DE42
+本段校验码：1800B0F8
 

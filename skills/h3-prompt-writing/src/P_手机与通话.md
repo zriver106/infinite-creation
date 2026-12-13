@@ -22,6 +22,14 @@
 - 反例：开场就举着手机、屏幕正对镜头在视频通话。
 - 系统配合（12-06）：本镜没有屏幕必见、不是屏幕插入镜时，系统只送手机参考图的背面那一格，标签写「屏幕朝向持机人，镜头只看到背面」；参考图定义句照标签写，不写成屏幕正面。出片后验收多核一项「屏幕朝向」。
 
+### 〔FX-014〕 【待测】【提示词】手机屏幕在人物镜头里拍，不切全屏界面（2026-12-13 Andy：「类似的镜头都要不得」）
+
+- 目的：全屏铺满的手机界面、矢量画的假手机、脱离场景的空背景，看着假、难受。
+- 做法：手机永远在人物手里、在场景里：来电先响铃，人物从桌上或兜里拿起自己的手机，看一眼屏幕，再接起；看消息、余额、时间，镜头从他身后略高处或斜侧拍到手里亮着的屏幕（FX-012 身后机位），屏幕只占画面一部分，手和场景都在画里，背景可以虚，然后切回他的正面反应。屏幕上的字不让模型画：写 `the screen glows with an ordinary app page; its text is not readable at this distance`，要看清的字靠台词、系统声或人物念出来交代。
+- 要求：不写全屏屏幕、`full-screen`、`fills the frame`、`flat UI`，不让屏幕正对镜头铺满画面。
+- 正例：`From behind Jiang Che, slightly above: his phone on the desk lights up and rings; he picks it up in his right hand and glances at the glowing screen, its text not readable at this distance; cut to his face as he answers.`
+- 反例：整屏白底上大字「宝宝 来电」，没有手、没有人、背景一片虚化的棕色。
+
 ### 〔FX-013〕 【待测】【提示词】人物自己的道具按物主和位置写死，不用画面左右（2026-12-06 Andy：「主角去拿同事桌上的手机也不合理啊」）
 
 - 目的：画面左右是镜头视角，模型常把「左边」理解成别人那一侧；旁边有人放着同类道具时就拿错人的东西。

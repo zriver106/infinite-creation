@@ -82,7 +82,7 @@ test('复查1 第2条：H2 原第 8、9 条（开场在场景内、光幕位置�
   const lines = fs.readFileSync(path.join(here, '..', 'skills', 'h3-prompt-writing', '规则全文.md'), 'utf8').split('\n');
   const text = (id) => { const x = idx.sections.find((y) => y.id === id); return lines.slice(x.start - 1, x.end).join('\n'); };
   assert.match(text('H2G'), /\*\*8\. The shot must open already inside the scene/);
-  assert.match(text('H2G'), /\*\*9\. System panel position/);
+  assert.match(text('H2G'), /\*\*9\. System panel: never drawn/);
   assert.doesNotMatch(text('H2'), /\*\*8\. The shot must open already inside the scene/);
   // H2 里原有的「移到 H2G」迁移注是作废文字，已在 8a1f608（压缩分卷）删除，不再断言。
 });
