@@ -34,3 +34,8 @@ test('审片意见写的是改法：验收按「做到没有」看，不当旧�
   assert.match(p, /【改法】开头直接切到/);
   assert.match(p, /做到了就是解决了/);
 });
+test('验收看分时段机位：「画里一人」那段别人不在画里不算缺人（12-13 2-23）', () => {
+  const p = qaPrompt({ frameTimes: [0.3, 2.3], visual: '开场状态：江澈坐在客人椅上端纸杯', subShots: '0-3s 柜台客人一侧朝老板，画里一人' });
+  assert.match(p, /分时段机位（谁在画里以这里为准）：0-3s 柜台客人一侧朝老板，画里一人/);
+  assert.doesNotMatch(qaPrompt({ frameTimes: [0.3, 2.3] }), /分时段机位/);
+});
