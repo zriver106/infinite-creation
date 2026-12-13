@@ -1,9 +1,9 @@
 {
  "skill": "h3-prompt-writing",
  "set": "写视频提示词",
- "version": "rules-eca3475372",
+ "version": "rules-ebe49c4357",
  "file": "规则全文.md",
- "file_md5": "1983E37BAD22EFC3600A81966CCB2AA8",
+ "file_md5": "C51B2E5FC83120BB214DFE34B5E3C6CB",
  "total_lines": 1574,
  "base_end_line": 457,
  "base_chars": 38984,
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 3048,
-   "checksum": "CFBCB78C"
+   "checksum": "BC69B03F"
   },
   {
    "id": "A",
@@ -156,8 +156,8 @@
     "prop",
     "scene"
    ],
-   "chars": 7489,
-   "checksum": "F15D0381"
+   "chars": 7873,
+   "checksum": "83585C16"
   },
   {
    "id": "P",

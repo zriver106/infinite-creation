@@ -26,3 +26,12 @@ test('「Guests at the other tables are adults in casual summer clothes; none of
   const good = 'Guests at the other tables: a middle-aged man in a pale yellow polo shirt, a woman in a dark green blouse, an older man in a grey checked shirt, all blurred.';
   assert.equal(unlockedCrowdSentences(good).length, 0);
 });
+test('脸红：分镜没写不许写；写了也不许 throughout / 开场帧（12-13 19-26～29）', async () => {
+  const { flushProblems } = await import('../lib/agent/prompt-write-mcp.js');
+  const t = 'summary:\nXu Manning points at him. Throughout, her cheeks are flushed red throughout. She speaks.';
+  assert.equal(flushProblems('许曼宁伸手指着江澈连声质问。', t).length, 1);
+  assert.equal(flushProblems('许曼宁脸涨得通红。', 'summary:\nAt 7s a faint flush rises in her cheeks.').length, 0);
+  assert.equal(flushProblems('许曼宁脸涨得通红。', t).length, 1);
+  assert.equal(flushProblems('经理耳根一点点红上来。', 'summary:\nA flush creeps up his ears at 5s.').length, 0);
+  assert.equal(flushProblems('', 'summary:\nNormal skin tone, no flush, no redness.').length, 0);
+});
