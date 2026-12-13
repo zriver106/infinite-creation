@@ -38,3 +38,14 @@ test('有台词的镜，没有声音类意见也听写：缺一句就不过（�
   const ok = await C.audioItem('x.mp4', shot, [], { asr: async () => [{ start: 1, end: 2, text: '你' }, { start: 4, end: 6, text: '子骁，走吧' }] });
   assert.equal(ok.ok, true);
 });
+
+test('片长以外的听写段不算人声（12-13 9-6：7.3 秒的片报 15.9、20.4 秒有外语人声）', async () => {
+  const shot = { idx: 6, dialogue: '', video_prompt: '' };
+  const r = await C.audioItem('x.mp4', shot, ['多出来的人声'], { duration: 7.3, asr: async () => [{ start: 15.9, end: 20, text: '被这样给我关ない' }, { start: 20.4, end: 27, text: '失imentos' }] });
+  assert.equal(r.ok, true, r.note);
+});
+
+test('切回同地点：正反打背景墙不同不算换地方（12-13 9-6）', async () => {
+  const p = C.qaPrompt({ cutback: '第5镜', frameTimes: [1], cast: [] });
+  assert.match(typeof p === 'string' ? p : JSON.stringify(p), /朝向相反的机位/);
+});

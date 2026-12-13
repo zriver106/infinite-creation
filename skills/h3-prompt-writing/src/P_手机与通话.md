@@ -37,3 +37,10 @@
 - 校验：提示词用左右定位道具（picks up … from the left side），存盘提示、出片前预检退回。
 - 正例：`Jiang Che picks up his own phone, lying in front of him next to his keyboard, within easy reach.`
 - 反例：`picks up his phone from the left side of the desk`，模型伸手拿了画面左边男同事桌上的手机。
+
+### 〔FX-028〕 【待测】【分镜】【提示词】电话那头说话时，画里不给听的人正脸
+
+- 电话、对讲、广播里的人说话时，画里如果只有听的人一张正脸，模型会让他的嘴跟着这句台词动，写了闭嘴也压不住。
+- 这一句的时间段里拍声音来源：手机屏幕里说话人的脸（他自己对口型），或者拍听的人侧后方、低头看手机、手挡住嘴。听的人正脸只放在没人说话的时刻。
+- 听的那段不写 smile、grin、laugh、amused 这类会张嘴的词，表情用眉眼和点头。
+- 正例：`From 1s to 4s only the phone screen is in frame: Father's face on the screen speaks the line; Jiang Che's face is out of frame.`（12-13 26-34）

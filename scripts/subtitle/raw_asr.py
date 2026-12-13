@@ -20,7 +20,8 @@ def main():
     import whisper
     kw = {"device": a.device} if a.device in ("cpu", "cuda") else {}
     model = whisper.load_model(a.model, **kw)
-    tk = {"verbose": None}
+    # 静音、底噪段不让上一段文字带着往下编（12-13 9-6：7 秒无台词镜听出 28 秒外语乱语）
+    tk = {"verbose": None, "condition_on_previous_text": False}
     if a.language and a.language != "auto":
         tk["language"] = a.language
     if a.device == "cpu":
@@ -30,6 +31,10 @@ def main():
     out = []
     for s in segs or []:
         t = str(s.get("text", "")).strip()
+        # whisper 自己的判定：没人声的概率高且置信低、或重复成串（压缩比高），是编出来的字
+        nsp = float(s.get("no_speech_prob", 0) or 0); lp = float(s.get("avg_logprob", 0) or 0); cr = float(s.get("compression_ratio", 0) or 0)
+        if (nsp > 0.6 and lp < -1.0) or cr > 2.4 or lp < -1.5:
+            continue
         if t and float(s["end"]) > float(s["start"]):
             out.append({"start": round(float(s["start"]), 2), "end": round(float(s["end"]), 2), "text": t})
     sys.stdout.write(json.dumps({"segments": out}, ensure_ascii=False) + "\n")
