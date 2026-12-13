@@ -37,7 +37,12 @@ test('审图：派生服装判过要逐件对照 帽子、上衣、下装、鞋�
 
 test('退回重出不动资产现有定稿（总导 12-12 浴巾图 r4 被撤成没图）；撤掉的图能用 restore_revoked 放回', async () => {
   const src = fs.readFileSync(new URL('../lib/agent/asset-image.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(src, /action: 'revoke_on_return'/);
+  assert.match(src, /passedByAutoReview\(it, it\.pre_return\.round\)/);
+  const { passedByAutoReview } = await import('../lib/agent/asset-image.js');
+  const mask = { step: 'main', history: [{ action: 'review', step: 'main', round: 1, verdict: 'pass' }] };
+  const towel = { step: 'main', history: [{ action: 'review', step: 'main', round: 4, verdict: 'return' }, { action: 'manual_approve', step: 'main', round: 4 }] };
+  assert.equal(passedByAutoReview(mask, 1), true, '口罩 r1 自动审过写回：退回时撤回');
+  assert.equal(passedByAutoReview(towel, 4), false, '浴巾 r4 人工判过的定稿：退回时不动');
   const A = await import('../lib/agent/asset-image.js');
   const p = core.Projects.create({ name: '恢复撤图', auto_script: false });
   const ch = core.Assets.create(p.id, { name: '某人', category: 'character', status: 'done' });

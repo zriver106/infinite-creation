@@ -28,3 +28,14 @@ test('candidateRows：被镜点名等的场景排在没人等的 _MV 前；queue
   assert.match(W.queueReason(p.id, sc.id, w), /排第 1 个/);
   assert.match(W.queueReason(p.id, mv.id, w), /排第 2 个，前面：综合楼/);
 });
+
+test('skipPick：UI 母版、作废资产、已有图且工作台没派过的不挑；工作台派过的照常', async () => {
+  const W = await import('../lib/core/asset-image-work.js');
+  const w = { items: { done2: { status: 'passed' } } };
+  assert.match(W.skipPick({ name: '江澈的手机·屏幕·扣款成功·正视UI母版' }, w, { status: 'pending' }), /UI 母版/);
+  assert.match(W.skipPick({ name: '旧手机' }, w, { status: 'archived' }), /作废/);
+  assert.match(W.skipPick({ name: 'L01_MV', asset_id: 'done1' }, w, { status: 'done', image_path: 'a.png' }), /已有图/);
+  assert.equal(W.skipPick({ name: '浴巾', asset_id: 'done2' }, w, { status: 'done', image_path: 'a.png' }), '', '工作台派过的（在重出）照常');
+  assert.equal(W.skipPick({ name: '交车专员的手机', asset_id: 'x' }, w, { status: 'pending', image_path: '' }), '');
+  assert.equal(W.skipPick({ name: '系统·光幕·升级' }, w, { status: 'pending' }), '', '光幕不是 UI 母版，照常派');
+});
