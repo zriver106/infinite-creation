@@ -13,3 +13,16 @@ test('认人提示：服装图的脸不作依据；改脸状态比骨相、不�
   assert.match(p, /不拿它上面的脸认人/);
   assert.match(p, /比骨相/);
 });
+test('同一套制服（服装名后半相同）不算撞衫：认出组并写进重复检查', async () => {
+  const { uniformGroups } = await import('../lib/agent/clip-qa.js');
+  const A = { a: { name: '罗倩·销售工装', parent_id: 'p1' }, b: { name: '夏宁·销售工装', parent_id: 'p2' }, c: { name: '江澈·第二天', parent_id: 'p3' }, p1: { name: '罗倩' }, p2: { name: '夏宁' }, p3: { name: '江澈' } };
+  const g = uniformGroups({ costume_ids: ['a', 'b', 'c'] }, (id) => A[id]);
+  assert.deepEqual(g, [{ label: '销售工装', names: ['罗倩', '夏宁'] }]);
+  const p = qaPrompt({ frameTimes: [0.3, 2.3, 4.3], cast: ['罗倩', '夏宁'], uniforms: g });
+  assert.match(p, /同一套「销售工装」/);
+});
+test('同一天的便装（同学聚会装）不算制服', async () => {
+  const { uniformGroups } = await import('../lib/agent/clip-qa.js');
+  const A = { a: { name: '何启航·同学聚会装', parent_id: 'p1' }, b: { name: '许曼宁·同学聚会装', parent_id: 'p2' }, p1: { name: '何启航' }, p2: { name: '许曼宁' } };
+  assert.deepEqual(uniformGroups({ costume_ids: ['a', 'b'] }, (id) => A[id]), []);
+});
