@@ -266,3 +266,31 @@ test('按审片意见重出：出过片、规则超预算的有意见镜先拆�
   const n = RN.loadReviewNotes(p.id)[0];
   assert.notEqual(n.shot_id, a.id); assert.equal(core.Shots.get(n.shot_id).idx, 10);
 });
+
+test('按审片意见重出：已选用、没意见的镜带着旧的「绑定改过」标记不带；没选用片的、续出点名的才带（12-12 第12章 20 镜旧标记）', async () => {
+  const core = await import('../lib/core/index.js');
+  const p = core.Projects.create({ name: '旧标记不带', auto_script: false });
+  core.Chapters.create(p.id, { title: '第12章', script: 'x' });
+  const a = core.Shots.create(p.id, { chapter: '第12章', idx: 28, visual: '近景。', video_prompt: 'x' });
+  const old = core.Shots.create(p.id, { chapter: '第12章', idx: 40, visual: '直接切，中景。', video_prompt: 'x' });
+  const fresh = core.Shots.create(p.id, { chapter: '第12章', idx: 45, visual: '直接切，中景。', video_prompt: 'x' });
+  const named = core.Shots.create(p.id, { chapter: '第12章', idx: 47, visual: '直接切，中景。', video_prompt: 'x' });
+  for (const s of [old, named]) { const v = core.ShotVideos.create(p.id, s.id, { idx: 1, video_path: 'shots/o.mp4' }); core.ShotVideos.setSelected(s.id, v.id); }
+  for (const s of [old, fresh, named]) core.Shots.setPlanFields(s.id, { plan_stale: JSON.stringify({ at: 1, what: ['绑定'] }) });
+  RN.addReviewNotes(p.id, [{ chapter: '第12章', idx: 28, text: '多一部手机', level: 'B' }], core.Shots.list(p.id));
+  const rendered = []; const qaDir = path.join(tmp, 'qa-stale'); fs.mkdirSync(qaDir, { recursive: true });
+  const deps = {
+    rewrittenIds: async () => [...WRITTEN],
+    submitPromptWrite: async (o) => { for (const id of o.shotIds || []) { core.Shots.update(id, { video_prompt: '新稿 ' + id }); WRITTEN.add(id); } return { job: { id: 'w' } }; },
+    startRegenerate: async ({ shotId }) => { rendered.push(shotId); const v = core.ShotVideos.create(p.id, shotId, { idx: 5, video_path: 'shots/n.mp4' }); fs.writeFileSync(path.join(qaDir, v.id + '.json'), JSON.stringify({ verdict: 'pass', items: [] })); return { id: 'r' }; },
+    getJob: () => ({ status: 'done' }), wait: async () => {}, qaFile: (_p, cand) => path.join(qaDir, cand + '.json'),
+    unavailable: async () => '', qa: async () => null, exportChapter: async () => ({}),
+  };
+  const { job } = RF.startReviewFix({ projectId: p.id, chapter: '第12章', staleShotIds: [named.id], deps });
+  for (let i = 0; i < 300 && !['done', 'failed', 'cancelled'].includes(core.Jobs.get(job.id).status); i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(core.Jobs.get(job.id).status, 'done', core.Jobs.get(job.id).error || '');
+  assert.ok(rendered.includes(a.id), '有意见的出');
+  assert.ok(!rendered.includes(old.id), '已选用、没意见、旧标记的不出');
+  assert.ok(rendered.includes(fresh.id), '没选用片的照带');
+  assert.ok(rendered.includes(named.id), '续出点名的照带');
+});
