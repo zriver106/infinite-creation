@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { Shots, Assets, withWriteContext } from '@/lib/core/index.js';
 import { tx } from '@/lib/core/db.js';
 import { shiftBlockingForInsert } from '@/lib/core/blocking.js';
-import { planManualSplit, splitShotManually } from '@/lib/core/shot-split.js';
+import { planManualSplit, splitShotManually, splitOutScreenInsert } from '@/lib/core/shot-split.js';
 import { activeJobOfChapter } from '@/lib/agent/index.js';
 
 export const dynamic = 'force-dynamic';
@@ -12,6 +12,7 @@ export const dynamic = 'force-dynamic';
 //   GET  ?at=秒  → 预览：可选切点、前后两镜的时长 / 画面 / 台词（不落库）
 //   POST {at}    → 拆：原镜作废（可恢复），前一半落原镜号，后一半插在原镜号 +1，后面镜号顺延、站位表顺延待复核；
 //                   两镜提示词清空，交 IC 重新写后再出片。本章有任务在跑时不拆。
+//   POST {screen_insert:true} → 把子段里的「插入手机 / 屏幕……」拆成单独的屏幕插入镜（ui_insert，本机用 UI 母版合成字），前后各成一镜（总导 12-12 5-24）
 function load(id, sid) {
   const shot = Shots.get(sid);
   if (!shot || shot.project_id !== id) return { res: NextResponse.json({ error: '分镜不存在' }, { status: 404 }) };
@@ -36,6 +37,19 @@ export async function POST(req, { params }) {
   const body = await req.json().catch(() => ({}));
   const names = new Map(Assets.list(id).map((a) => [a.id, a.name]));
   try {
+    if (body && body.screen_insert) {
+      return await withWriteContext('POST /api/projects/:id/shots/:sid/split#screen_insert', async () => {
+        const r = tx(() => splitOutScreenInsert(id, sid, { nameOf: (x) => names.get(x) || '' }));
+        const ids = [r.insert, ...r.others].map((s) => Number(s.idx)).sort((a, b) => a - b);
+        const blocking = [];
+        for (let i = 1; i < ids.length; i++) { try { blocking.push(shiftBlockingForInsert(id, g.shot.chapter, Number(g.shot.idx) + i, { why: '第' + g.shot.idx + '镜拆出屏幕插入镜' })); } catch (e) { blocking.push({ shifted: false, error: e.message }); } }
+        return NextResponse.json({
+          insert: { id: r.insert.id, idx: r.insert.idx, duration: r.insert.duration, visual: r.insert.visual },
+          others: r.others.map((s) => ({ id: s.id, idx: s.idx, duration: s.duration })), blocking,
+          todo: '前后镜提示词已清空交 IC 重写；插入镜本机用 UI 母版合成',
+        });
+      });
+    }
     return await withWriteContext('POST /api/projects/:id/shots/:sid/split', async () => {
       const r = tx(() => splitShotManually(id, sid, { at: body && body.at, nameOf: (x) => names.get(x) || '' }));
       let blocking = null;
