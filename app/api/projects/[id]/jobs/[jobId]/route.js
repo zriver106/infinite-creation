@@ -7,6 +7,14 @@ import { applyDeleteJobPolicy } from '@/lib/agent/index.js';
 
 export const dynamic = 'force-dynamic';
 
+// 读一条任务（导出改异步后页面轮询进度用，总导 12-13）
+export async function GET(_req, { params }) {
+  const { id, jobId } = await params;
+  const job = Jobs.get(jobId);
+  if (!job || job.projectId !== id) return NextResponse.json({ error: '任务不存在' }, { status: 404 });
+  return NextResponse.json(job);
+}
+
 // 删除任务记录。
 // - 活动任务（running / queued / adopted）：直接 409「请先取消，等任务结束后再删」。
 //   不 stopJob、不打 abortFlags、不 interruptTask、不删记录（软停后再删会让镜头没人收尾）。
