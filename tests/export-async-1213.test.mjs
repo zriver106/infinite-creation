@@ -13,6 +13,8 @@ test('导出接口：async=true 登记任务后马上返回 job_id 和导出路�
   assert.match(src, /const \{ interpQueued, pruned \} = await finish\(\);/);
   const page = fs.readFileSync(new URL('../app/pages/ShotsTab.jsx', import.meta.url), 'utf8');
   assert.match(page, /async: true \}\);/); assert.match(page, /\/jobs\/' \+ r\.job_id/);
+  const studio = fs.readFileSync(new URL('../studio/src/pages/ShotsPage.jsx', import.meta.url), 'utf8');
+  assert.match(studio, /async: true \}\);/); assert.match(studio, /\/jobs\/' \+ r\.job_id/);
 });
 
 test('runInlineJob：onCreate 在任务登记后立刻拿到任务行', async () => {

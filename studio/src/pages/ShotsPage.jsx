@@ -500,7 +500,17 @@ export default function ShotsPage({ projectId, chapters = [], cursorId, onCursor
   async function exportChapter() {
     setBusy('正在导出本章成片…');
     try {
-      const r = await api.post('/api/projects/' + projectId + '/export', { chapter: chapterTitle });
+      // 导出异步（总导 12-13）：先拿任务号，轮询任务行到完成再下载，页面不再挂着一个 8–12 分钟的请求
+      const r = await api.post('/api/projects/' + projectId + '/export', { chapter: chapterTitle, async: true });
+      if (r.job_id) {
+        for (;;) {
+          await new Promise((ok) => setTimeout(ok, 5000));
+          const j = await api.get('/api/projects/' + projectId + '/jobs/' + r.job_id);
+          if (j.status === 'done') break;
+          if (j.status === 'failed' || j.status === 'cancelled') throw new Error('导出失败：' + (j.error || j.detail || j.status));
+          setBusy('正在导出本章成片…' + (j.phase ? '（' + j.phase + (j.detail ? '：' + String(j.detail).slice(0, 40) : '') + '）' : ''));
+        }
+      }
       const url = fileUrl(projectId, r.export_path);
       const a = document.createElement('a');
       a.href = url;
