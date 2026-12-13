@@ -21,3 +21,7 @@ test('剧本必见分镜没原文：认准的补到那一刻，认不准的只�
   assert.ok(g[0].shot && /【必见：合计 79104元】/.test(g[0].newSubShots.split('\n')[0]));
   assert.ok(!g[1].shot);
 });
+test('必见写的是手、动作或时间字幕的不算要读的字', () => {
+  const s = sh({ id: 'a', idx: 19, sub_shots: '0-2s：直接切。特写顾闻山攥着手机的手。｜特写，固定｜【必见：顾闻山攥着手机、指节发白的手】\n2-5s：直接切。江澈看着。｜近景，固定' });
+  assert.equal(mergedScreenInserts([s]).length, 0);
+});
