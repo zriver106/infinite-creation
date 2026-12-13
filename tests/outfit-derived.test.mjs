@@ -34,3 +34,11 @@ test('审图：派生服装判过要逐件对照 帽子、上衣、下装、鞋�
   assert.match(validateReview({ ...base, checklist: bad }, { hasBase: true, isPerson: true, outfit: true }), /不过的项/);
   assert.equal(validateReview({ ...base, checklist: [] }, { hasBase: true, isPerson: true }), '', '非派生照旧');
 });
+
+test('已审过写回的单张图被人工退回：资产撤回上一版（没有就清空、标待出），等图续出不再当它好了', async () => {
+  const src = fs.readFileSync(new URL('../lib/agent/asset-image.js', import.meta.url), 'utf8');
+  assert.match(src, /it\.pre_return\.status === 'passed'/);
+  assert.match(src, /action: 'revoke_on_return'/);
+  const { assetReady } = await import('../lib/agent/wait-resume.js');
+  assert.equal(assetReady({ image_path: '', status: 'pending' }), false);
+});

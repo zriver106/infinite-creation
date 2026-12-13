@@ -123,3 +123,22 @@ test('等上一镜：上一镜还要重做时不续；上一镜意见都关了�
   await W.resumeTick('p', deps({ id: 'n23', chapter: '第5章', shot_id: 'a', status: 'selected' }));
   assert.deepEqual(calls, [['n24']]);
 });
+
+test('绑定改过（plan_stale）的镜：续出走按意见重出（重写→出片），不直接重出；同一次改动只起一次', async () => {
+  const W = await import('../lib/agent/wait-resume.js');
+  const shots = [{ id: 's28', chapter: '第12章', idx: 28, status: 'done', error: '缺图：服装状态「C」还没出图', plan_stale: JSON.stringify({ at: 111, what: ['绑定'] }) }];
+  const assets = [{ id: 'c', name: 'C', image_path: 'c.png', status: 'done' }];
+  const calls = []; const tried = new Map();
+  let now = 1e12;
+  const deps = () => ({ listShots: () => shots, listAssets: () => assets, notes: () => [],
+    startReviewFix: async (a) => calls.push(['fix', a.chapter]), startRegenerate: async (a) => calls.push(['regen', a.shotId]), tried, now });
+  await W.resumeTick('p', deps());
+  assert.deepEqual(calls, [['fix', '第12章']]);
+  now += 31 * 60e3;
+  await W.resumeTick('p', deps());
+  assert.equal(calls.length, 1, '同一次改动不每 30 分钟空转');
+  shots[0].plan_stale = JSON.stringify({ at: 222, what: ['绑定'] });
+  now += 31 * 60e3;
+  await W.resumeTick('p', deps());
+  assert.equal(calls.length, 2, '又改了一次绑定，再带一次');
+});
