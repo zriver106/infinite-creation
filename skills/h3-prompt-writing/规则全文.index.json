@@ -1,10 +1,10 @@
 {
  "skill": "h3-prompt-writing",
  "set": "写视频提示词",
- "version": "rules-60144bcdcf",
+ "version": "rules-c817b2eea2",
  "file": "规则全文.md",
- "file_md5": "6C75039769A55444F5535C7DED96B23B",
- "total_lines": 1583,
+ "file_md5": "1959B978C69C92B8BB225A4ED78FFF91",
+ "total_lines": 1588,
  "base_end_line": 457,
  "base_chars": 38944,
  "base_budget_chars": 40000,
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 3048,
-   "checksum": "84E21A69"
+   "checksum": "E624F51B"
   },
   {
    "id": "A",
@@ -137,20 +137,20 @@
    "title": "E2 多人同镜（开口、视线）",
    "tier": "volume",
    "start": 670,
-   "end": 684,
+   "end": 689,
    "when": [
     "multi",
     "call"
    ],
-   "chars": 3108,
-   "checksum": "66C9F6DD"
+   "chars": 4088,
+   "checksum": "1E149E70"
   },
   {
    "id": "FX",
    "title": "F9 一致性细则（待测：前景半截头肩、机位景别、座位姿态、桌面道具、背景人群、视线、开场状态句、关键道具）",
    "tier": "volume",
-   "start": 686,
-   "end": 796,
+   "start": 691,
+   "end": 801,
    "when": [
     "multi",
     "prop",
@@ -163,8 +163,8 @@
    "id": "P",
    "title": "P 手机（FX-011、FX-012）",
    "tier": "volume",
-   "start": 798,
-   "end": 836,
+   "start": 803,
+   "end": 841,
    "when": [
     "phone"
    ],
@@ -175,8 +175,8 @@
    "id": "PC",
    "title": "PC 通话声音（E-002、E-005）",
    "tier": "volume",
-   "start": 838,
-   "end": 846,
+   "start": 843,
+   "end": 851,
    "when": [
     "call"
    ],
@@ -187,8 +187,8 @@
    "id": "F5V",
    "title": "F5 多人同场多视角定义图（_MV）",
    "tier": "volume",
-   "start": 848,
-   "end": 869,
+   "start": 853,
+   "end": 874,
    "when": [
     "multi"
    ],
@@ -199,8 +199,8 @@
    "id": "F6V",
    "title": "F6 场景多视角总图与机位场景图",
    "tier": "volume",
-   "start": 871,
-   "end": 885,
+   "start": 876,
+   "end": 890,
    "when": [
     "scene_mv"
    ],
@@ -211,8 +211,8 @@
    "id": "H1",
    "title": "H1 镜头、运镜与打戏节奏",
    "tier": "volume",
-   "start": 887,
-   "end": 941,
+   "start": 892,
+   "end": 946,
    "when": [
     "motion"
    ],
@@ -223,8 +223,8 @@
    "id": "H1W",
    "title": "H1W 行进中的戏与静态对话（H1-005）",
    "tier": "volume",
-   "start": 943,
-   "end": 959,
+   "start": 948,
+   "end": 964,
    "when": [
     "walk"
    ],
@@ -235,8 +235,8 @@
    "id": "H2C",
    "title": "H2C 表现通用",
    "tier": "volume",
-   "start": 961,
-   "end": 970,
+   "start": 966,
+   "end": 975,
    "when": [
     "expression_any"
    ],
@@ -247,8 +247,8 @@
    "id": "H2",
    "title": "H2 Q版与特效",
    "tier": "volume",
-   "start": 972,
-   "end": 1034,
+   "start": 977,
+   "end": 1039,
    "when": [
     "expression_qv"
    ],
@@ -259,8 +259,8 @@
    "id": "H2L",
    "title": "H2L 流行语与谐音",
    "tier": "volume",
-   "start": 1036,
-   "end": 1048,
+   "start": 1041,
+   "end": 1053,
    "when": [
     "expression_slang"
    ],
@@ -271,8 +271,8 @@
    "id": "H2G",
    "title": "H2G 开场画面与光幕位置（每镜必读）",
    "tier": "volume",
-   "start": 1050,
-   "end": 1061,
+   "start": 1055,
+   "end": 1066,
    "when": [
     "always"
    ],
@@ -283,8 +283,8 @@
    "id": "J",
    "title": "J 资产与绑定",
    "tier": "volume",
-   "start": 1063,
-   "end": 1111,
+   "start": 1068,
+   "end": 1116,
    "when": [
     "binding",
     "scene"
@@ -296,8 +296,8 @@
    "id": "L",
    "title": "L 现实逻辑与剧情",
    "tier": "volume",
-   "start": 1113,
-   "end": 1149,
+   "start": 1118,
+   "end": 1154,
    "when": [
     "logic"
    ],
@@ -308,8 +308,8 @@
    "id": "B2",
    "title": "B2 生成模式、全参考与多段（冷门）",
    "tier": "volume",
-   "start": 1151,
-   "end": 1192,
+   "start": 1156,
+   "end": 1197,
    "when": [
     "rare"
    ],
@@ -320,8 +320,8 @@
    "id": "Q",
    "title": "Q 审片",
    "tier": "volume",
-   "start": 1194,
-   "end": 1321,
+   "start": 1199,
+   "end": 1326,
    "when": [
     "rare"
    ],
@@ -332,8 +332,8 @@
    "id": "X",
    "title": "X 导出、合成与交付",
    "tier": "volume",
-   "start": 1323,
-   "end": 1507,
+   "start": 1328,
+   "end": 1512,
    "when": [
     "rare"
    ],
@@ -344,8 +344,8 @@
    "id": "G9",
    "title": "G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词",
    "tier": "volume",
-   "start": 1509,
-   "end": 1583,
+   "start": 1514,
+   "end": 1588,
    "when": [
     "plan"
    ],
