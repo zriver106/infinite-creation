@@ -196,3 +196,18 @@ test('拼板核对：D 是复用的，提示词写明机位标注不算不一致
   const normal = RV.buildReviewAgentPrompt({ project: { name: 'x' }, cp: { name: 'L01_MV', step: 'compose', round: 1 } });
   assert.match(normal, /借来的 D 上标的是别张的机位就不对/);
 });
+
+test('_MV 的 A 还没过时只能退 A（12-13 店门外_MV 在 A 没定稿时退了 B）', async () => {
+  const p = core.Projects.create({ name: 'rr-a-first', auto_script: false });
+  core.Projects.setContextKey(p.id, W.THREADS_KEY, [{ name: '场景1', session: 's-scene', lane: 'scene' }]);
+  const mv = core.Assets.create(p.id, { category: 'scene', name: 'L10_MV·某地·多视角定义图' });
+  G.mergeGapList(p.id, { items: [{ kind: 'scene', name: 'L10_MV·某地·多视角定义图', location_id: 'L10', requirement: 'a' }] });
+  const doc = G.getGapList(p.id); doc.items[0].asset_id = mv.id; fs.writeFileSync(path.join(core.projectDir(p.id), 'asset_gaps', 'gaps.json'), JSON.stringify(doc));
+  const w = W.loadWork(p.id);
+  w.items[mv.id] = { name: 'L10_MV·某地·多视角定义图', lane: 'scene', steps: ['A', 'B', 'C', 'D'], stepIdx: 0, step: 'A', round: 3, status: 'needs_human', approved: {}, returns: [], history: [] };
+  W.saveWork(p.id, w);
+  const am = fakeAm(); am.runReview = async () => {};
+  await assert.rejects(AI.manualReturn(p.id, mv.id, { note: '按现行机位说明重出本格', step: 'B' }, am), /A 格还没审过/);
+  await AI.manualReturn(p.id, mv.id, { note: '按现行机位说明重出本格', step: 'A' }, am);
+  assert.equal(W.loadWork(p.id).items[mv.id].step, 'A');
+});
