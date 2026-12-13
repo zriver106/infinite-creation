@@ -109,8 +109,8 @@ test('按审片意见重出：普通镜重写提示词、出片验收选用；�
   assert.equal(core.Shots.get(a.id).video_path, 'shots/new.mp4');
 });
 
-test('改画面的镜：插入镜，和写成「屏幕特写插入」却没标插入镜的', () => {
-  assert.equal(RF.needsVisual({ visual: '手机屏幕特写插入：付款成功提示，扣款金额五十五万' }), true);
+test('改画面的镜：只有已有的插入镜；全屏插入镜开关默认关，「屏幕特写插入」不再改成插入镜（12-13）', () => {
+  assert.equal(RF.needsVisual({ visual: '手机屏幕特写插入：付款成功提示，扣款金额五十五万' }), false);
   assert.equal(RF.needsVisual({ mode: 'ui_insert', visual: '插入：16:00。' }), true);
   assert.equal(RF.needsVisual({ visual: '近景，他低头看手机屏幕，插入一句心声' }), false);
 });
@@ -382,4 +382,14 @@ test('两轮兜底选不出（候选全是硬伤）：进根因清单，不选�
   assert.equal(exported, 0);
   const q = fs.readFileSync(path.join(core.projectDir(p.id), 'root_cause_queue.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   assert.equal(q.length, 1); assert.equal(q[0].idx, 29);
+});
+
+test('开关默认关：全屏插入镜不新增、认人不算硬项（12-13）', async () => {
+  const SW = await import('../lib/core/screen-insert-switch.js');
+  assert.equal(SW.screenInsertOn({}), false);
+  assert.equal(SW.screenInsertOn({ screenInsert: { split: true } }), true);
+  assert.equal(SW.identityHardOn({}), false);
+  assert.ok(!RF.hardKeys().includes('identity'));
+  assert.equal(RF.acceptQa({ verdict: 'fail', items: [{ key: 'identity', ok: false }], failed: ['identity'] }).ok, true, '开关关着：认人没过只提醒');
+  assert.equal(RF.acceptQa({ verdict: 'fail', items: [{ key: 'hazard', ok: false }], failed: ['hazard'] }).ok, false);
 });

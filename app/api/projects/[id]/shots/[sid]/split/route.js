@@ -1,6 +1,7 @@
 // SwotAtmk/infinite-creation · 开源地址 https://github.com/SwotAtmk/infinite-creation
 import { NextResponse } from 'next/server';
 import { Shots, Assets, withWriteContext } from '@/lib/core/index.js';
+import { screenInsertOn } from '@/lib/core/screen-insert-switch.js';
 import { tx } from '@/lib/core/db.js';
 import { shiftBlockingForInsert } from '@/lib/core/blocking.js';
 import { planManualSplit, splitShotManually, splitOutScreenInsert } from '@/lib/core/shot-split.js';
@@ -37,6 +38,7 @@ export async function POST(req, { params }) {
   const body = await req.json().catch(() => ({}));
   const names = new Map(Assets.list(id).map((a) => [a.id, a.name]));
   try {
+    if (body && body.screen_insert && !screenInsertOn()) return NextResponse.json({ error: '全屏插入镜已关（12-13：屏幕字改为叠在实拍画面上，见第五批）；要临时打开，config.json 设 screenInsert.split=true' }, { status: 409 });
     if (body && body.screen_insert) {
       return await withWriteContext('POST /api/projects/:id/shots/:sid/split#screen_insert', async () => {
         const r = tx(() => splitOutScreenInsert(id, sid, { nameOf: (x) => names.get(x) || '' }));
