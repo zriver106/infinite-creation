@@ -1,5 +1,6 @@
 // SwotAtmk/infinite-creation · 开源地址 https://github.com/SwotAtmk/infinite-creation
 import { NextResponse } from 'next/server';
+import { pendingClipQa } from '@/lib/agent/clip-qa.js';
 import { newerUnselected, newerUnselectedText } from '@/lib/core/newer-candidate.js';
 import fs from 'node:fs';
 import { Shots, ShotVideos, Projects, Chapters, Assets, resolveProjectPath, slugify, uid, mergeVideos, resolveSubtitles, deliverChapterExport, chapterMusicForMerge, logSubmitRequest } from '@/lib/core/index.js';
@@ -39,13 +40,15 @@ export async function POST(req, { params }) {
     const busyExport = Jobs.list(id).find((j) => j.type === 'export' && ['running', 'queued'].includes(j.status) && String((j.checkpoint && j.checkpoint.subject) || '') === String(chapter || ''));
     if (busyExport) return NextResponse.json({ error: (chapter ? '「' + chapter + '」' : '整片') + '已有导出在跑（' + busyExport.id.slice(0, 8) + '），等它跑完', code: 'EXPORT_BUSY', job: busyExport }, { status: 409 });
     // 剧本已变、分镜过期：开关 stale_gate（默认 auto：480p 预出片只提醒，720p 及以上或正式交付拦 409）；带 ack_script_change 表示核对过局部改已跟上，记下后不再标
-    let storyboardStaleWarn = ''; let leadInStaleWarn = null;
+    let storyboardStaleWarn = ''; let leadInStaleWarn = null; let unverifiedWarn = null;
     if (chapter) {
       const chRow = Chapters.list(id).find((c) => c.title === chapter || c.id === chapter);
       if (chRow) {
         const st = checkStaleForExport(Projects.get(id), chRow, Shots.list(id).filter((s) => s.chapter === chRow.title), { ack: !!(body && body.ack_script_change === true) });
         if (st.block) return NextResponse.json({ error: st.text, code: 'STORYBOARD_STALE' }, { status: 409 });
         if (st.stale) { storyboardStaleWarn = st.text; broadcast({ projectId: id, type: 'export', phase: '剧本已变、分镜过期', detail: chapter + '：' + st.text }); }
+        // 本章选用片没验收的镜（验收通道不通时出的片）：只提醒不拦（总导 12-12）
+        try { const pq = pendingClipQa(id, chRow.title); if (pq.length) { unverifiedWarn = pq.map((x) => x.idx); broadcast({ projectId: id, type: 'export', phase: '有镜未验收', detail: chapter + '：第' + unverifiedWarn.join('、') + '镜的选用片还没过成片验收（只提醒）' }); } } catch { /* 提醒失败不挡导出 */ }
         // 承接已过期：开头接的是上一镜换下来的旧片尾帧，衔接处会跳。只报，按意见重出会自动带上（总导 12-12）
         try { const all = staleLeadIns(Shots.list(id).filter((s) => s.chapter === chRow.title)); const li = all.map((x) => x.shot.idx + (x.cross ? '（跨章）' : '')); if (li.length) { leadInStaleWarn = li; broadcast({ projectId: id, type: 'export', phase: '承接已过期', detail: chapter + '：第 ' + li.join('、') + ' 镜开头接的是上一镜换下来的旧片尾帧' }); } } catch { /* 只报 */ }
       }
@@ -146,7 +149,7 @@ export async function POST(req, { params }) {
     // 清旧版（Andy 11-28）：按章导出、交付没失败时，同一章更早的导出删掉只留这一版；要插帧的等插帧任务成了再清（在 export-interp 里）
     let pruned = null;
     if (chapter && !interpQueued && !(delivery && delivery.status === 'failed')) pruned = pruneOlderChapterExports(id, outRel);
-    return NextResponse.json({ ...(storyboardStaleWarn ? { storyboard_stale: storyboardStaleWarn } : {}), ...(leadInStaleWarn ? { lead_in_stale: leadInStaleWarn } : {}), interp: interpQueued ? 'queued' : 'off', ...(pruned ? { pruned_exports: pruned.deleted, kept_old_exports: pruned.skipped } : {}), export_path: outRel, url: '/files/projects/' + id + '/' + outRel, shots: done.length, chapter, music: !!music, subtitled: !!subtitles, nosub_path: subtitles ? nosubRel : '', srt_path: subtitles ? srtRel : '', delivery, ...(leadStale.length ? { lead_in_stale: leadStale.map((x) => ({ chapter: x.chapter, idx: x.idx, shot_id: x.shot_id })) } : {}), ...(gateRes.warnings.length ? { dialogue_gate_warnings: gateRes.warnings.map((w) => ({ chapter: w.chapter, idx: w.idx, shot_id: w.shot_id })) } : {}), ...(gateRes.pendingChapters.length ? { pending_chapters: gateRes.pendingChapters.map((p) => ({ chapter: p.chapter, count: p.count, idx: p.shots.map((b) => b.idx) })) } : {}), ...(gateReportRel ? { dialogue_gate_report: gateReportRel } : {}) });
+    return NextResponse.json({ ...(storyboardStaleWarn ? { storyboard_stale: storyboardStaleWarn } : {}), ...(unverifiedWarn ? { unverified_shots: unverifiedWarn } : {}), ...(leadInStaleWarn ? { lead_in_stale: leadInStaleWarn } : {}), interp: interpQueued ? 'queued' : 'off', ...(pruned ? { pruned_exports: pruned.deleted, kept_old_exports: pruned.skipped } : {}), export_path: outRel, url: '/files/projects/' + id + '/' + outRel, shots: done.length, chapter, music: !!music, subtitled: !!subtitles, nosub_path: subtitles ? nosubRel : '', srt_path: subtitles ? srtRel : '', delivery, ...(leadStale.length ? { lead_in_stale: leadStale.map((x) => ({ chapter: x.chapter, idx: x.idx, shot_id: x.shot_id })) } : {}), ...(gateRes.warnings.length ? { dialogue_gate_warnings: gateRes.warnings.map((w) => ({ chapter: w.chapter, idx: w.idx, shot_id: w.shot_id })) } : {}), ...(gateRes.pendingChapters.length ? { pending_chapters: gateRes.pendingChapters.map((p) => ({ chapter: p.chapter, count: p.count, idx: p.shots.map((b) => b.idx) })) } : {}), ...(gateReportRel ? { dialogue_gate_report: gateReportRel } : {}) });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
