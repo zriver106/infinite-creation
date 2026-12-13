@@ -1,10 +1,10 @@
 {
  "skill": "adapt-rules",
  "set": "改编（原著→剧本、分镜）",
- "version": "rules-231dab8769",
+ "version": "rules-1ebd64093c",
  "file": "规则全文.md",
- "file_md5": "A00A58F2BAA44FE82E7EA949F0F62168",
- "total_lines": 733,
+ "file_md5": "E18837399AB613DB941DA45022AD3120",
+ "total_lines": 734,
  "base_end_line": 635,
  "base_chars": 38981,
  "base_budget_chars": 40000,
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 940,
-   "checksum": "AE72FF57"
+   "checksum": "356DDCD4"
   },
   {
    "id": "A",
@@ -101,12 +101,12 @@
    "title": "J2 资产制作（资产分析、派图、审图时读）",
    "tier": "volume",
    "start": 665,
-   "end": 733,
+   "end": 734,
    "when": [
     "asset"
    ],
-   "chars": 5628,
-   "checksum": "5C783570"
+   "chars": 5725,
+   "checksum": "0F2A2436"
   }
  ]
 }
