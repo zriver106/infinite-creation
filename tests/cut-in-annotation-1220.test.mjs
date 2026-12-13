@@ -25,3 +25,10 @@ test('自动承接：上一镜最后一拍的主语本镜没绑，不接；只�
   const { tailStrangers } = await import('../lib/agent/continuity.js');
   assert.deepEqual(tailStrangers(shot, prev2, nameOf), []);
 });
+
+test('衔接状态标了无需衔接：同分镜连续子镜头也不自动接', () => {
+  const prev = { chapter: '第20章', idx: 22, segment_no: 9, scene_name: '【第2场】', visual: 'x' };
+  const shot = { chapter: '第20章', idx: 23, segment_no: 9, scene_name: '【第2场】', visual: '同学丙盯着画面左。', cut_in: JSON.stringify({ state: 'none', reason: '手动不承接' }) };
+  assert.equal(chainDecision(shot, prev, { nameOf: () => '' }).on, false);
+  assert.equal(chainDecision({ ...shot, cut_in: '' }, prev, { nameOf: () => '' }).on, true);
+});
