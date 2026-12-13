@@ -319,3 +319,44 @@ test('按现行规则重写并出片（rule_only）：写稿不带意见；点�
   const n = RN.loadReviewNotes(p.id).find((x) => x.shot_id === b.id);
   assert.equal(n.result && n.result.rule_only, true, '意见结果标了按规则重写');
 });
+
+test('两轮都没过：IC 按验收结果选问题最轻的一条，硬伤排除（总导 12-13）', () => {
+  const c = (id, idx, items) => ({ id, idx, qa: { items, failed: items.filter((x) => !x.ok).map((x) => x.key) } });
+  const r = RF.rankCandidates([
+    c('a', 1, [{ key: 'hazard', ok: false }, { key: 'still', ok: true }]),
+    c('b', 2, [{ key: 'duplicates', ok: false }, { key: 'still', ok: false }]),
+    c('c', 3, [{ key: 'review', ok: true }, { key: 'still', ok: false }, { key: 'skin', ok: false }]),
+    c('d', 4, [{ key: 'review', ok: true }, { key: 'still', ok: false }]),
+    { id: 'e', idx: 5, qa: null },
+  ]);
+  assert.deepEqual(r.map((x) => x.c.id), ['d', 'c', 'b'], '硬伤的 a、没验收的 e 不选；硬项少的在前，再按总条数');
+});
+
+test('第二轮又没过：选验收问题最轻的一条、意见标 fallback、照常导出；第一轮没过仍是 qa_fail（总导 12-13）', async () => {
+  const core = await import('../lib/core/index.js');
+  const p = core.Projects.create({ name: '两轮兜底', auto_script: false });
+  core.Chapters.create(p.id, { title: '第11章', script: 'x' });
+  const a = core.Shots.create(p.id, { chapter: '第11章', idx: 10, visual: '近景。', video_prompt: 'x', video_path: 'shots/old.mp4' });
+  RN.addReviewNotes(p.id, [{ chapter: '第11章', idx: 10, text: '人数跳变', level: 'B' }], core.Shots.list(p.id));
+  const qaDir = path.join(tmp, 'qa-fb'); fs.mkdirSync(qaDir, { recursive: true });
+  let n = 0; let exported = 0;
+  const deps = {
+    rewrittenIds: async () => [...WRITTEN],
+    submitPromptWrite: async (o) => { for (const id of o.shotIds || []) { core.Shots.update(id, { video_prompt: '新稿 ' + id }); WRITTEN.add(id); } return { job: { id: 'w' } }; },
+    startRegenerate: async ({ shotId }) => { n += 1; const v = core.ShotVideos.create(p.id, shotId, { idx: n, video_path: 'shots/n' + n + '.mp4' });
+      const items = n % 2 ? [{ key: 'crowd', ok: false }, { key: 'still', ok: false }] : [{ key: 'crowd', ok: false }];
+      fs.writeFileSync(path.join(qaDir, v.id + '.json'), JSON.stringify({ verdict: 'fail', items, failed: items.map((x) => x.key) })); return { id: 'r' + n }; },
+    getJob: () => ({ status: 'done' }), wait: async () => {}, qaFile: (_p, cand) => path.join(qaDir, cand + '.json'),
+    unavailable: async () => '', qa: async () => null, exportChapter: async () => { exported += 1; return {}; }, staleLeadIns: () => [],
+  };
+  const run = async () => { const { job } = RF.startReviewFix({ projectId: p.id, chapter: '第11章', exportAfter: true, deps }); for (let i = 0; i < 300 && !['done', 'failed', 'cancelled'].includes(core.Jobs.get(job.id).status); i++) await new Promise((r) => setTimeout(r, 10)); return core.Jobs.get(job.id); };
+  assert.equal((await run()).status, 'done');
+  assert.equal(RN.loadReviewNotes(p.id)[0].status, 'qa_fail', '第一轮没过：不兜底');
+  assert.equal(exported, 0);
+  assert.equal((await run()).status, 'done');
+  const note = RN.loadReviewNotes(p.id)[0];
+  assert.equal(note.status, 'fallback');
+  const sel = core.ShotVideos.listByShot(a.id).find((v) => v.selected);
+  assert.ok(sel && /n(2|4)\.mp4/.test(sel.video_path), '选了只差一项的那条');
+  assert.equal(exported, 1, '兜底后照常导出');
+});

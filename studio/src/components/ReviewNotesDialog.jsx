@@ -6,7 +6,7 @@ import { Badge, Button, Checkbox, Field, Input, Textarea } from './ui.jsx';
 import { Modal } from './overlays.jsx';
 import { useToast } from './toast.jsx';
 
-const ST = { open: ['待处理', 'warning'], rewriting: ['重写中', 'accent'], rendering: ['出片中', 'accent'], selected: ['已选用新片', 'success'], qa_fail: ['新片验收没过', 'danger'], blocked: ['上一镜没过', 'danger'], waiting_master: ['等母版审过', 'warning'], waiting_prev: ['等上一镜', 'warning'], stale_shot: ['镜已作废', 'neutral'], closed: ['已关闭', 'neutral'] };
+const ST = { open: ['待处理', 'warning'], rewriting: ['重写中', 'accent'], rendering: ['出片中', 'accent'], selected: ['已选用新片', 'success'], qa_fail: ['新片验收没过', 'danger'], blocked: ['上一镜没过', 'danger'], waiting_master: ['等母版审过', 'warning'], fallback: ['两轮没过·已选最轻', 'danger'], waiting_prev: ['等上一镜', 'warning'], stale_shot: ['镜已作废', 'neutral'], closed: ['已关闭', 'neutral'] };
 
 export default function ReviewNotesDialog({ projectId, chapter, onClose }) {
   const toast = useToast();
