@@ -12,6 +12,7 @@ import { setBroadcaster, broadcast } from './lib/ws.js';
 import { startRestartRecovery, settleOrphanQueuedJobs, planAdoptionAtBoot, commitAdoption } from './lib/agent/restart-recovery.js';
 import { takeWindowJobs, takeQueuedJobs, resubmitWindowJobs } from './lib/agent/window-resubmit.js';
 import { rebootResumeOn, snapshotInterrupted, resumeAfterReboot } from './lib/agent/reboot-resume.js';
+import { runBrokenLinkStaleBackfill } from './lib/agent/stale-backfill.js';
 import { startChapterGuardian } from './lib/agent/chapter-guardian.js';
 import { startScheduler } from './lib/core/scheduler.js';
 
@@ -44,6 +45,7 @@ const rebootResume = rebootResumeOn();
 let interrupted = [];
 if (rebootResume) { try { interrupted = snapshotInterrupted(); } catch (e) { logger.error('重启续接：记录中断任务失败', { error: e && e.message }); } }
 startupCleanup({ adopt: adoption ? adoption.adopt : [] });
+try { runBrokenLinkStaleBackfill({ logger }); } catch (e) { logger.error('一次性补标（承接断开）失败', { error: e && e.message }); }
 if (adoption && adoption.entries && adoption.entries.length) {
   try {
     const adopted = commitAdoption(adoption, { bootAt });
