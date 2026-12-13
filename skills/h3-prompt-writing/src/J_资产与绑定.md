@@ -47,7 +47,3 @@ When the bound scene reference image is a wide or establishing shot and this sho
   - 报告句：`Scene check: the bound scene image's stated use matches this shot's location and action.`
   - 报告句：`Shot <n>: the bound scene image looks like <another kind of place> (it shows <the conflicting structure>); returned for a new scene image, prompt not written.`
 - 错误案例：见 `C:\Users\usazr\Documents\moviePro\docs\通用规则_错误案例.md` CASE-028
-
-#### 〔J-NEG〕 Clothing and face in `subject_definitions`: only what is there (12-13, 21-8: the asset says 不打领带, the prompt wrote `no tie`, H3 drew a dark tie)
-
-When the asset description says what a person does **not** wear or have (不打领带、不戴眼镜、不戴工牌、不发红), never copy it as `no tie / without glasses / no redness`: H3 reads the noun and draws it. Write what is visible instead: `the shirt collar open at the neck, the throat bare`, `bare eyes, nothing on the face`, `the same skin tone on both cheeks`. Drop a negation that has no visible counterpart.

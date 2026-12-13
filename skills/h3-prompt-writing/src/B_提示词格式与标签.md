@@ -23,7 +23,10 @@ Every shot's video prompt in this project writes the music section as exactly `n
 - Avoid plot summaries, unresolved reference labels, and timing that does not match the requested duration.
 - **Speaker IDs follow the speaking order inside this shot**: each IC shot is its own video, and H3 gives `(S1)` to the first voice heard in it and `(S2)` to the next new voice (`references/ref-en.txt` §5.4). So the first voice in this shot, OS included, is `(S1)`; never fix an ID for the whole chapter. The voice-reference line uses the same ID as that character's lines, whatever its REF number (`__MINIMAX_H3_REF_4__ is the lead's voice (S2)` is fine); in the OS fixed sentences `(S1)` means the OS speaker's ID in this shot. Jobs 70f12d2f shot 17 and 231e6bc2 shots 1–2 tagged the shop owner, who spoke first, `(S2)`: both voices came out swapped.
 
-### 〔B-003〕 No style-lock sentence; live-action lock instead — 不写画风锁定句，改写实景锁
+### 〔B-VIS〕 总规则：只写看得见的
+All fields: write what the frame shows, never `no tie / without glasses / no redness` (H3 draws the noun): `collar open, throat bare`, `even skin tone on both cheeks`; else drop it.
+
+### 〔B-003〕 不写画风锁定句，改写实景锁
 
 H3 reads any sentence that ties the shot's look to a reference image as "show the reference image". The end of the shot, or the whole shot, then turns into the reference picture, a character sheet or a grey backdrop, and the reference's rendering style is locked in.
 
@@ -34,7 +37,7 @@ H3 reads any sentence that ties the shot's look to a reference image as "show th
 4. **Wrong:** `... she turns back to the window, keeping the look of __MINIMAX_H3_REF_1__.` **Right:** `... she turns back to the window. The last frame is still the same live-action seafood buffet restaurant.`
 5. **Check:** h3_prompt_lint ERROR `STYLE_REF_KEEP` (r66, extended r85) already blocks these phrases before rendering. When you rewrite a shot, delete the sentence from that shot. Do not widen a fix to other shots only for this sentence; how existing hits in untouched shots are cleared is decided by 总导.
 
-### 〔B-004〕 Visual follows the prompt — 改提示词就同步重写 visual
+### 〔B-004〕 改提示词就同步重写 visual
 
 `video_prompt` is what renders. Whenever you write or change a shot's `video_prompt`, rewrite these parts of that shot's `visual` from the new prompt in the same PATCH, then read the two back together:
 - who is in frame, who enters or exits, and who is only a voice;

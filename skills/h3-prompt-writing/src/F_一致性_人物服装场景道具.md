@@ -1,7 +1,7 @@
 <!-- rulebook: id=F tier=base when=always -->
 ## F 一致性（人物、服装、场景、道具、站位、人数）
 
-### 〔F-001〕 Same-scene presence and costume lock — 同场在场人物入画 + 服装锁
+### 〔F-001〕 同场在场人物入画 + 服装锁
 
 H3 only draws people who have a reference and are named in the prompt, and it freely swaps faces and clothes between references. For every shot with two or more people:
 
@@ -45,7 +45,7 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 ### 〔F-009〕 【待测】【提示词】正式场合不改服装
 
 - 目的：宴会、酒店、门店、办公室这类场合（adapt-rules S-001 第3条），模型会自己加西装、领带、胸牌、工牌。
-- 做法：每个具名人物的服装 ID 后用正面写法：`<Name> wears exactly the outfit of the reference for the whole shot, with nothing added.` 不列举「no … name badge」：否定列举里的胸牌被画出来了（案-F-F009-BADGE-01，出片前检查会自动换成正面写法）。
+- 做法：每个具名人物的服装 ID 后用正面写法：`<Name> wears exactly the outfit of the reference for the whole shot, with nothing added.` 不写否定列举（B-VIS；出片前检查会自动换成正面写法）。
 - 要求：只从剧本写明换装那一拍起换（F-001 第11条）；资产没有的衣物、配饰不写。
 - 校验：这类场合缺这句，或写了 suit / tie / badge 而资产没有，门禁报警告（只报不拦）。
 - 正例：售车店里主角照资产穿灰 T 恤，加上面那句。
