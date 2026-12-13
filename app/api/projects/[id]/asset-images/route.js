@@ -18,7 +18,7 @@
 // GET 里的 ui_masters：系统合成、待审的屏幕字 UI 母版（图、名字、版式、母版字、哪些镜在用）；批准用 approve（asset_id, reason）
 // POST { action: 'reject_ui_master', asset_id, reason, kind? } → 退回合成母版：作废、解绑用它的镜（停在缺图不出片）；kind 给了就按新版式重新合成（待审）
 import { NextResponse } from 'next/server';
-import { Projects, withWriteContext } from '@/lib/core/index.js';
+import { Projects, withWriteContext, loadConfig } from '@/lib/core/index.js';
 import { loadWork, staleRows, threadsOf, rowsWithStatus, THREADS_KEY } from '@/lib/core/asset-image-work.js';
 import { h3Threads, amAlso } from '@/lib/core/h3-thread.js';
 import { getLocations } from '@/lib/core/locations.js';
@@ -84,6 +84,14 @@ export async function POST(req, { params }) {
   }
   if (action === 'set_d') {
     try { return NextResponse.json(await setManualD(id, String(body.asset_id || ''), String(body.from_asset_id || ''), undefined, { fromVersion: String(body.from_version || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
+  }
+  if (action === 'describe_from_image') {
+    // 按定稿图写描述（总导 12-12）：asset_ids 不给 = 所有「有审过的图、描述是模板句」的；给了 = 这些先核描述和图对不对得上，对不上才改
+    try {
+      const { describeFromImage } = await import('@/lib/agent/describe-from-image.js');
+      const r = await describeFromImage(id, loadConfig(), { asset_ids: Array.isArray(body.asset_ids) ? body.asset_ids.map(String) : null, dryRun: body.dry_run === true });
+      return NextResponse.json({ results: r });
+    } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
   if (action === 'restore_revoked') {
     const aid = String(body.asset_id || '');
