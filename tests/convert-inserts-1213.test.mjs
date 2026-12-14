@@ -29,6 +29,7 @@ test('转人物镜落库：标普通镜、清提示词、改硬切，下一镜�
   const p = core.Projects.create({ name: 'conv' });
   const ch = core.Chapters.list(p.id)[0];
   const hz = core.Assets.create(p.id, { category: 'character', name: '韩子骁' });
+  core.Assets.update(hz.id, { image_path: 'assets/characters/hz.png' });
   const a = core.Shots.create(p.id, { chapter: ch.title, idx: 1, visual: '韩子骁上车', status: 'done', video_path: 'x.mp4', character_ids: [hz.id] });
   const b = core.Shots.create(p.id, { chapter: ch.title, idx: 2, visual: SMS, mode: 'ui_insert', duration: 2, video_prompt: 'old' });
   const c = core.Shots.create(p.id, { chapter: ch.title, idx: 3, visual: '许曼宁坐到他旁边', status: 'done' });
@@ -105,6 +106,7 @@ test('没绑人的插入镜：同场同地点接上一镜的人；跨场按原�
   const ch = core.Chapters.list(p.id)[0];
   const jc = core.Assets.create(p.id, { category: 'character', name: '江澈' });
   const hz = core.Assets.create(p.id, { category: 'character', name: '韩志成' });
+  for (const a of [jc, hz]) core.Assets.update(a.id, { image_path: 'assets/characters/' + a.id + '.png' });   // 补人只绑出过图的
   const sa = core.Assets.create(p.id, { category: 'scene', name: '服务大厅' });
   const sb = core.Assets.create(p.id, { category: 'scene', name: '人行道' });
   const mk = (idx, o) => core.Shots.create(p.id, { chapter: ch.title, idx, duration: 2, ...o });
@@ -210,4 +212,41 @@ test('承接过期已试满两条：兜底真把接新尾帧的最轻一条选�
   assert.equal(core.ShotVideos.selectedForShot(b.id).id, b2.id);
   assert.equal(RF.staleToSettle([x], { listVideos: (sid) => core.ShotVideos.listByShot(sid) }).length, 1);
   assert.equal(RF.staleToRerender([x], { listVideos: (sid) => core.ShotVideos.listByShot(sid) }).length, 0);
+});
+
+test('补人只绑本场出过图的定妆，连服装；没出图的笼统资产不绑（总导 12-13 13-3）', () => {
+  const chars = [{ id: 'gen', name: '江澈', image_path: '' }, { id: 'jc', name: '江澈', image_path: 'assets/characters/jc.png' }, { id: 'sys', name: '系统', image_path: 'x.png' }];
+  const byId = new Map([['cos1', { id: 'cos1', parent_id: 'jc' }], ['cosX', { id: 'cosX', parent_id: 'other' }]]);
+  const sc = { scene_name: '车内' };
+  const s1 = { id: 's1', idx: 1, ...sc, character_ids: ['jc'], costume_ids: ['cos1', 'cosX'] };
+  const s2 = { id: 's2', idx: 2, ...sc, character_ids: [], visual: '插入' };
+  const s3 = { id: 's3', idx: 3, ...sc, character_ids: [], visual: '江澈低头看手机' };
+  const r = IC.ownerBinding(s3, s2, chars, [s1, s2, s3], byId);
+  assert.deepEqual(r.character_ids, ['jc']);
+  assert.deepEqual(r.costume_ids, ['cos1']);
+  // 本场没出现过：取出过图的，不取笼统资产
+  const r2 = IC.ownerBinding({ id: 'x', idx: 9, scene_name: '别处', visual: '江澈接电话' }, null, chars, [], byId);
+  assert.deepEqual(r2.character_ids, ['jc']);
+  // 只有没出图的：不绑
+  assert.equal(IC.ownerBinding({ id: 'y', idx: 9, scene_name: '别处', visual: '江澈接电话' }, null, [chars[0]], [], byId), null);
+});
+
+test('同一批转镜：后一镜看前一镜补过人的样子（13-2、13-3 一起转）', () => {
+  const p = core.Projects.create({ name: 'owner-chain' });
+  const ch = core.Chapters.list(p.id)[0];
+  const jc = core.Assets.create(p.id, { category: 'character', name: '江澈' });
+  core.Assets.update(jc.id, { image_path: 'assets/characters/jc.png', status: 'done' });
+  core.Assets.create(p.id, { category: 'character', name: '江澈' });            // 笼统、没出图
+  const cos = core.Assets.create(p.id, { category: 'costume', name: '江澈·西装', parent_id: jc.id });
+  const a = core.Shots.create(p.id, { chapter: ch.title, idx: 1, visual: '江澈开车', scene_name: '车内', character_ids: [jc.id], costume_ids: [cos.id] });
+  const b = core.Shots.create(p.id, { chapter: ch.title, idx: 2, visual: '插入：短信', scene_name: '车内' });
+  const c = core.Shots.create(p.id, { chapter: ch.title, idx: 3, visual: '插入：江澈手机上一行字', scene_name: '车内' });
+  IC.applyConvertInserts(p.id, ch.title, { convert: [{ shot: core.Shots.get(b.id), kind: 'message' }, { shot: core.Shots.get(c.id), kind: 'message' }], keep: [] });
+  for (const id of [b.id, c.id]) { const s = core.Shots.get(id); assert.deepEqual(s.character_ids, [jc.id]); assert.deepEqual(s.costume_ids, [cos.id]); }
+});
+
+test('缺资产的出片失败直接停、走补图，不再抽下一条', () => {
+  assert.equal(RF.isMissingAssets('分镜 3 依赖的资产尚未生成完成，请先生成资产图/服装再生成视频：江澈·角色', {}), true);
+  assert.equal(RF.isMissingAssets('缺图：资产「江澈」还没出图', {}), true);
+  assert.equal(RF.isMissingAssets('ComfyUI 断开', { error: '' }), false);
 });
