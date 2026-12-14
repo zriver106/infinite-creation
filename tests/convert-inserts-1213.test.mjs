@@ -60,3 +60,9 @@ test('（短信）算画外台词，发信人本人音色念', () => {
   assert.equal(OL.isOffscreenLine('韩志成（短信）：同学那边订了多少礼盒？'), true);
   assert.equal(OL.isOffscreenPersonLine('韩志成（短信）：同学那边订了多少礼盒？'), true);
 });
+
+test('画面以「插入：」开头的镜带 insert 条件，读改编规则书 S3', async () => {
+  const RB = await import('../lib/core/rule-book.js');
+  assert.ok(RB.shotConditions({ visual: SMS, mode: '' }, {}).has('insert'));
+  assert.ok(!RB.shotConditions({ visual: '韩子骁上车' }, {}).has('insert'));
+});
