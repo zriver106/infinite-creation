@@ -29,7 +29,7 @@ test('点名镜：本任务开始后已换上新片的不再做', () => {
 test('按原参数续起、带续接次数；剩下的镜才点名', () => {
   const J = fakeJobs([{ id: 'a', type: 'review-fix', status: 'interrupted', projectId: 'p', startedAt: 1000, checkpoint: { chapter: '第8章', rule_only: true, export: false, shot_ids: ['s20', 's22'] } }]);
   const calls = [];
-  const out = resumeReviewFixes([J.get('a')], { start: (o) => { calls.push(o); return { job: { id: 'n1' } }; }, deps: { Jobs: J, Shots: S, ShotVideos: SV({ s20: { created_at: 2000 } }) } });
+  const out = resumeReviewFixes([J.get('a')], { start: (o) => { calls.push(o); return { job: { id: 'n1' } }; }, deps: { Jobs: J, Shots: S, ShotVideos: SV({ s20: { created_at: 2000 } }), staleOf: () => [] } });
   assert.equal(calls.length, 1);
   assert.deepEqual(calls[0].shotIds, ['s22']);
   assert.equal(calls[0].ruleOnly, true); assert.equal(calls[0].chapter, '第8章'); assert.deepEqual(calls[0].resume, { count: 1, from: 'a' });
@@ -39,7 +39,7 @@ test('按原参数续起、带续接次数；剩下的镜才点名', () => {
 test('点名的都做完了：不续，记完成', () => {
   const J = fakeJobs([{ id: 'a', type: 'review-fix', status: 'interrupted', projectId: 'p', startedAt: 1000, checkpoint: { chapter: '第3章', shot_ids: ['s4'] } }]);
   let n = 0;
-  resumeReviewFixes([J.get('a')], { start: () => { n++; return { job: { id: 'x' } }; }, deps: { Jobs: J, Shots: S, ShotVideos: SV({ s4: { created_at: 1200 } }) } });
+  resumeReviewFixes([J.get('a')], { start: () => { n++; return { job: { id: 'x' } }; }, deps: { Jobs: J, Shots: S, ShotVideos: SV({ s4: { created_at: 1200 } }), staleOf: () => [] } });
   assert.equal(n, 0); assert.equal(J.get('a').status, 'done');
 });
 
@@ -76,4 +76,11 @@ test('review-fix：写手没写成的镜记根因清单、摘要带原因（12-1
   const src = fs.readFileSync(new URL('../lib/agent/review-fix.js', import.meta.url), 'utf8');
   assert.match(src, /rootCauseQueue\(projectId, now, '写稿没写成，没出片/);
   assert.match(src, /没重写成，未出片' \+ \(why \? /);
+});
+
+test('点名的做完了、但本章还有承接过期的镜（重启时正在跟着重出）：续，点名这些镜（12-14 7-16）', () => {
+  const J = fakeJobs([{ id: 'a', type: 'review-fix', status: 'interrupted', projectId: 'p', startedAt: 1000, checkpoint: { chapter: '第7章', rule_only: true, shot_ids: ['s13'] } }]);
+  const calls = [];
+  resumeReviewFixes([J.get('a')], { start: (o) => { calls.push(o); return { job: { id: 'z' } }; }, deps: { Jobs: J, Shots: S, ShotVideos: SV({ s13: { created_at: 1200 } }), staleOf: (pid, ch) => (pid === 'p' && ch === '第7章' ? [{ shot: { id: 's16' } }] : []) } });
+  assert.equal(calls.length, 1); assert.deepEqual(calls[0].shotIds, ['s16']); assert.equal(calls[0].ruleOnly, true);
 });
