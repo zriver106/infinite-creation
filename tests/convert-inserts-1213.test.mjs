@@ -336,3 +336,29 @@ test('S-029 扩到道具：改写新加的手持道具要是原镜或本场已�
   assert.equal(PW.newPropsInVisual(oldT, '顾闻山手里握着手机，屏幕亮着。', names, [], ['手机']).length, 0);
   assert.equal(PW.newPropsInVisual(oldT, '顾闻山手里握着手机，屏幕亮着。', names, []).length, 1);
 });
+
+test('关过单的道具不再被自动建槽、绑回；改写写回它就退回（总导 12-13 14-27 关单后又被绑回）', async () => {
+  const G = await import('../lib/core/asset-gaps.js');
+  const PA = await import('../lib/core/prop-autoslot.js');
+  const p = core.Projects.create({ name: 'closed' });
+  const ch = core.Chapters.list(p.id)[0];
+  core.Chapters.update(ch.id, { script: '小孟拿着合同站在一旁。' });
+  const xm = core.Assets.create(p.id, { category: 'character', name: '小孟', description: '' });
+  core.Assets.update(xm.id, { image_path: 'x.png', status: 'done' });
+  G.mergeGapList(p.id, { items: [{ kind: 'prop', name: '小孟的合同', requirement: '道具' }] });
+  const made = G.createAssetSlots(p.id, {});
+  const aid = (made.doc.items || []).find((x) => x.name === '小孟的合同').asset_id;
+  core.Assets.update(aid, { status: 'archived', error: '关单（无现役镜引用）：测试' });
+  const s = core.Shots.create(p.id, { chapter: ch.title, idx: 1, visual: '小孟在一旁手里捏着合同。', character_ids: [xm.id] });
+  const r = PA.autoPropSlots(p.id, { chapter: ch.title });
+  assert.deepEqual(r.bound, []); assert.deepEqual(r.slots, []);
+  assert.ok(r.skipped.some((x) => x.why === '道具已关单'));
+  assert.ok(!(core.Shots.get(s.id).prop_ids || []).includes(aid));
+  // 缺图单那一行再建槽：不复用已关单的、也不另建
+  const again = G.createAssetSlots(p.id, {});
+  assert.ok(again.skipped.some((x) => x.name === '小孟的合同' && x.reason === '已关单'));
+  assert.equal(core.Assets.list(p.id).filter((a) => a.name === '小孟的合同').length, 1);
+  // S-029：原稿里有、但已关单的道具照样算新加
+  const np = PW.newPropsInVisual('小孟在一旁手里捏着合同。', '小孟在一旁手里捏着合同。', ['小孟'], [], [], ['小孟的合同']);
+  assert.equal(np.length, 1);
+});

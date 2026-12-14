@@ -231,7 +231,13 @@ function icApiLogTap(req, res, url) {
 }
 
 app.prepare().then(() => {
+  // 卡主线程排查（总导 12-13：wait-status 巡检超时对不上是哪个请求）：每秒量一次事件循环延迟，超过 3 秒记一条，带上当时在处理的请求
+  const inflight = new Map(); let reqSeq = 0;
+  { let last = Date.now(); const t = setInterval(() => { const now = Date.now(); const lag = now - last - 1000; last = now;
+    if (lag > 3000) logger.warn('主线程卡了 ' + Math.round(lag / 1000) + ' 秒', { inflight: [...inflight.values()].map((x) => x.m + ' ' + x.u + ' ' + Math.round((now - x.t) / 1000) + 's').slice(0, 12) });
+  }, 1000); if (t.unref) t.unref(); }
   const server = http.createServer((req, res) => {
+    { const k = ++reqSeq; inflight.set(k, { m: req.method, u: String(req.url || '').slice(0, 120), t: Date.now() }); res.on('close', () => inflight.delete(k)); }
     // 客户端自带的 x-ic-* 身份头一律丢弃：这些头只能由下面的认证结果写入。
     // 否则匿名请求只要带上 X-IC-User-Role: admin 就能冒充管理员
     //（实测能通过 /api/queue 拿到管理员才可见的 items，也能影响项目列表的归属过滤）。
