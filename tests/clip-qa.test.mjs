@@ -125,7 +125,7 @@ test('12-12 新验收项：认人、画面字、肤色、说话人；静止本�
   const shot = { id: 's1', idx: 3, chapter: '第13章', visual: '手机特写。【必见：「余额 4,736,218.50元」】', dialogue: '江澈：多少？\n许曼宁（心声）：别问了' };
   const spec = { faceImages: 2, faceNames: ['江澈', '许曼宁'], mustSee: m.mustSeeOfShot(shot), lines: m.dialogueLinesOfShot(shot), frameTimes: [0.3, 2.3] };
   assert.deepEqual(spec.mustSee, ['余额 4,736,218.50元']);
-  assert.deepEqual(m.qaKeysFor(spec), ['blocking', 'landmarks', 'crowd', 'duplicates', 'identity', 'text', 'skin', 'hazard', 'speaker', 'panel']);
+  assert.deepEqual(m.qaKeysFor(spec), ['blocking', 'landmarks', 'crowd', 'duplicates', 'identity', 'text', 'skin', 'hazard', 'speaker', 'lipsync', 'panel']);
   const p = m.qaPrompt(spec); assert.match(p, /江澈、许曼宁/); assert.match(p, /4,736,218\.50/); assert.match(p, /涂了一层色块/); assert.match(p, /许曼宁（心声）/);
   const spans = await m.freezeSpans('x.mp4', { run: async () => '[freezedetect] lavfi.freezedetect.freeze_start: 1.2\n[freezedetect] lavfi.freezedetect.freeze_duration: 7.5\n[freezedetect] lavfi.freezedetect.freeze_start: 9' });
   assert.deepEqual(spans, [{ start: 1.2, dur: 7.5 }, { start: 9, dur: null }]);

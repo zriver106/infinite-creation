@@ -293,3 +293,11 @@ test('同章忙：review-fix 排队等，不直接失败；两个都在等时先
   assert.equal(r.job.id, 'w'); assert.equal(n, 3); assert.equal(marks.at(-1), false);
   await assert.rejects(RF.submitWhenChapterFree(deps, {}, async () => { throw new Error('别的错'); }, 'x'), /别的错/);
 });
+
+test('心声嘴动单列一项：只有带心声／电话／画外的镜才查，说话人项不再管心声的嘴（总导 12-13）', async () => {
+  const QA = await import('../lib/agent/clip-qa.js');
+  assert.ok(QA.qaKeysFor({ lines: ['江澈（心声）：四百七十多万。'] }).includes('lipsync'));
+  assert.ok(QA.qaKeysFor({ lines: ['许曼宁（电话）：还没定。'] }).includes('lipsync'));
+  assert.ok(!QA.qaKeysFor({ lines: ['江澈（出声）：走吧。'] }).includes('lipsync'));
+  assert.ok(QA.QA_KEYS.includes('lipsync'));
+});
