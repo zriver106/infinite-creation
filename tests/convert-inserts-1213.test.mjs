@@ -362,3 +362,10 @@ test('关过单的道具不再被自动建槽、绑回；改写写回它就退�
   const np = PW.newPropsInVisual('小孟在一旁手里捏着合同。', '小孟在一旁手里捏着合同。', ['小孟'], [], [], ['小孟的合同']);
   assert.equal(np.length, 1);
 });
+
+test('S-029 不把写明不入画、只提名字的人算加人（12-13 空跑误判 4 条）', () => {
+  const chars = [{ id: 'z', name: '赵景程' }, { id: 'c', name: '程晓棠' }, { id: 'j', name: '江澈' }];
+  assert.deepEqual(PW.newPeopleInVisual('江澈坐着。', '赵景程和女友在驾驶门外更西侧，在画框左侧外，这一镜不入画。江澈坐着。', ['j'], chars), []);
+  assert.deepEqual(PW.newPeopleInVisual('江澈坐着。', '江澈看着和程晓棠的聊天框里那张位置卡。', ['j'], chars), []);
+  assert.deepEqual(PW.newPeopleInVisual('江澈坐着。', '程晓棠推门进来，站在江澈身后。', ['j'], chars), ['程晓棠']);
+});

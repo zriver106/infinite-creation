@@ -394,3 +394,23 @@ test('开关默认关：全屏插入镜不新增、认人不算硬项（12-13）
   assert.equal(RF.acceptQa({ verdict: 'fail', items: [{ key: 'identity', ok: false }], failed: ['identity'] }).ok, true, '开关关着：认人没过只提醒');
   assert.equal(RF.acceptQa({ verdict: 'fail', items: [{ key: 'hazard', ok: false }], failed: ['hazard'] }).ok, false);
 });
+
+test('无意见重写：现有画面过不了画面存稿检查的先重写画面，再写提示词；过了的只写提示词（总导 12-13）', async () => {
+  const core = await import('../lib/core/index.js');
+  const p = core.Projects.create({ name: '画面预检', auto_script: false });
+  core.Chapters.create(p.id, { title: '第14章', script: 'x' });
+  const bad = core.Shots.create(p.id, { chapter: '第14章', idx: 27, visual: '小孟在一旁手里捏着合同。', video_prompt: 'x' });
+  const ok = core.Shots.create(p.id, { chapter: '第14章', idx: 28, visual: '近景。', video_prompt: 'x' });
+  const calls = []; const written = new Set();
+  const deps = {
+    visualPrecheck: async (_p, shots) => new Map(shots.map((s) => [s.id, s.id === bad.id ? ['S-029 多了原镜和本场都没有的手持道具：小孟的合同'] : []])),
+    rewrittenIds: async () => [...written],
+    submitPromptWrite: async (o) => { calls.push([o.target || 'video_prompt', [...o.shotIds]]); for (const id of o.shotIds) { core.Shots.update(id, o.target === 'visual' ? { visual: '新画面' } : { video_prompt: '新稿' }); written.add(id); } return { job: { id: 'w' } }; },
+    startRegenerate: async () => ({ job: { id: 'r' } }), getJob: () => ({ status: 'done' }), wait: async () => {},
+    qaFile: () => path.join(tmp, 'none.json'), unavailable: async () => '', qa: async () => null, exportChapter: async () => ({}),
+  };
+  const { job } = RF.startReviewFix({ projectId: p.id, chapter: '第14章', ruleOnly: true, shotIds: [bad.id, ok.id], deps });
+  for (let i = 0; i < 300 && !['done', 'failed', 'cancelled'].includes(core.Jobs.get(job.id).status); i++) await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(calls[0], ['visual', [bad.id]]);
+  assert.equal(calls[1][0], 'video_prompt'); assert.deepEqual(calls[1][1].sort(), [bad.id, ok.id].sort());
+});
