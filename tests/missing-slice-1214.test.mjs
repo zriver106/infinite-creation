@@ -37,5 +37,21 @@ test('识别失败、对不上镜、只听到编出来的片尾语：照旧算�
 test('没听到的也记下复核听写（missing_slice），方便查为什么没解开', async () => {
   const r = await verifyMissingBySlices({ ...base, missing: [missing[1]] }, rows, async () => [{ start: 0.6, end: 2, text: '对 唐之下' }], lines);
   assert.equal(r.missing.length, 1);
-  assert.deepEqual(r.missing_slice, [{ idx: 3, text: '对，唐知夏。', asr: '对 唐之下', heard: false }]);
+  assert.deepEqual(r.missing_slice, [{ idx: 3, text: '对，唐知夏。', try: 0, asr: '对 唐之下', heard: false }]);
+});
+
+test('同音算一致：字对不上、拼音对上的算听到（via=pinyin）；拼音也对不上照样缺；拿不到拼音只按字比', async () => {
+  const PY = { 对: 'dui', 唐: 'tang', 知: 'zhi', 之: 'zhi', 夏: 'xia', 下: 'xia', 走: 'zou', 吧: 'ba' };
+  const toPinyin = async (texts) => texts.map((t) => [...t].map((c) => PY[c] || c));
+  const ok = await verifyMissingBySlices({ ...base, missing: [missing[1]] }, rows, async () => [{ start: 0.6, end: 2, text: '对 唐之下' }], lines, { toPinyin });
+  assert.equal(ok.missing.length, 0); assert.equal(ok.missing_heard.at(-1).via, 'pinyin');
+  const no = await verifyMissingBySlices({ ...base, missing: [missing[1]] }, rows, async () => [{ start: 0.6, end: 2, text: '走吧走吧' }], lines, { toPinyin });
+  assert.equal(no.missing.length, 1);
+  const off = await verifyMissingBySlices({ ...base, missing: [missing[1]] }, rows, async () => [{ start: 0.6, end: 2, text: '对 唐之下' }], lines, { toPinyin: async () => null });
+  assert.equal(off.missing.length, 1);
+});
+
+test('几种听法依次试：第一种没听到、第二种听到就算听到', async () => {
+  const r = await verifyMissingBySlices({ ...base, missing: [missing[1]] }, rows, [async () => [{ start: 0.6, end: 2, text: '请不吝点赞 订阅 转发' }], async () => [{ start: 0.6, end: 2, text: '对，唐知夏' }]], lines);
+  assert.equal(r.missing.length, 0); assert.deepEqual(r.missing_slice.map((x) => [x.try, x.heard]), [[0, false], [1, true]]);
 });
