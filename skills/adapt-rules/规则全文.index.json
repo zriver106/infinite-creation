@@ -1,12 +1,12 @@
 {
  "skill": "adapt-rules",
  "set": "改编（原著→剧本、分镜）",
- "version": "rules-91c66088ae",
+ "version": "rules-80a4a085fc",
  "file": "规则全文.md",
- "file_md5": "349771056523F4A0A384B58F4FFCE273",
+ "file_md5": "4A0C69BEDDA2B5B750466C85B86169AA",
  "total_lines": 757,
  "base_end_line": 639,
- "base_chars": 38975,
+ "base_chars": 38999,
  "base_budget_chars": 40000,
  "budget_chars": 110000,
  "budget_mode": "total",
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 995,
-   "checksum": "C7133338"
+   "checksum": "28F3FA81"
   },
   {
    "id": "A",
@@ -57,8 +57,8 @@
    "when": [
     "always"
    ],
-   "chars": 15066,
-   "checksum": "D21C2654"
+   "chars": 15090,
+   "checksum": "4F1E2851"
   },
   {
    "id": "C",
