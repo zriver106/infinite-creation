@@ -23,3 +23,10 @@ test('补听写清单：按给的章顺序、只取有台词的选用片、已�
   const r = audioPending('p-none', { chapters: ['第2章', '第1章'] }, { shots, selectedForShot: (id) => sel[id], lines: (s) => (s.dialogue ? [1] : []) });
   assert.deepEqual(r.map((x) => x.shot.id), ['a', 'b', 'd']);
 });
+
+test('补听写清单：multiFirst 两句以上台词的镜先跑，单句镜最后', () => {
+  const shots = [{ id: 'a', chapter: '第1章', idx: 1, dialogue: '甲：一' }, { id: 'b', chapter: '第1章', idx: 2, dialogue: '甲：一\n乙：二' }, { id: 'c', chapter: '第2章', idx: 1, dialogue: '甲：一\n乙：二' }];
+  const sel = { a: { id: 'va', video_path: 'x' }, b: { id: 'vb', video_path: 'x' }, c: { id: 'vc', video_path: 'x' } };
+  const r = audioPending('p-none', { chapters: ['第1章', '第2章'], multiFirst: true }, { shots, selectedForShot: (id) => sel[id], lines: (s) => s.dialogue.split('\n') });
+  assert.deepEqual(r.map((x) => x.shot.id), ['b', 'c', 'a']);
+});

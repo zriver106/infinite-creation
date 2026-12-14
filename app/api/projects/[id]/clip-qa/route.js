@@ -26,7 +26,7 @@ export async function POST(req, { params }) {
   const body = await req.json().catch(() => ({}));
   const shotIds = Array.isArray(body.shot_ids) ? body.shot_ids.map(String).slice(0, 200) : [];
   if (body.audio_only === true) {
-    const r = await startAudioBackfill({ projectId: id, cfg: loadConfig() }, { chapters: Array.isArray(body.chapters) ? body.chapters.map(String) : [], shotIds: Array.isArray(body.shot_ids) ? body.shot_ids.map(String) : [], again: body.again === true });
+    const r = await startAudioBackfill({ projectId: id, cfg: loadConfig() }, { chapters: Array.isArray(body.chapters) ? body.chapters.map(String) : [], shotIds: Array.isArray(body.shot_ids) ? body.shot_ids.map(String) : [], again: body.again === true, multiFirst: body.multi_first === true });
     return NextResponse.json(r, { status: r.error ? 409 : 200 });
   }
   const r = await recheckClipQa({ projectId: id, cfg: loadConfig(), report: () => {} }, String(body.chapter || ''), { ...(shotIds.length ? { shotIds, again: body.again === true } : {}), ...(body.notes === false ? { notes: false } : {}) });
