@@ -301,3 +301,13 @@ test('心声嘴动单列一项：只有带心声／电话／画外的镜才查�
   assert.ok(!QA.qaKeysFor({ lines: ['江澈（出声）：走吧。'] }).includes('lipsync'));
   assert.ok(QA.QA_KEYS.includes('lipsync'));
 });
+
+test('道具本体写着「屏幕内容另有 UI 母版」不算 UI 母版；合同、名片不再带这句（12-13 小孟的合同卡在派单）', async () => {
+  const W = await import('../lib/core/asset-image-work.js');
+  const PA = await import('../lib/core/prop-autoslot.js');
+  assert.equal(W.isUiRow({ name: '小孟的合同', requirement: '道具「小孟的合同」：一叠白色 A4 打印纸；屏幕内容另有 UI 母版，不画在这张里。' }), false);
+  assert.equal(W.isUiRow({ name: '江澈的手机·屏幕·余额·正视UI母版', requirement: '' }), true);
+  assert.equal(W.isUiRow({ name: '余额页', requirement: 'UI 母版：屏幕字：余额' }), true);
+  assert.doesNotMatch(PA.propRequirement({ name: '小孟的合同', noun: '合同', owner: '小孟' }), /UI 母版/);
+  assert.match(PA.propRequirement({ name: '江澈的手机', noun: '手机', owner: '江澈' }), /UI 母版/);
+});
