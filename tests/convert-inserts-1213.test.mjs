@@ -250,3 +250,10 @@ test('缺资产的出片失败直接停、走补图，不再抽下一条', () =>
   assert.equal(RF.isMissingAssets('缺图：资产「江澈」还没出图', {}), true);
   assert.equal(RF.isMissingAssets('ComfyUI 断开', { error: '' }), false);
 });
+
+test('转出来的镜 sub_shots 的【必见】不许写屏幕字：中文数字金额、「」字条也拦（12-13 14-9）', () => {
+  const v = '江澈坐在沙发上低头看手机，余额页亮着，字后期合成。';
+  assert.match(PW.convertVisualError(v, ['江澈'], '0-2s：江澈看手机｜近景｜【必见：余额 四百七十多万】｜江澈（心声）：四百七十多万。'), /必见/);
+  assert.match(PW.convertVisualError(v, ['江澈'], '0-2s：江澈看手机｜近景｜【必见：「已结清」】'), /必见/);
+  assert.equal(PW.convertVisualError(v, ['江澈'], '0-2s：江澈看手机｜近景｜【必见：江澈的侧脸和亮着的手机】｜江澈（心声）：四百七十多万。'), '');
+});
