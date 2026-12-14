@@ -22,7 +22,7 @@ const shots = [
 ];
 function env() {
   const J = fakeJobs(); let t = 1_000_000; const started = [];
-  const deps = { Jobs: J, shots, Shots: { get: (id) => shots.find((s) => s.id === id) }, now: () => t, window: () => null,
+  const deps = { Jobs: J, shots, Shots: { get: (id) => shots.find((s) => s.id === id) }, now: () => t, window: () => null, concurrency: 1,
     start: (a) => { started.push(a); return { job: J.create({ projectId: 'p', type: 'review-fix', checkpoint: { chapter: a.chapter, subject: a.chapter } }) }; } };
   return { J, deps, started, adv: (ms) => { t += ms; }, setStart: (f) => { deps.start = f; } };
 }
@@ -70,10 +70,14 @@ test('A1b 重启后没人接手：等 5 分钟再记「重启打断」，接着�
 });
 
 test('A2 起不来每分钟重试，不当成跑完；超过 10 分钟记「起不来」；本章有任务在跑就等', () => {
+  // 本章有单镜重出在跑：跳过它，先起下一章（12-14 并发）
+  { const { J, deps, started } = env();
+    addToBatch('p', [{ chapter: '第8章', idxs: [11] }, { chapter: '第12章', idxs: [17] }], { deps });
+    J.create({ projectId: 'p', type: 'regenerate', checkpoint: { subject: 's813' } });
+    assert.equal(tickBatch(batchOf(J), deps), 'started'); assert.deepEqual(started.map((a) => a.chapter), ['第12章']); }
   const { J, deps, adv, setStart } = env();
-  addToBatch('p', [{ chapter: '第8章', idxs: [11] }, { chapter: '第12章', idxs: [17] }], { deps });
+  addToBatch('p', [{ chapter: '第8章', idxs: [11] }], { deps });
   const b = batchOf(J);
-  // 本章有单镜重出在跑
   const other = J.create({ projectId: 'p', type: 'regenerate', checkpoint: { subject: 's813' } });
   assert.equal(tickBatch(b, deps), 'wait-busy');
   J.update(other.id, { status: 'done' });
@@ -83,6 +87,7 @@ test('A2 起不来每分钟重试，不当成跑完；超过 10 分钟记「起�
   adv(START_RETRY_MS - 1); assert.equal(tickBatch(b, deps), 'retry');
   adv(1); assert.equal(tickBatch(b, deps), 'start-failed');
   setStart((a) => ({ job: J.create({ projectId: 'p', type: 'review-fix', checkpoint: { chapter: a.chapter } }) }));
+  addToBatch('p', [{ chapter: '第12章', idxs: [17] }], { deps });
   assert.equal(tickBatch(b, deps), 'started');
   // BUSY（本章已有 review-fix）等，不算失败；NOTHING 记「没有要做的」
   const { J: J2, deps: d2, setStart: ss2 } = env();
@@ -158,4 +163,27 @@ test('接线：路由 batch / batch_stop / ?batch=1 / ?qa_fails=1，开机续跑
   assert.match(srv, /batchSnaps = snapshotBatches\(\)/); assert.match(srv, /resumeBatches\(batchSnaps\)/);
   assert.ok(srv.indexOf('snapshotBatches()') < srv.indexOf('startupCleanup('), '要在 startupCleanup 之前记');
   assert.match(fs.readFileSync(new URL('../lib/agent/job-runner.js', import.meta.url), 'utf8'), /j\.type !== 'review-batch' && \(j\.status === 'running'/);
+});
+
+test('并发：同时跑 2 章（默认），同一章不并发；本章有别的任务就跳过它先起下一章；设置 1–3', async () => {
+  const { J, deps, started } = env(); delete deps.concurrency; deps.loadConfig = () => ({});
+  addToBatch('p', [{ chapter: '第2章', idxs: [1] }, { chapter: '第8章', idxs: [11] }, { chapter: '第12章', idxs: [17] }], { deps });
+  const b = batchOf(J);
+  assert.equal(tickBatch(b, deps), 'started');
+  assert.deepEqual(started.map((a) => a.chapter), ['第2章', '第8章'], '默认 2 章一起起');
+  assert.equal(tickBatch(b, deps), 'wait-job', '满 2 章不再起');
+  // 第2章跑完：先落盘，下一拍起第8章
+  const it2 = J.get(b.id).checkpoint.items.find((x) => x.chapter === '第2章'); J.update(it2.job, { status: 'done', detail: 'ok' });
+  assert.equal(tickBatch(b, deps), 'item-done');
+  assert.equal(tickBatch(b, deps), 'started'); assert.equal(started.at(-1).chapter, '第12章');
+  // 同一章再加一条：那章还在跑，不并发
+  addToBatch('p', [{ chapter: '第8章', idxs: [13], export: false }], { deps });
+  const it12 = J.get(b.id).checkpoint.items.find((x) => x.chapter === '第12章'); J.update(it12.job, { status: 'done' });
+  tickBatch(b, deps); tickBatch(b, deps);
+  assert.equal(started.filter((a) => a.chapter === '第8章').length, 1, '第8章还在跑，同章第二条不起');
+  const { batchConcurrency } = await import('../lib/agent/review-batch.js');
+  assert.equal(batchConcurrency({ loadConfig: () => ({}) }), 2);
+  assert.equal(batchConcurrency({ loadConfig: () => ({ review_batch_concurrency: 3 }) }), 3);
+  assert.equal(batchConcurrency({ loadConfig: () => ({ review_batch_concurrency: 9 }) }), 3);
+  assert.equal(batchConcurrency({ loadConfig: () => ({ review_batch_concurrency: 0 }) }), 2);
 });

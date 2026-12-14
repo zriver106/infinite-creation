@@ -64,3 +64,13 @@ test('EP14：交付被拦不许写「已导出」', () => {
   assert.match(exportResultText({ window: true }), /排队/);
   assert.match(exportResultText({ interp: 'queued' }), /插完再交付/);
 });
+
+test('10-17：承接帧里说的台词导出会剪掉，单镜听写按剪完的样子核', async () => {
+  const { audioItem } = await import('../lib/agent/clip-qa.js');
+  const shot = { id: 'x', idx: 17, dialogue: '夏宁：我得问他。\n罗倩：你刚开一单，后面还要不要跟大家配合了？', video_prompt: '' };
+  const segs = [{ start: 0, end: 0.8, text: '我得问他' }, { start: 0.8, end: 4.6, text: '你刚开一单' }, { start: 4.6, end: 7, text: '后面还要不要跟大家配合了' }];
+  const ok = await audioItem('x.mp4', shot, [], { asr: async () => segs, duration: 10 });
+  assert.equal(ok.ok, true, '没承接：过');
+  const cut = await audioItem('x.mp4', shot, [], { asr: async () => segs, duration: 10, leadSec: 22 / 24 });
+  assert.equal(cut.ok, false); assert.match(cut.note, /听不到的台词 1 句.*承接帧，导出会剪掉/);
+});
