@@ -257,3 +257,19 @@ test('转出来的镜 sub_shots 的【必见】不许写屏幕字：中文数字
   assert.match(PW.convertVisualError(v, ['江澈'], '0-2s：江澈看手机｜近景｜【必见：「已结清」】'), /必见/);
   assert.equal(PW.convertVisualError(v, ['江澈'], '0-2s：江澈看手机｜近景｜【必见：江澈的侧脸和亮着的手机】｜江澈（心声）：四百七十多万。'), '');
 });
+
+test('金额转镜念白只有心声就退回，系统声或出声放行（S-030 第 4 条，总导 12-13 14-9）', () => {
+  assert.match(PW.moneyVoiceError('money', ['江澈（心声）：四百七十多万。']), /心声/);
+  assert.equal(PW.moneyVoiceError('money', ['系统：余额四百七十多万。']), '');
+  assert.equal(PW.moneyVoiceError('money', ['江澈：四百七十多万。']), '');
+  assert.equal(PW.moneyVoiceError('message', ['江澈（心声）：还没定。']), '');
+});
+
+test('不带人数的背景人群也要整群定色；「空工位」不把整句当没人（12-13 4-23 群演撞韩志成浅蓝衬衫）', () => {
+  const t = '__MINIMAX_H3_REF_1__ is Han Zhicheng, a middle-aged man: light blue long-sleeved shirt. Behind him, softly blurred, Jiang Che\'s own empty workstation: the chair pushed in; the other lunch-break colleagues sit further away, out of focus.';
+  assert.equal(PW.crowdPaletteProblems(t)[0].kind, 'no_palette');
+  assert.equal(PW.unlockedCrowdSentences(t).length, 1);
+  assert.deepEqual(PW.crowdPaletteProblems('Jiang Che sits in the driver\'s seat; the other seats hold no people.'), []);
+  assert.deepEqual(PW.crowdPaletteProblems('People are solid: nobody passes through the tables or other people.'), []);
+  assert.deepEqual(PW.crowdPaletteProblems('About fifty other guests sit around, all in warm earth tones and soft colours.'), []);
+});
