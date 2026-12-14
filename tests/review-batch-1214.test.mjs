@@ -207,3 +207,17 @@ test('改排队：移出某章、调先后，只动排队中的；移出的不�
   assert.match(J.get(b.id).detail, /移出 1 章/);
   assert.equal(started.length, 2, '移出的第8章没起');
 });
+
+test('点过停止的队列再加：停之前排着的记停掉，新加的照常起', async () => {
+  const { stopBatch } = await import('../lib/agent/review-batch.js');
+  const { J, deps, started } = env();
+  addToBatch('p', [{ chapter: '第2章', idxs: [1] }, { chapter: '第8章', idxs: [11] }], { deps });
+  const b = batchOf(J); tickBatch(b, deps);
+  stopBatch('p', deps);
+  addToBatch('p', [{ chapter: '第12章', idxs: [17] }], { deps });
+  const items = J.get(b.id).checkpoint.items;
+  assert.equal(items.find((x) => x.chapter === '第8章').state, 'stopped');
+  assert.equal(J.get(b.id).checkpoint.stop, false);
+  J.update(items[0].job, { status: 'done' }); tickBatch(b, deps); tickBatch(b, deps);
+  assert.deepEqual(started.map((a) => a.chapter), ['第2章', '第12章']);
+});

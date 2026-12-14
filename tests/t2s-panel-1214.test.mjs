@@ -44,3 +44,12 @@ test('画面预检：有光幕要叠字却没有【】/念/系统台词就判不
   const src = fs.readFileSync(new URL('../lib/agent/prompt-write-mcp.js', import.meta.url), 'utf8');
   assert.match(src, /if \(panelTextMissing\(shot\)\) out\.push\('S-013/);
 });
+
+test('S-013 取字和叠光幕同一口径：别的时刻里的【必见】不算光幕字（8-15）', async () => {
+  const { panelTextMissing } = await import('../lib/core/panel-overlay.js');
+  const shot = { visual: '金砖砸出小坑。他身侧半空的光幕一闪，换了一页，他抬头看过去。', dialogue: '江澈：……行，这坑我修得起。', duration: 10,
+    sub_shots: '0-2s：金砖砸在地砖上。｜特写｜【必见：金砖砸出的瓷砖小坑】特写\n2-8s：他蹲下看坑。｜近景\n8-10s：他身侧半空的光幕一闪，换了一页，他抬头看过去。｜中景' };
+  assert.equal(panelTextMissing(shot), true);
+  const ok = { ...shot, sub_shots: shot.sub_shots.replace('换了一页，他抬头看过去。｜中景', '换了一页【当前累计交易次数：四次】，他抬头看过去。｜中景') };
+  assert.equal(panelTextMissing(ok), false);
+});
