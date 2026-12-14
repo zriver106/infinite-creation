@@ -111,6 +111,8 @@ if (process.env.IC_DISABLE_RESTART_RECOVERY !== '1') {
   }
 }
 windowJobs = windowJobs.filter(notRfChild); queuedJobs = queuedJobs.filter(notRfChild);
+// 重出收尾「等某任务再核导出」的等待单（12-14 B）：开机接着看
+import('./lib/agent/export-ready.js').then((m) => { if (m.readWaits().length) m.ensureWaitWatcher(); }).catch((e) => logger.error('导出等待单启动出错', { error: e && e.message }));
 // 批量重出队列（12-14）：上次在跑的接回来，正在跑的那章由上面的 review-fix 续接接手、队列跟着续接链走
 if (batchSnaps.length) { try { resumeBatches(batchSnaps); } catch (e) { logger.error('开机续跑批量重出出错', { error: e && e.message }); } }
 // 听写回填跨重启续跑（12-14）：上次没跑完的接着跑（CPU，不占 GPU）
