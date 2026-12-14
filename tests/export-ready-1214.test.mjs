@@ -22,8 +22,9 @@ test('B1 四个挡项逐条单独不满足：各自写出是哪条、哪几镜',
   r = exportBlockers('p', '第3章', base({ conversions: new Map([['b', 900]]) }));
   assert.equal(r[0].kind, 'old_clip'); assert.match(r[0].text, /镜 2/);
   // ③ 承接过期（跨章的不算）
-  r = exportBlockers('p', '第3章', base({ staleLeadIns: () => [{ shot: { idx: 3 } }, { shot: { idx: 1 }, cross: true }] }));
-  assert.equal(r[0].kind, 'stale_lead_in'); assert.deepEqual(r[0].idxs, [3]);
+  r = exportBlockers('p', '第3章', base({ isCont: (x) => x.idx !== 2, staleLeadIns: () => [{ shot: { idx: 3 } }, { shot: { idx: 2 } }, { shot: { idx: 1 }, cross: true }] }));
+  assert.equal(r.length, 1); assert.equal(r[0].kind, 'stale_lead_in'); assert.deepEqual(r[0].idxs, [3], '硬切镜 2 不挡，跨章不算');
+  assert.equal(exportBlockers('p', '第3章', base({ isCont: () => false, staleLeadIns: () => [{ shot: { idx: 3 } }] })).length, 0, '全是硬切：不挡');
   // 都满足
   assert.deepEqual(exportBlockers('p', '第3章', base()), []);
 });
