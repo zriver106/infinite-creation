@@ -1,10 +1,10 @@
 {
  "skill": "adapt-rules",
  "set": "改编（原著→剧本、分镜）",
- "version": "rules-80a4a085fc",
+ "version": "rules-e22aa300f1",
  "file": "规则全文.md",
- "file_md5": "4A0C69BEDDA2B5B750466C85B86169AA",
- "total_lines": 757,
+ "file_md5": "B52BC8B850A7494CD5A8241BC110820B",
+ "total_lines": 758,
  "base_end_line": 639,
  "base_chars": 38999,
  "base_budget_chars": 40000,
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 995,
-   "checksum": "28F3FA81"
+   "checksum": "520766B0"
   },
   {
    "id": "A",
@@ -113,12 +113,12 @@
    "title": "S3 插入镜转人物镜（「插入：」镜读）",
    "tier": "volume",
    "start": 741,
-   "end": 757,
+   "end": 758,
    "when": [
     "insert"
    ],
-   "chars": 1641,
-   "checksum": "512F9D2B"
+   "chars": 1728,
+   "checksum": "5F809059"
   }
  ]
 }
