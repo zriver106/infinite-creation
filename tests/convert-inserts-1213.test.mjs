@@ -369,3 +369,10 @@ test('S-029 不把写明不入画、只提名字的人算加人（12-13 空跑�
   assert.deepEqual(PW.newPeopleInVisual('江澈坐着。', '江澈看着和程晓棠的聊天框里那张位置卡。', ['j'], chars), []);
   assert.deepEqual(PW.newPeopleInVisual('江澈坐着。', '程晓棠推门进来，站在江澈身后。', ['j'], chars), ['程晓棠']);
 });
+
+test('D-001：提示词写光幕的退回，否定句不算（总导 12-13 12-21）', () => {
+  assert.deepEqual(PW.panelWords('__MINIMAX_H3_REF_3__ is the layout reference of the system\'s floating screen, added in post.'), ["system's floating screen"]);
+  assert.ok(PW.panelWords('a translucent cyan-blue holographic panel with a thin gold border floats beside him.').length);
+  assert.deepEqual(PW.panelWords('No system panel is anywhere in the frame. He looks up; the upper part of the frame stays open background.'), []);
+  assert.deepEqual(PW.panelWords('eyes down on the glowing screen of his phone.'), []);
+});
