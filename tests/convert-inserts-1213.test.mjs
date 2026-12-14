@@ -311,3 +311,12 @@ test('道具本体写着「屏幕内容另有 UI 母版」不算 UI 母版；合
   assert.doesNotMatch(PA.propRequirement({ name: '小孟的合同', noun: '合同', owner: '小孟' }), /UI 母版/);
   assert.match(PA.propRequirement({ name: '江澈的手机', noun: '手机', owner: '江澈' }), /UI 母版/);
 });
+
+test('启动时接上出图循环：在跑的项目都起循环，循环表挂 globalThis（总导 12-13 重启后不派单）', async () => {
+  const AI = await import('../lib/agent/asset-image.js');
+  assert.equal(typeof AI.ensureAllLoops, 'function');
+  assert.equal(AI.ensureAllLoops(() => []), 0);
+  assert.ok(globalThis.__icAssetImageLoops instanceof Map);
+  const src = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  assert.match(src, /ensureAllLoops\(\)/); assert.match(src, /ensureWaitResume\(\)/);
+});

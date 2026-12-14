@@ -76,6 +76,9 @@ const launchState = recordLaunch();
 logger.info('启动记录：首次启动 ' + launchState.firstLaunchAt + '，累计第 ' + launchState.launchCount + ' 次启动');
 // RunningHub 渲染公平队列：进程内调度器（本地 ComfyUI 模式不启用，见 scheduler.queueEnabled）
 startScheduler();
+// 出图循环、等图续出：启动时自己接上，不等有人打开工作台或章节列表（总导 12-13：夜里重启后出图停了半小时）
+import('./lib/agent/asset-image.js').then((m) => { const n = m.ensureAllLoops(); logger.info('启动：接上出图循环 ' + n + ' 个项目'); }).catch((e) => logger.error('启动接出图循环失败', { error: e && e.message }));
+import('./lib/agent/wait-resume.js').then((m) => m.ensureWaitResume()).catch((e) => logger.error('启动接等图续出失败', { error: e && e.message }));
 // 清理已被改名/删除的「内置」工作流记录：upsert 按 name 匹配，内置工作流改名后会留下孤儿行
 //（下拉出现重复选项）。仅清理 builtin 记录（spec.builtin !== false），自定义工作流（builtin=false）跨重启保留。
 const validWorkflowNames = new Set(DEFAULT_SPECS.map((s) => s.name));
