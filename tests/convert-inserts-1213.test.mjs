@@ -127,3 +127,20 @@ test('转出来的 sub_shots 不留屏幕数字和【必见】字条（12-13 14-
   assert.match(e(V, ['江澈'], '0-2s：江澈身后略高处推近手机｜【必见：余额 4,7xx,xxx.xx元（四百七十多万）】'), /必见/);
   assert.equal(e(V, ['江澈'], '0-2s：江澈身后略高处推近手机，屏幕字后期合成。｜2-3s：近景，他眉头一动。'), '');
 });
+
+test('只绑了系统的面板镜也补人；S-029 按人名比，变体资产不算加人；数字念白不限金额时间（12-13 24-28、26-20、26-6 存稿一直被退）', () => {
+  const p = core.Projects.create({ name: 'conv-sys' });
+  const ch = core.Chapters.list(p.id)[0];
+  const jc = core.Assets.create(p.id, { category: 'character', name: '江澈' });
+  const jc2 = core.Assets.create(p.id, { category: 'character', name: '江澈·第一天装' });
+  const sys = core.Assets.create(p.id, { category: 'character', name: '系统' });
+  const sa = core.Assets.create(p.id, { category: 'scene', name: '客房' });
+  const mk = (idx, o) => core.Shots.create(p.id, { chapter: ch.title, idx, duration: 2, scene_name: '客房·夜', scene_ids: [sa.id], ...o });
+  mk(1, { visual: '江澈坐在书桌前', character_ids: [jc.id] });
+  const s2 = mk(2, { visual: '插入：【当前累计交易次数：13】。光幕', character_ids: [sys.id], mode: 'ui_insert' });
+  const r = core.withWriteContext('t', () => IC.applyConvertInserts(p.id, ch.title, IC.planConvertInserts(core.Shots.list(p.id), {})));
+  assert.deepEqual(r.unresolved, []);
+  assert.deepEqual(core.Shots.get(s2.id).character_ids.sort(), [sys.id, jc.id].sort());
+  assert.deepEqual(PW.newPeopleInVisual('插入：光幕', '江澈坐在书桌前看光幕', [jc2.id], [jc, jc2, sys]), []);
+  assert.deepEqual(PW.newPeopleInVisual('插入：光幕', '许曼宁走进来', [jc.id], [jc, core.Assets.create(p.id, { category: 'character', name: '许曼宁' })]), ['许曼宁']);
+});
