@@ -177,3 +177,10 @@ test('review-fix 被取消：等子任务时一起停掉子任务（12-13 取消
   assert.match(src, /deps\.stopChild\(id\)/);
   assert.match(src, /const stopFlag = isAborted\(job\.id\)/);
 });
+
+test('承接连带在哪儿停：硬切的不重出，已对着上一镜现选片出过两条的不再出（总导 12-13 第6章一镜带出五镜）', () => {
+  const head = { id: 'a', cut_in: JSON.stringify({ state: 'head' }) }, none = { id: 'b', cut_in: JSON.stringify({ state: 'none' }) }, tried = { id: 'c', cut_in: JSON.stringify({ state: 'head' }) };
+  const deps = { getVideo: () => ({ created_at: 100 }), listVideos: (sid) => (sid === 'c' ? [{ created_at: 50 }, { created_at: 200 }, { created_at: 300 }] : [{ created_at: 50 }, { created_at: 150 }]) };
+  const out = RF.staleToRerender([{ shot: head, current: 'v' }, { shot: none, current: 'v' }, { shot: tried, current: 'v' }, { shot: head, current: 'v', cross: true }], deps);
+  assert.deepEqual(out.map((x) => x.shot.id), ['a']);
+});
