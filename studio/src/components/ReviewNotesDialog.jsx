@@ -1,6 +1,7 @@
 // 审片意见（12-12）：本章审片看到的「镜号＋现象」——看、加、关；一键「按审片意见重出」（IC 按现行规则书重写 → 出片 → 验收 → 选用 → 可选导出）。
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshCw, Wand2 } from 'lucide-react';
+import { ListPlus, RefreshCw, Wand2 } from 'lucide-react';
+import { addToBatchQueue, batchAddText } from './BatchFixDialog.jsx';
 import { api } from '../lib/api.js';
 import { Badge, Button, Checkbox, Field, Input, Textarea } from './ui.jsx';
 import { Modal } from './overlays.jsx';
@@ -17,6 +18,7 @@ export default function ReviewNotesDialog({ projectId, chapter, onClose }) {
   const [text, setText] = useState('');
   const [md, setMd] = useState('');
   const [ruleIdx, setRuleIdx] = useState('');
+  const [pick, setPick] = useState({});
   const base = '/api/projects/' + projectId + '/review-notes';
   const load = useCallback(async () => {
     try { setData(await api.get(base + '?chapter=' + encodeURIComponent(chapter.title))); } catch (e) { toast.error(e.message); }
@@ -33,7 +35,7 @@ export default function ReviewNotesDialog({ projectId, chapter, onClose }) {
     <Modal open onOpenChange={(o) => !o && onClose()} size="lg" title={'审片意见 · ' + chapter.title}
       description="审片看到的现象进 IC 存档；「按审片意见重出」：IC 按现行规则书重写这些镜（只给现象，不给修法）→ 出片（旧片保留）→ 成片验收（含这些现象还在不在）→ 过了自动选用，承接的下一镜跟着重出。"
       footer={<>
-        <Checkbox checked={exp} onChange={setExp} label="都解决了就导出（覆盖交付）" />
+        <Checkbox className="shrink-0 whitespace-nowrap" checked={exp} onChange={setExp} label="都解决了就导出（覆盖交付）" />
         <Button variant="ghost" size="md" onClick={load}><RefreshCw size={13} /></Button>
         <Button variant="primary" size="md" disabled={(!pending.length && !(chapter.leadInStale && chapter.leadInStale.length)) || !!run || !!busy} loading={busy === 'fix'} onClick={() => post('fix', { action: 'fix', chapter: chapter.title, export: exp }, (r) => '已起「按审片意见重出」：' + r.notes + ' 条')}>
           <Wand2 size={13} /> 按审片意见重出（{pending.length} 条）
@@ -41,12 +43,17 @@ export default function ReviewNotesDialog({ projectId, chapter, onClose }) {
         <Button variant="secondary" size="md" title="不带意见，只按现行规则书重写提示词再出片；意见只给验收核对毛病还在不在。填了下面的镜号就只做这些镜，不填就做所有待处理意见的镜" disabled={(!pending.length && !ruleIdx.trim()) || !!run || !!busy} loading={busy === 'rule'} onClick={() => post('rule', { action: 'fix', chapter: chapter.title, rule_only: true, export: exp, ...(ruleIdx.trim() ? { idxs: ruleIdx.trim() } : {}) }, (r) => '已起「按现行规则重写并出片」' + (ruleIdx.trim() ? '：镜 ' + ruleIdx.trim() : '：' + r.notes + ' 条意见的镜'))}>
           <Wand2 size={13} /> 按现行规则重写并出片
         </Button>
+        <Button variant="secondary" size="md" data-add-batch title="加进多章批量重出队列：按章串行、重启续接；勾了意见就只做这些镜，没勾就按上面填的镜号，都没有就做本章所有待处理意见的镜" disabled={(!pending.length && !Object.values(pick).some(Boolean) && !ruleIdx.trim()) || !!busy} loading={busy === 'batch'}
+          onClick={async () => { setBusy('batch'); try { const ids = [...new Set(notes.filter((n) => pick[n.id]).map((n) => n.shot_id).filter(Boolean))]; const typed = ruleIdx.split(/[,，、\s]+/).map(Number).filter((x) => x > 0); const r = await addToBatchQueue(projectId, [{ chapter: chapter.title, ...(ids.length ? { shot_ids: ids } : typed.length ? { idxs: typed } : {}) }], { exportAfter: exp, source: '审片意见页' }); toast.info(batchAddText(r)); setPick({}); } catch (e) { toast.error(e.message); } finally { setBusy(''); } }}>
+          <ListPlus size={13} /> 加进批量队列{Object.values(pick).some(Boolean) ? '（勾选 ' + Object.values(pick).filter(Boolean).length + ' 条）' : ''}
+        </Button>
       </>}>
       <div className="flex flex-col gap-3 text-[12px]">
         {run ? <div className="rounded border border-[var(--line)] p-2 text-[var(--fg-2)]">进行中：{run.phase} {run.detail}</div> : null}
         <div className="max-h-[360px] overflow-auto rounded border border-[var(--line)]">
           {notes.length ? notes.map((n) => (
             <div key={n.id} className="flex gap-2 border-t border-[var(--line)] p-2 first:border-t-0">
+              <div className="shrink-0 pt-0.5"><Checkbox checked={!!pick[n.id]} onChange={(v) => setPick((p) => ({ ...p, [n.id]: v }))} /></div>
               <div className="w-12 shrink-0 text-[var(--fg-3)]">镜 {n.idx}{n.level ? <div><Badge tone={n.level === 'A' || n.source === 'clip-qa' ? 'danger' : 'warning'}>{n.source === 'clip-qa' ? '验收' : n.level}</Badge></div> : null}</div>
               <div className="min-w-0 flex-1">
                 <div className="break-words text-[var(--fg)]">{n.text}</div>

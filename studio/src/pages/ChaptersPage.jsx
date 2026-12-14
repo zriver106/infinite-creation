@@ -11,6 +11,7 @@ import ChapterOps from '../components/ChapterOps.jsx';
 import { dupLines } from '../lib/duplicates.js';
 import ScriptDialog from '../components/ScriptDialog.jsx';
 import ReviewNotesDialog from '../components/ReviewNotesDialog.jsx';
+import BatchFixDialog from '../components/BatchFixDialog.jsx';
 import { useToast } from '../components/toast.jsx';
 
 const GEN_LABEL = { empty: '无分镜', pending: '待生成', running: '生成中', done: '完成', failed: '失败' };
@@ -42,6 +43,7 @@ export default function ChaptersPage({ projectId, chapters, onRefresh, running, 
   const [operating, setOperating] = useState(null);
   const [scripting, setScripting] = useState(null);
   const [reviewing, setReviewing] = useState(null);
+  const [batchOpen, setBatchOpen] = useState(false);
   // 每章没解决的审片意见数（含成片验收自动记的，12-12）：章节行按钮上标红
   const [openNotes, setOpenNotes] = useState({});
   const loadOpenNotes = useCallback(() => {
@@ -331,6 +333,9 @@ export default function ChaptersPage({ projectId, chapters, onRefresh, running, 
               ) : null}
               {canGenerate && features.buttons?.generate !== false ? (
                 <>
+                  <Button variant="secondary" size="md" data-batch-open title="多章批量重出：勾验收不过的镜或填章和镜号，按章串行重写出片，上线重启后接着跑" disabled={!chapters.length} onClick={() => setBatchOpen(true)}>
+                    <MessageSquareWarning size={13} /> 批量重出
+                  </Button>
                   <Button variant="secondary" size="md" disabled={!chapters.length || allChaptersRunning} onClick={() => submitRun(null)}>
                     <Play size={13} /> 生成全部章节
                   </Button>
@@ -685,6 +690,7 @@ export default function ChaptersPage({ projectId, chapters, onRefresh, running, 
           onClose={() => setScripting(null)}
         />
       ) : null}
+      {batchOpen ? <BatchFixDialog projectId={projectId} onClose={() => { setBatchOpen(false); loadOpenNotes(); }} /> : null}
       {reviewing ? <ReviewNotesDialog key={reviewing.id} projectId={projectId} chapter={reviewing} onClose={() => { setReviewing(null); loadOpenNotes(); }} /> : null}
     </div>
   );

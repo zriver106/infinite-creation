@@ -13,6 +13,7 @@ import { startRestartRecovery, settleOrphanQueuedJobs, planAdoptionAtBoot, commi
 import { takeWindowJobs, takeQueuedJobs, resubmitWindowJobs } from './lib/agent/window-resubmit.js';
 import { rebootResumeOn, snapshotInterrupted, resumeAfterReboot } from './lib/agent/reboot-resume.js';
 import { snapshotReviewFix, isChildOf, resumeReviewFixes } from './lib/agent/review-fix-resume.js';
+import { snapshotBatches, resumeBatches } from './lib/agent/review-batch.js';
 import { runBrokenLinkStaleBackfill } from './lib/agent/stale-backfill.js';
 import { startChapterGuardian } from './lib/agent/chapter-guardian.js';
 import { startScheduler } from './lib/core/scheduler.js';
@@ -47,6 +48,8 @@ let interrupted = [];
 if (rebootResume) { try { interrupted = snapshotInterrupted(); } catch (e) { logger.error('重启续接：记录中断任务失败', { error: e && e.message }); } }
 // 在跑的按意见重出（review-fix）也续（总导 12-14）：它派生的子出片不按原参数重排，由续起的 review-fix 自己出
 let rfSnaps = [];
+let batchSnaps = [];
+if (rebootResume) { try { batchSnaps = snapshotBatches(); } catch (e) { logger.error('重启续接：记录批量重出失败', { error: e && e.message }); } }
 if (rebootResume) { try { rfSnaps = snapshotReviewFix(); } catch (e) { logger.error('重启续接：记录 review-fix 失败', { error: e && e.message }); } }
 const rfIds = new Set(rfSnaps.map((j) => String(j.id)));
 const notRfChild = (j) => !isChildOf(j, rfIds);
@@ -108,6 +111,8 @@ if (process.env.IC_DISABLE_RESTART_RECOVERY !== '1') {
   }
 }
 windowJobs = windowJobs.filter(notRfChild); queuedJobs = queuedJobs.filter(notRfChild);
+// 批量重出队列（12-14）：上次在跑的接回来，正在跑的那章由上面的 review-fix 续接接手、队列跟着续接链走
+if (batchSnaps.length) { try { resumeBatches(batchSnaps); } catch (e) { logger.error('开机续跑批量重出出错', { error: e && e.message }); } }
 // 听写回填跨重启续跑（12-14）：上次没跑完的接着跑（CPU，不占 GPU）
 import('./lib/agent/clip-qa.js').then(async (m) => { const { Projects } = await import('./lib/core/index.js'); return m.resumeAudioBackfills(Projects.list().map((p) => p.id)); }).catch((e) => logger.error('开机续跑听写回填出错', { error: e && e.message }));
 if (rfSnaps.length) {

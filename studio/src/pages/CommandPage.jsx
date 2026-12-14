@@ -868,6 +868,20 @@ function Issues() {
   const [edit, setEdit] = useState(null);
   const [add, setAdd] = useState({ episode: '', text: '', status: 'todo' });
   const [msg, setMsg] = useState(null);
+  // 勾问题加进批量重出（12-14）：按关联镜号，按集＝章分组，进 IC 当前项目的批量重出队列（按章串行、重启续接）
+  const proj = useOverviewProject();
+  const [pick, setPick] = useState({});
+  const pickedItems = (data?.episodes || []).flatMap((e) => e.items.filter((it) => pick[it.key] && it.links?.shots?.length).map((it) => ({ ep: e.no, it })));
+  const pickedShots = new Set(pickedItems.flatMap(({ ep, it }) => it.links.shots.map((s) => ep + '-' + s.idx))).size;
+  const addBatch = async () => {
+    const by = new Map();
+    for (const { ep, it } of pickedItems) { const k = '第' + ep + '章'; if (!by.has(k)) by.set(k, new Set()); for (const s of it.links.shots) by.get(k).add(s.idx); }
+    setMsg(null);
+    const r = await fetch('/api/projects/' + proj.id + '/review-notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'batch', rule_only: true, export: true, source: '问题表', items: [...by.entries()].map(([chapter, s]) => ({ chapter, idxs: [...s] })) }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) setMsg({ tone: 'red', text: '没加上：' + (j.error || 'HTTP ' + r.status) });
+    else { setMsg({ tone: 'green', text: '已加进批量重出（' + (proj.cur?.name || proj.id.slice(0, 8)) + '）：新排 ' + (j.added || 0) + ' 章' + (j.merged ? '，并进已排的 ' + j.merged + ' 章' : '') + (j.duplicate ? '，' + j.duplicate + ' 章的镜已在队列' : '') + '。进度看「章节管理 → 批量重出」' }); setPick({}); }
+  };
   const human = operator === 'Andy' || operator === '总导';
   const post = async (url, body) => {
     setMsg(null);
@@ -888,6 +902,13 @@ function Issues() {
         <label className="flex items-center gap-1 text-[11px] text-[var(--fg-3)]"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />显示已全部修完的集</label>
         <Refresh onClick={() => { reload(); log.reload(); }} loading={loading} />
       </div>
+      {pickedItems.length ? (
+        <div className="panel flex flex-wrap items-center gap-2 p-2 text-xs" data-issue-batch>
+          <span>已勾 {pickedItems.length} 条问题，关联 {pickedShots} 镜</span>
+          <button type="button" disabled={!proj.id} className="rounded border border-[var(--accent)] px-2 text-[var(--accent)] disabled:opacity-40" onClick={addBatch}>加进批量重出（{proj.cur?.name || '未选项目'}，按现行规则重写，都过了就导出）</button>
+          <button type="button" className="rounded border border-[var(--line)] px-2" onClick={() => setPick({})}>清空</button>
+        </div>
+      ) : null}
       {msg ? <div className="panel p-2 text-xs" style={{ color: msg.tone === 'red' ? '#dc2626' : '#16a34a' }} data-msg>{msg.text}</div> : null}
       <Err e={error} />
       {data?.suggestions?.length ? (
@@ -914,6 +935,7 @@ function Issues() {
                   <tr><td colSpan={3} className="pb-3">
                     {e.items.map((it) => (
                       <div key={it.key} className="mb-1 flex flex-wrap items-center gap-2 text-[11px]" data-item={it.key}>
+                        {it.status !== 'done' ? <input type="checkbox" data-issue-pick={it.key} disabled={!it.links?.shots?.length} title={it.links?.shots?.length ? '勾上加进批量重出（关联镜 ' + it.links.shots.map((s) => s.idx).join('、') + '）' : '没有关联镜号，先点「关联镜号」'} checked={!!pick[it.key]} onChange={(ev) => setPick((p) => ({ ...p, [it.key]: ev.target.checked }))} /> : null}
                         <select value={it.status} onChange={(ev) => op({ op: 'status', start: it.start, orig: it.orig, status: ev.target.value }, { episode: e.no, itemText: it.text, from: STATUS_TXT[it.status] })} className="rounded border border-[var(--line)] bg-transparent">
                           <option value="todo">待修改</option><option value="doing">修改中</option><option value="done">完成</option>
                         </select>

@@ -44,7 +44,7 @@ export function Modal({ open, onOpenChange, title, description, footer, children
             </header>
           ) : null}
           <div className={clsx('min-h-0 flex-1 overflow-y-auto px-5 py-4', bodyClassName)}>{children}</div>
-          {footer ? <footer className="flex items-center justify-end gap-2 border-t border-[var(--line)] bg-black/15 px-5 py-3.5">{footer}</footer> : null}
+          {footer ? <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--line)] bg-black/15 px-5 py-3.5">{footer}</footer> : null}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
