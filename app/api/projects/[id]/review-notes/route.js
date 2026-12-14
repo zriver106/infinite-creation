@@ -12,7 +12,7 @@ import { NextResponse } from 'next/server';
 import { Projects, Shots, Jobs } from '@/lib/core/index.js';
 import { addReviewNotes, listReviewNotes, updateReviewNote, parseReviewTable, chapterTitleOf, REVIEW_STATUSES } from '@/lib/core/review-notes.js';
 import { startReviewFix, REVIEW_FIX_JOB_TYPE, hardKeys, isClothesClash } from '@/lib/agent/review-fix.js';
-import { addToBatch, stopBatch, activeBatch, latestBatches, qaFailShots, ensureDriver } from '@/lib/agent/review-batch.js';
+import { addToBatch, stopBatch, editBatch, activeBatch, latestBatches, qaFailShots, ensureDriver } from '@/lib/agent/review-batch.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -69,6 +69,10 @@ export async function POST(req, { params }) {
     const r = addToBatch(id, items.map((x) => ({ ...x, chapter: chapterTitleOf(x.chapter), rule_only: x.rule_only !== undefined ? x.rule_only : body.rule_only, export: x.export !== undefined ? x.export : body.export })), { source: String(body.source || '') });
     if (!r.added && !r.merged) return NextResponse.json({ error: r.bad.length ? r.bad.join('；') : '这些镜都已在队列里', code: 'DUPLICATE', ...r }, { status: 409 });
     return NextResponse.json(r);
+  }
+  if (action === 'batch_edit') {
+    try { return NextResponse.json({ job: editBatch(id, { item: String(body.item || ''), op: String(body.op || '') }) }); }
+    catch (e) { return NextResponse.json({ error: e.message, code: e.code }, { status: { NOT_FOUND: 404, NOT_PENDING: 409, NO_MOVE: 409, BAD_OP: 400 }[e && e.code] || 500 }); }
   }
   if (action === 'batch_stop') {
     const j = stopBatch(id);

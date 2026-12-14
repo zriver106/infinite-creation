@@ -1,13 +1,13 @@
-// 批量重出队列（12-14）：多章按章串行无意见重出，重启续接。看队列进度、停；从「验收不过的镜单」勾镜加进来，也可手填章和镜号。
+// 批量重出队列（12-14）：多章无意见重出（同时 2 章），重启续接。看队列进度、停、移出、调先后；从「验收不过的镜单」勾镜加进来，也可手填章和镜号。
 // 审片意见页、问题表也能勾镜加进同一个队列（review-notes action:'batch'）。
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ListPlus, RefreshCw, Square } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronsUp, ListPlus, RefreshCw, Square, X } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { Badge, Button, Checkbox, Field, Input } from './ui.jsx';
 import { Modal } from './overlays.jsx';
 import { useToast } from './toast.jsx';
 
-export const ITEM_ST = { pending: ['排队', 'neutral'], running: ['在跑', 'accent'], done: ['跑完', 'success'], failed: ['失败', 'danger'], cancelled: ['取消', 'warning'], nothing: ['没有要做的', 'neutral'], start_failed: ['起不来', 'danger'], interrupted: ['重启打断', 'danger'], stopped: ['停掉', 'warning'] };
+export const ITEM_ST = { pending: ['排队', 'neutral'], running: ['在跑', 'accent'], done: ['跑完', 'success'], failed: ['失败', 'danger'], cancelled: ['取消', 'warning'], removed: ['移出', 'neutral'], nothing: ['没有要做的', 'neutral'], start_failed: ['起不来', 'danger'], interrupted: ['重启打断', 'danger'], stopped: ['停掉', 'warning'] };
 const chNo = (t) => Number(String(t).replace(/[^\d]/g, '')) || 0;
 
 /** 加进队列：items [{ chapter, idxs?|shot_ids? }]。返回后端结果，失败抛错。 */
@@ -18,7 +18,7 @@ export function batchAddText(r) {
   return '已加进批量重出：新排 ' + (r.added || 0) + ' 章' + (r.merged ? '，并进已排的 ' + r.merged + ' 章' : '') + (r.duplicate ? '，' + r.duplicate + ' 条已在队列' : '') + (r.bad && r.bad.length ? '；没加上：' + r.bad.join('；') : '');
 }
 
-export function BatchStatus({ batch }) {
+export function BatchStatus({ batch, onEdit }) {
   if (!batch) return <div className="text-[var(--fg-4)]">现在没有在跑的批量重出。</div>;
   const items = (batch.checkpoint && batch.checkpoint.items) || [];
   return (
@@ -37,6 +37,14 @@ export function BatchStatus({ batch }) {
             <Badge tone={(ITEM_ST[it.state] || [])[1] || 'neutral'}>{(ITEM_ST[it.state] || [it.state])[0]}</Badge>
             {it.job ? <span className="shrink-0 text-[10px] text-[var(--fg-4)]" title={(it.jobs || []).join(' → ')}>{String(it.job).slice(0, 8)}{(it.jobs || []).length > 1 ? '（续接 ' + ((it.jobs || []).length - 1) + ' 次）' : ''}</span> : null}
             <span className="min-w-0 flex-1 break-words text-[11px] text-[var(--fg-3)]">{it.note || it.last_error || ''}</span>
+            {onEdit && it.state === 'pending' && batch.status === 'running' ? (
+              <span className="flex shrink-0 gap-0.5" data-batch-edit={it.chapter}>
+                <button type="button" title="挪到最前" className="rounded p-0.5 hover:bg-[var(--bg-3)]" onClick={() => onEdit(it, 'first')}><ChevronsUp size={13} /></button>
+                <button type="button" title="上移" className="rounded p-0.5 hover:bg-[var(--bg-3)]" onClick={() => onEdit(it, 'up')}><ArrowUp size={13} /></button>
+                <button type="button" title="下移" className="rounded p-0.5 hover:bg-[var(--bg-3)]" onClick={() => onEdit(it, 'down')}><ArrowDown size={13} /></button>
+                <button type="button" title="移出队列" className="rounded p-0.5 text-[var(--danger)] hover:bg-[var(--bg-3)]" onClick={() => onEdit(it, 'remove')}><X size={13} /></button>
+              </span>
+            ) : null}
           </div>
         ))}
       </div>
@@ -92,7 +100,10 @@ export default function BatchFixDialog({ projectId, onClose }) {
       <div className="flex flex-col gap-3 text-[12px]">
         <section>
           <div className="mb-1 font-semibold">队列</div>
-          <BatchStatus batch={batch || last || null} />
+          <BatchStatus batch={batch || last || null} onEdit={async (it, op) => {
+            if (op === 'remove' && !window.confirm('把「' + it.chapter + '」移出队列？')) return;
+            try { await api.post(base, { action: 'batch_edit', item: it.id, op }); await load(); } catch (e) { toast.error(e.message); }
+          }} />
         </section>
         <section>
           <div className="mb-1 flex items-center gap-2 font-semibold">验收不过的镜<span className="font-normal text-[var(--fg-4)]">（选用片验收硬项没过；{fails ? fails.length + ' 镜' : '读取中'}）</span></div>

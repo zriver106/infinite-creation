@@ -187,3 +187,23 @@ test('并发：同时跑 2 章（默认），同一章不并发；本章有别�
   assert.equal(batchConcurrency({ loadConfig: () => ({ review_batch_concurrency: 9 }) }), 3);
   assert.equal(batchConcurrency({ loadConfig: () => ({ review_batch_concurrency: 0 }) }), 2);
 });
+
+test('改排队：移出某章、调先后，只动排队中的；移出的不起', async () => {
+  const { editBatch } = await import('../lib/agent/review-batch.js');
+  const { J, deps, started } = env();
+  addToBatch('p', [{ chapter: '第2章', idxs: [1] }, { chapter: '第8章', idxs: [11] }, { chapter: '第12章', idxs: [17] }], { deps });
+  const b = batchOf(J); const id = (ch) => J.get(b.id).checkpoint.items.find((x) => x.chapter === ch).id;
+  assert.equal(tickBatch(b, deps), 'started');   // concurrency 1：第2章在跑
+  assert.throws(() => editBatch('p', { item: id('第2章'), op: 'remove' }, deps), /在跑/);
+  editBatch('p', { item: id('第12章'), op: 'first' }, deps);
+  assert.deepEqual(J.get(b.id).checkpoint.items.map((x) => x.chapter), ['第2章', '第12章', '第8章'], '只在排队的里面挪，在跑的不动');
+  assert.throws(() => editBatch('p', { item: id('第12章'), op: 'up' }, deps), /挪不动/);
+  editBatch('p', { item: id('第8章'), op: 'remove' }, deps);
+  J.update(J.get(b.id).checkpoint.items[0].job, { status: 'done' });
+  tickBatch(b, deps); tickBatch(b, deps);
+  assert.deepEqual(started.map((a) => a.chapter), ['第2章', '第12章']);
+  J.update(J.get(b.id).checkpoint.items.find((x) => x.chapter === '第12章').job, { status: 'done' });
+  tickBatch(b, deps); assert.equal(tickBatch(b, deps), 'finished');
+  assert.match(J.get(b.id).detail, /移出 1 章/);
+  assert.equal(started.length, 2, '移出的第8章没起');
+});
