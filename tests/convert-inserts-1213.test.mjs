@@ -28,7 +28,8 @@ test('分类与原文（总导 12-13 分类表）', () => {
 test('转人物镜落库：标普通镜、清提示词、改硬切，下一镜不再接插入镜前一镜尾帧；保留的金额改 1.5 秒', () => {
   const p = core.Projects.create({ name: 'conv' });
   const ch = core.Chapters.list(p.id)[0];
-  const a = core.Shots.create(p.id, { chapter: ch.title, idx: 1, visual: '韩子骁上车', status: 'done', video_path: 'x.mp4' });
+  const hz = core.Assets.create(p.id, { category: 'character', name: '韩子骁' });
+  const a = core.Shots.create(p.id, { chapter: ch.title, idx: 1, visual: '韩子骁上车', status: 'done', video_path: 'x.mp4', character_ids: [hz.id] });
   const b = core.Shots.create(p.id, { chapter: ch.title, idx: 2, visual: SMS, mode: 'ui_insert', duration: 2, video_prompt: 'old' });
   const c = core.Shots.create(p.id, { chapter: ch.title, idx: 3, visual: '许曼宁坐到他旁边', status: 'done' });
   const d = core.Shots.create(p.id, { chapter: ch.title, idx: 4, visual: '插入：「到账 9,000,000.00元」。手机', mode: 'ui_insert', duration: 2 });
@@ -38,6 +39,7 @@ test('转人物镜落库：标普通镜、清提示词、改硬切，下一镜�
   core.withWriteContext('t', () => IC.applyConvertInserts(p.id, ch.title, plan));
   const b2 = core.Shots.get(b.id);
   assert.equal(b2.mode, ''); assert.equal(b2.video_prompt, '');
+  assert.deepEqual(b2.character_ids, [hz.id]); assert.equal(Number(b2.duration), 6);
   assert.equal(IC.isConvertPending(b2), true);
   assert.equal(JSON.parse(b2.cut_in).state, 'none');
   assert.equal(JSON.parse(core.Shots.get(c.id).cut_in).state, 'none');
@@ -70,7 +72,7 @@ test('画面以「插入：」开头的镜带 insert 条件，读改编规则书
 test('时长：短信留够发信人念完，金额 3 秒；念数字可用心声或系统一句（22-19 2 秒念 20 字太赶）', () => {
   assert.equal(IC.convertDuration({ visual: SMS, duration: 2 }, 'message'), 6);
   assert.equal(IC.convertDuration({ visual: '插入：余额 4,736,218.50元。', duration: 2 }, 'money'), 3);
-  assert.equal(IC.convertDuration({ visual: '插入：「6:00」', duration: 2 }, 'time'), 2);
+  assert.equal(IC.convertDuration({ visual: '插入：「6:00」', duration: 2 }, 'time'), 3);
   const q = IC.insertQuotes('插入：余额 4,736,218.50元。'); const names = ['江澈'];
   assert.deepEqual(PW.checkVoiceLines('江澈（心声）：四百七十多万', q, names, { numberOk: true }).lines, ['江澈（心声）：四百七十多万']);
   assert.deepEqual(PW.checkVoiceLines('系统：余额四百七十三万六千', q, names, { numberOk: true }).lines, ['系统：余额四百七十三万六千']);
@@ -88,4 +90,12 @@ test('验收：分镜里有人，画里一个人都没有判空镜（panel 硬�
   const CQ = await import('../lib/agent/clip-qa.js');
   const p = CQ.qaPrompt({ space: 'x', faceNames: ['江澈'], faceImages: 1 });
   assert.match(String(p.text || p), /④分镜写了江澈在场/);
+});
+
+test('转出来的画面要拍到人、不只拍手、不写数字（12-13 26-6、26-20、6-16）', () => {
+  const e = PW.convertVisualError;
+  assert.match(e('视线切。接待台面上，一部刚挂断的手机平放着，屏幕亮着。', ['江澈']), /没写到本镜的人物/);
+  assert.match(e('人行道上，江澈手里的手机亮着地图，只见握着它的手指。', ['江澈']), /只拍了手/);
+  assert.match(e('江澈身后略高处，锁屏亮着，时间 14:52。', ['江澈']), /14:52/);
+  assert.equal(e('江澈身后略高处过肩，他看一眼亮着的锁屏（字后期合成），拇指一按熄屏，抬头。', ['江澈']), '');
 });
