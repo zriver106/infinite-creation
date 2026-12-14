@@ -161,3 +161,16 @@ test('承接上一镜的候选：验收从导出剪点之后抽帧，时间按�
   assert.equal(seenAt[0], 1.3, seenAt.join(','));
   assert.match(JSON.stringify(sent), /0\.3 秒/);
 });
+
+test('心声嘴动：心声那几秒连拍 6 帧（0.3 秒），判据是张合交替两次以上（总导 12-13 空跑 14-9、7-18 漏判）', async () => {
+  const m = await import('../lib/agent/clip-qa.js');
+  assert.deepEqual(m.lipBurstTimes('0-4s：走进来｜4-10s：江澈坐下，四百七十多万在心里过了一遍', 10, ['江澈（心声）：四百七十多万。']), [6.3, 6.5, 6.7, 6.9, 7.1, 7.3, 7.5, 7.7]);
+  assert.equal(m.lipBurstTimes('', 3, ['江澈（心声）：好。']).length, 13);
+  assert.deepEqual(m.lipBurstTimes('', 0, []), []);
+  const p = m.qaPrompt({ lines: ['江澈（心声）：四百七十多万。'], lipBurst: [6.25, 6.55], frameTimes: [0.3, 6.25, 6.55] });
+  assert.match(p, /连拍/); assert.match(p, /交替两次以上/); assert.match(p, /mouth/);
+  const n = m.normalizeQa({ items: [{ key: 'lipsync', ok: false, mouth: '闭闭闭闭闭', note: '没动' }] }, ['lipsync']);
+  assert.equal(n.items[0].ok, true);
+  assert.equal(m.normalizeQa({ items: [{ key: 'lipsync', ok: true, mouth: '开开闭闭开开', note: '' }] }, ['lipsync']).items[0].ok, false);
+  assert.equal(m.normalizeQa({ items: [{ key: 'lipsync', ok: true, mouth: '闭开开开', note: '' }] }, ['lipsync']).items[0].ok, true);
+});
