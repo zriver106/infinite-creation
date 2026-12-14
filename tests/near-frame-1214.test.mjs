@@ -10,3 +10,9 @@ test('画里一人的镜，提示词把旁人写在紧挨画框外就拦；写�
   assert.deepEqual(nearFrameNeighbor(sb, 'Jiang Che is behind the camera and does not appear; his eyes go toward screen-right'), []);
   assert.deepEqual(nearFrameNeighbor('两人并排坐着说话', 'the male colleague sits just off screen-right'), []);
 });
+
+test('「just outside this framing」也算贴画框写人（12-14 第 1 章 4 镜：写了这句，男同事露在画右）', async () => {
+  const { nearFrameNeighbor } = await import('../lib/core/prompt-lints.js');
+  const r = nearFrameNeighbor('近景｜画里一人', 'only one person in the frame: Jiang Che; the male colleague sits just outside this framing toward screen-right and does not appear.');
+  assert.deepEqual(r, ['just outside this framing']);
+});
