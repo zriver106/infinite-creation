@@ -320,3 +320,19 @@ test('启动时接上出图循环：在跑的项目都起循环，循环表挂 g
   const src = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');
   assert.match(src, /ensureAllLoops\(\)/); assert.match(src, /ensureWaitResume\(\)/);
 });
+
+test('S-029 扩到道具：改写新加的手持道具要是原镜或本场已绑的；屏幕母版那台设备不算新（总导 12-13 14-27 小孟的合同）', async () => {
+  const PW = await import('../lib/agent/prompt-write-mcp.js');
+  const names = ['江澈', '小孟', '顾闻山'];
+  const oldT = '插入：「转账成功 1,000,000.00元」。手机银行App转账结果页。';
+  const newT = oldT + '直接切。江澈抬眼，顾闻山看着他，小孟在一旁手里捏着合同。';
+  const r = PW.newPropsInVisual(oldT, newT, names, ['江澈的合同']);
+  assert.equal(r.length, 1); assert.equal(r[0].name, '小孟的合同'); assert.deepEqual(r[0].existing, ['江澈的合同']);
+  // 本场已绑同一个人的这件：放行
+  assert.equal(PW.newPropsInVisual(oldT, newT, names, ['小孟的合同']).length, 0);
+  // 原镜就写着：放行
+  assert.equal(PW.newPropsInVisual('小孟手里捏着合同。', newT, names, []).length, 0);
+  // 转镜写出谁拿着那部亮着屏幕的手机：屏幕母版的设备，放行
+  assert.equal(PW.newPropsInVisual(oldT, '顾闻山手里握着手机，屏幕亮着。', names, [], ['手机']).length, 0);
+  assert.equal(PW.newPropsInVisual(oldT, '顾闻山手里握着手机，屏幕亮着。', names, []).length, 1);
+});
