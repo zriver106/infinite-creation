@@ -121,3 +121,9 @@ test('没绑人的插入镜：同场同地点接上一镜的人；跨场按原�
   assert.deepEqual(core.Shots.get(s4.id).character_ids, []);                   // 没把上一场的韩志成带过来
   assert.deepEqual(core.Shots.get(s5.id).character_ids, [jc.id]);             // 上一镜同场但没人：按原文写到的江澈
 });
+
+test('转出来的 sub_shots 不留屏幕数字和【必见】字条（12-13 14-9 验收照字条要余额读得清）', () => {
+  const e = PW.convertVisualError; const V = '江澈坐在沙发上，低头看手机，屏幕亮着，字后期合成。';
+  assert.match(e(V, ['江澈'], '0-2s：江澈身后略高处推近手机｜【必见：余额 4,7xx,xxx.xx元（四百七十多万）】'), /必见/);
+  assert.equal(e(V, ['江澈'], '0-2s：江澈身后略高处推近手机，屏幕字后期合成。｜2-3s：近景，他眉头一动。'), '');
+});
