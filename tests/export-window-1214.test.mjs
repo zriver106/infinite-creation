@@ -26,5 +26,5 @@ test('导出接口：窗口开着先排队（202），review-fix 摘要不说已
   const src = fs.readFileSync(new URL('../app/api/projects/[id]/export/route.js', import.meta.url), 'utf8');
   assert.match(src, /if \(deployWindow\(\) && !\(body && body\.window_resubmit === true\)\)/);
   assert.match(src, /resubmit: \{ kind: 'export', chapter, body:/);
-  assert.match(fs.readFileSync(new URL('../lib/agent/review-fix.js', import.meta.url), 'utf8'), /er && er\.window \? '上线窗口中，导出已排队/);
+  assert.match(fs.readFileSync(new URL('../lib/agent/review-fix.js', import.meta.url), 'utf8'), /if \(er && er\.window\) return '上线窗口中，导出已排队/);
 });
