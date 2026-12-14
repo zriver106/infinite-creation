@@ -12,6 +12,7 @@ import { setBroadcaster, broadcast } from './lib/ws.js';
 import { startRestartRecovery, settleOrphanQueuedJobs, planAdoptionAtBoot, commitAdoption } from './lib/agent/restart-recovery.js';
 import { takeWindowJobs, takeQueuedJobs, resubmitWindowJobs } from './lib/agent/window-resubmit.js';
 import { rebootResumeOn, snapshotInterrupted, resumeAfterReboot } from './lib/agent/reboot-resume.js';
+import { snapshotReviewFix, isChildOf, resumeReviewFixes } from './lib/agent/review-fix-resume.js';
 import { runBrokenLinkStaleBackfill } from './lib/agent/stale-backfill.js';
 import { startChapterGuardian } from './lib/agent/chapter-guardian.js';
 import { startScheduler } from './lib/core/scheduler.js';
@@ -44,6 +45,12 @@ if (process.env.IC_DISABLE_RESTART_RECOVERY !== '1') {
 const rebootResume = rebootResumeOn();
 let interrupted = [];
 if (rebootResume) { try { interrupted = snapshotInterrupted(); } catch (e) { logger.error('重启续接：记录中断任务失败', { error: e && e.message }); } }
+// 在跑的按意见重出（review-fix）也续（总导 12-14）：它派生的子出片不按原参数重排，由续起的 review-fix 自己出
+let rfSnaps = [];
+if (rebootResume) { try { rfSnaps = snapshotReviewFix(); } catch (e) { logger.error('重启续接：记录 review-fix 失败', { error: e && e.message }); } }
+const rfIds = new Set(rfSnaps.map((j) => String(j.id)));
+const notRfChild = (j) => !isChildOf(j, rfIds);
+interrupted = interrupted.filter((x) => notRfChild(x.job));
 startupCleanup({ adopt: adoption ? adoption.adopt : [] });
 try { runBrokenLinkStaleBackfill({ logger }); } catch (e) { logger.error('一次性补标（承接断开）失败', { error: e && e.message }); }
 if (adoption && adoption.entries && adoption.entries.length) {
@@ -99,6 +106,10 @@ if (process.env.IC_DISABLE_RESTART_RECOVERY !== '1') {
   } catch (e) {
     logger.error('重启恢复启动失败', { error: e && e.message });
   }
+}
+windowJobs = windowJobs.filter(notRfChild); queuedJobs = queuedJobs.filter(notRfChild);
+if (rfSnaps.length) {
+  import('./lib/agent/review-fix.js').then((m) => resumeReviewFixes(rfSnaps, { start: m.startReviewFix })).catch((e) => logger.error('重启续接 review-fix 出错', { error: e && e.message }));
 }
 if (rebootResume && (interrupted.length || queuedJobs.length)) {
   resumeAfterReboot({ interrupted, queued: queuedJobs, recovery, onProgress: (patch) => broadcast(patch) })
