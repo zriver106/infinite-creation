@@ -99,3 +99,25 @@ test('转出来的画面要拍到人、不只拍手、不写数字（12-13 26-6�
   assert.match(e('江澈身后略高处，锁屏亮着，时间 14:52。', ['江澈']), /14:52/);
   assert.equal(e('江澈身后略高处过肩，他看一眼亮着的锁屏（字后期合成），拇指一按熄屏，抬头。', ['江澈']), '');
 });
+
+test('没绑人的插入镜：同场同地点接上一镜的人；跨场按原文写到的人；都查不出就不转、退回（总导 12-13）', () => {
+  const p = core.Projects.create({ name: 'conv-owner' });
+  const ch = core.Chapters.list(p.id)[0];
+  const jc = core.Assets.create(p.id, { category: 'character', name: '江澈' });
+  const hz = core.Assets.create(p.id, { category: 'character', name: '韩志成' });
+  const sa = core.Assets.create(p.id, { category: 'scene', name: '服务大厅' });
+  const sb = core.Assets.create(p.id, { category: 'scene', name: '人行道' });
+  const mk = (idx, o) => core.Shots.create(p.id, { chapter: ch.title, idx, duration: 2, ...o });
+  mk(1, { visual: '江澈在接待台挂断电话', scene_name: '服务大厅·日', scene_ids: [sa.id], character_ids: [jc.id] });
+  const s2 = mk(2, { visual: '插入：通话时长「02:00」。台面上的手机', scene_name: '服务大厅·日', scene_ids: [sa.id], mode: 'ui_insert' });
+  mk(3, { visual: '韩志成在大厅门口抽烟', scene_name: '服务大厅·日', scene_ids: [sa.id], character_ids: [hz.id] });
+  const s4 = mk(4, { visual: '插入：地图「步行一公里」。手机地图', scene_name: '人行道·日', scene_ids: [sb.id], mode: 'ui_insert' });
+  const s5 = mk(5, { visual: '插入：地图「到了」。江澈手里的手机', scene_name: '人行道·日', scene_ids: [sb.id], mode: 'ui_insert' });
+  const plan = IC.planConvertInserts(core.Shots.list(p.id), {});
+  const r = core.withWriteContext('t', () => IC.applyConvertInserts(p.id, ch.title, plan));
+  assert.deepEqual(core.Shots.get(s2.id).character_ids, [jc.id]);            // 同场：接上一镜
+  assert.deepEqual(r.unresolved.map((u) => u.id), [s4.id]);                    // 跨场、原文没写人：不转
+  assert.equal(core.Shots.get(s4.id).mode, 'ui_insert');
+  assert.deepEqual(core.Shots.get(s4.id).character_ids, []);                   // 没把上一场的韩志成带过来
+  assert.deepEqual(core.Shots.get(s5.id).character_ids, [jc.id]);             // 上一镜同场但没人：按原文写到的江澈
+});

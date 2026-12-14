@@ -23,7 +23,9 @@ export async function POST(req, { params }) {
   if (activeJobOfChapter(id, ch.title)) return NextResponse.json({ error: '本章正在运行任务，等任务结束再转' }, { status: 409 });
   try {
     const applied = await withWriteContext('POST /api/projects/:id/chapters/:cid/convert-inserts', async () => tx(() => applyConvertInserts(id, ch.title, plan)));
-    const r = startReviewFix({ projectId: id, chapter: ch.title, ruleOnly: true, shotIds: [...plan.convert.map(({ shot }) => shot.id), ...plan.keep.map((s) => s.id)] });
+    const ids = [...applied.converted.map((x) => x.id), ...applied.kept.map((x) => x.id)];
+    if (!ids.length) return NextResponse.json({ chapter: ch.title, ...applied, job: null });
+    const r = startReviewFix({ projectId: id, chapter: ch.title, ruleOnly: true, shotIds: ids });
     return NextResponse.json({ chapter: ch.title, ...applied, job: r.job || r });
   } catch (e) {
     const code = e && e.code;
