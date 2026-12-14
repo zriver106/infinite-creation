@@ -30,3 +30,20 @@ test('补听写清单：multiFirst 两句以上台词的镜先跑，单句镜最
   const r = audioPending('p-none', { chapters: ['第1章', '第2章'], multiFirst: true }, { shots, selectedForShot: (id) => sel[id], lines: (s) => s.dialogue.split('\n') });
   assert.deepEqual(r.map((x) => x.shot.id), ['b', 'c', 'a']);
 });
+
+test('跨重启续跑：这一轮判定跑不了的候选跳过；没有进度文件的项目开机不动', async () => {
+  const { resumeAudioBackfills } = await import('../lib/agent/clip-qa.js');
+  const shots = [{ id: 'a', chapter: '第1章', idx: 1, dialogue: '甲：一' }, { id: 'b', chapter: '第1章', idx: 2, dialogue: '乙：二' }];
+  const sel = { a: { id: 'va', video_path: 'x' }, b: { id: 'vb', video_path: 'x' } };
+  const r = audioPending('p-none', { chapters: ['第1章'], rule: 'd-own-1214', skip: ['va'] }, { shots, selectedForShot: (id) => sel[id], lines: () => [1] });
+  assert.deepEqual(r.map((x) => x.shot.id), ['b']);
+  assert.deepEqual(await resumeAudioBackfills(['p-none-no-run']), []);
+});
+
+test('audio 项带口径版本；开机续跑接在 server 启动里', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../lib/agent/clip-qa.js', import.meta.url), 'utf8');
+  assert.match(src, /key: 'audio', rule: AQ\.AUDIO_RULE/);
+  assert.match(src, /x\.key === 'audio' && \(!rule \|\| x\.rule === rule\)/);
+  assert.match(fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8'), /resumeAudioBackfills\(/);
+});

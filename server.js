@@ -108,6 +108,8 @@ if (process.env.IC_DISABLE_RESTART_RECOVERY !== '1') {
   }
 }
 windowJobs = windowJobs.filter(notRfChild); queuedJobs = queuedJobs.filter(notRfChild);
+// 听写回填跨重启续跑（12-14）：上次没跑完的接着跑（CPU，不占 GPU）
+import('./lib/agent/clip-qa.js').then(async (m) => { const { Projects } = await import('./lib/core/index.js'); return m.resumeAudioBackfills(Projects.list().map((p) => p.id)); }).catch((e) => logger.error('开机续跑听写回填出错', { error: e && e.message }));
 if (rfSnaps.length) {
   import('./lib/agent/review-fix.js').then((m) => resumeReviewFixes(rfSnaps, { start: m.startReviewFix })).catch((e) => logger.error('重启续接 review-fix 出错', { error: e && e.message }));
 }
