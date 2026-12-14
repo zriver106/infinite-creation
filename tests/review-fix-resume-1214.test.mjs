@@ -70,3 +70,10 @@ test('server.js 接线：快照在 startupCleanup 之前、子出片不重排', 
   assert.match(src, /windowJobs = windowJobs\.filter\(notRfChild\); queuedJobs = queuedJobs\.filter\(notRfChild\);/);
   assert.match(src, /interrupted = interrupted\.filter\(\(x\) => notRfChild\(x\.job\)\)/);
 });
+
+test('review-fix：写手没写成的镜记根因清单、摘要带原因（12-14 10-11）', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../lib/agent/review-fix.js', import.meta.url), 'utf8');
+  assert.match(src, /rootCauseQueue\(projectId, now, '写稿没写成，没出片/);
+  assert.match(src, /没重写成，未出片' \+ \(why \? /);
+});
