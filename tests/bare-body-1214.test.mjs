@@ -11,3 +11,10 @@ test('露出躯干的人物图：躯干照派单的分寸写（没写的普通�
   assert.doesNotMatch(dressed, /ordinary everyday build/);
   assert.doesNotMatch(promptRequest('上身赤膊', { kind: 'scene', images: 1 }), /ordinary everyday build/);
 });
+
+test('偏瘦平坦的只写 slim/flat，不带 lean、muscle；派单没写眼镜的提示词不提 glasses', () => {
+  const t = promptRequest('上身赤膊，腰间围白色毛巾浴巾；身材匀称偏瘦、腹部平坦；这是同一个人的已审主图：脸、发型、发色、眼镜、体型一律照底图', { kind: 'character', images: 1 });
+  assert.match(t, /整段不出现 lean、muscle、tone/);
+  assert.match(t, /不提 glasses/);
+  assert.doesNotMatch(promptRequest('戴黑框眼镜的中年男人，灰夹克', { kind: 'character', images: 1 }), /不提 glasses/);
+});

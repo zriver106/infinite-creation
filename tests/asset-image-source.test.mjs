@@ -74,7 +74,10 @@ test('人物照底图编辑：脸、发型、眼镜以底图为准，文字只�
   assert.match(promptRequest('服装板：换灰T恤', { kind: 'character', images: 1 }), /以 <Picture 1> 为准/);
   assert.doesNotMatch(promptRequest('道具', { kind: 'prop', images: 1 }), /发型/);
   const t = buildDispatchText({ name: '青年·4S店', kind: 'costume', requirement: '灰T恤' }, { step: 'main', round: 1, refRemote: 'ref/base.png', template: '{底图}' });
-  assert.match(t, /脸、发型、发色、眼镜、体型一律照底图/);
+  assert.match(t, /脸、发型、发色一律照底图，底图上戴着的眼镜、饰物照画、底图没有的不加；体型照底图/);
+  const tb = buildDispatchText({ name: '江澈·赤膊围白浴巾', kind: 'costume', requirement: '上身赤膊，围白浴巾；身材偏瘦' }, { step: 'main', round: 1, refRemote: 'ref/base.png', template: '{底图}' });
+  assert.match(tb, /露出的躯干照下面描述写的身材画/); assert.doesNotMatch(tb, /体型照底图/);
+  assert.match(promptRequest(tb, { kind: 'character', images: 1 }), /不提 glasses/);
   const t2 = buildDispatchText({ name: 'A6挂红带', kind: 'prop', requirement: '红带' }, { step: 'main', round: 1, refRemote: 'ref/base.png', template: '{底图}' });
   assert.doesNotMatch(t2, /发型/);
 });
