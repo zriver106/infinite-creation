@@ -58,3 +58,16 @@ test('出片口按阶段换绑：画面写苗头、绑的是满身那张 → 换
   assert.equal(stageSwaps({ costume_ids: ['f'], visual: '江澈把污垢冲干净' }, [full, start]).length, 0, '洗掉的只报不换');
   assert.equal(stageSwaps({ costume_ids: ['t'], visual: '零星灰点' }, [shirt]).length, 0, '不是状态图不管');
 });
+
+test('苗头阶段图以干净那身为底（12-13 24-7 三轮擦不干净）', async () => {
+  const { cleanBaseOf, startSlotRow } = await import('../lib/core/state-stage.js');
+  const full = { id: 'f', name: '江澈·洗筋排灰褐污垢', category: 'costume', image_path: 'x.png', description: '以「江澈·同学聚会白T短裤装」定稿为底：白T…' };
+  const clean = { id: 'c', name: '江澈·同学聚会白T短裤装', category: 'costume', image_path: 'c.png' };
+  assert.equal(cleanBaseOf(full, [full, clean]).id, 'c');
+  assert.equal(cleanBaseOf(full, [full, { ...clean, image_path: '' }]), null);
+  const row = startSlotRow('p', full, '他手臂上冒出一点灰', '第24章第 7 镜', clean);
+  assert.equal(row.base_ref.asset_id, 'c');
+  assert.equal(row.name, '江澈·洗筋排灰褐污垢（苗头阶段）');
+  assert.match(row.requirement, /以「江澈·同学聚会白T短裤装」为底.*颜色和质地照「江澈·洗筋排灰褐污垢」/);
+  assert.equal(startSlotRow('p', full, '', 'x').base_ref.asset_id, 'f');
+});
