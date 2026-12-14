@@ -15,6 +15,8 @@ import { staleLeadInsOf, staleLeadInText } from '@/lib/agent/lead-in-ctx.js';
 import { pruneOlderChapterExports } from '@/lib/core/export-prune.js';
 import { broadcast } from '@/lib/ws.js';
 import { Jobs } from '@/lib/core/index.js';
+import { deployWindow } from '@/lib/core/deploy-window.js';
+import { watchWindowExports } from '@/lib/agent/window-resubmit.js';
 import { checkStaleForExport } from '@/lib/core/storyboard-stale.js';
 import { staleLeadIns } from '@/lib/core/lead-in-stale.js';
 import { assertAssembleGate, assembleGateReport, assembleGateReportNeeded, assembleGateWarnText, pendingChaptersText, ASSEMBLE_GATE_CODE } from '@/lib/core/dialogue-d-gate.js';
@@ -40,6 +42,14 @@ export async function POST(req, { params }) {
     // 同一章（或整片）已有导出在跑：不再起第二个，两个导出会抢着覆盖同一个交付文件（12-12 第13章 529dee02、9aef4453 前后 3 秒）
     const busyExport = Jobs.list(id).find((j) => j.type === 'export' && ['running', 'queued'].includes(j.status) && String((j.checkpoint && j.checkpoint.subject) || '') === String(chapter || ''));
     if (busyExport) return NextResponse.json({ error: (chapter ? '「' + chapter + '」' : '整片') + '已有导出在跑（' + busyExport.id.slice(0, 8) + '），等它跑完', code: 'EXPORT_BUSY', job: busyExport }, { status: 409 });
+    // 上线窗口开着：新导出跟出片一样先排队，重启后按原参数自动接着导（总导 12-14：窗口里起导出把空档拖长、GPU 空等；自动导出夜里没人重点）
+    if (deployWindow() && !(body && body.window_resubmit === true)) {
+      const { window_resubmit, ...orig } = body || {};
+      const job = Jobs.create({ projectId: id, type: 'export', checkpoint: { subject: chapter, resubmit: { kind: 'export', chapter, body: { ...orig, chapter } } } });
+      Jobs.update(job.id, { status: 'queued', phase: '排队中', detail: '上线窗口中，重启后自动导出' });
+      watchWindowExports();
+      return NextResponse.json({ queued: true, window: true, job: Jobs.get(job.id), note: '上线窗口中，已排队，重启后自动导出' }, { status: 202 });
+    }
     // 剧本已变、分镜过期：开关 stale_gate（默认 auto：480p 预出片只提醒，720p 及以上或正式交付拦 409）；带 ack_script_change 表示核对过局部改已跟上，记下后不再标
     let storyboardStaleWarn = ''; let leadInStaleWarn = null; let unverifiedWarn = null;
     if (chapter) {
