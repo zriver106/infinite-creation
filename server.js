@@ -13,6 +13,7 @@ import { startRestartRecovery, settleOrphanQueuedJobs, planAdoptionAtBoot, commi
 import { takeWindowJobs, takeQueuedJobs, resubmitWindowJobs } from './lib/agent/window-resubmit.js';
 import { rebootResumeOn, snapshotInterrupted, resumeAfterReboot } from './lib/agent/reboot-resume.js';
 import { snapshotReviewFix, isChildOf, resumeReviewFixes } from './lib/agent/review-fix-resume.js';
+import { deployWindow } from './lib/core/deploy-window.js';
 import { snapshotBatches, resumeBatches } from './lib/agent/review-batch.js';
 import { runBrokenLinkStaleBackfill } from './lib/agent/stale-backfill.js';
 import { startChapterGuardian } from './lib/agent/chapter-guardian.js';
@@ -50,6 +51,9 @@ if (rebootResume) { try { interrupted = snapshotInterrupted(); } catch (e) { log
 let rfSnaps = [];
 let batchSnaps = [];
 if (rebootResume) { try { batchSnaps = snapshotBatches(); } catch (e) { logger.error('重启续接：记录批量重出失败', { error: e && e.message }); } }
+// 开机时上线窗口还开着＝上线脚本重启的（窗口在重启完才删）：续接 review-fix 不计次
+let plannedRestart = false;
+try { plannedRestart = !!deployWindow(); } catch { plannedRestart = false; }
 if (rebootResume) { try { rfSnaps = snapshotReviewFix(); } catch (e) { logger.error('重启续接：记录 review-fix 失败', { error: e && e.message }); } }
 const rfIds = new Set(rfSnaps.map((j) => String(j.id)));
 const notRfChild = (j) => !isChildOf(j, rfIds);
@@ -118,7 +122,7 @@ if (batchSnaps.length) { try { resumeBatches(batchSnaps); } catch (e) { logger.e
 // 听写回填跨重启续跑（12-14）：上次没跑完的接着跑（CPU，不占 GPU）
 import('./lib/agent/clip-qa.js').then(async (m) => { const { Projects } = await import('./lib/core/index.js'); return m.resumeAudioBackfills(Projects.list().map((p) => p.id)); }).catch((e) => logger.error('开机续跑听写回填出错', { error: e && e.message }));
 if (rfSnaps.length) {
-  import('./lib/agent/review-fix.js').then((m) => resumeReviewFixes(rfSnaps, { start: m.startReviewFix })).catch((e) => logger.error('重启续接 review-fix 出错', { error: e && e.message }));
+  import('./lib/agent/review-fix.js').then((m) => resumeReviewFixes(rfSnaps, { start: m.startReviewFix, planned: plannedRestart })).catch((e) => logger.error('重启续接 review-fix 出错', { error: e && e.message }));
 }
 if (rebootResume && (interrupted.length || queuedJobs.length)) {
   resumeAfterReboot({ interrupted, queued: queuedJobs, recovery, onProgress: (patch) => broadcast(patch) })

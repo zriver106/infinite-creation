@@ -83,6 +83,7 @@ IC 装配参考素材的顺序固定为：人物图 → 场景图 → 道具图 
 - 要求：不写 low、deep、high、sharp、husky、raspy、bright、young male voice、低沉、沙哑；心声句、电话声同样只填 usual voice（听筒 tinny 可留）；D-002 系统声固定句除外。
 - 校验：存稿检查退回音高音色词；逐句看 `<d>` 前只有上述词和 usual voice。正例：`She (S2), annoyed, fast, in her usual voice, says <d>…</d>`
 - 反例：上一镜 `in a low husky voice`、下一镜 `in a bright sharp voice`，同一人两种嗓子。
+- 开朗、热情不写 bright（模型当成音色），写表情和情绪：`Xiao Meng (S1), cheerful and smiling, brisk, in his usual voice, says <d>…</d>`。
 
 #### 〔E-015〕 【待测】换人开口离切点留出余量；短句单独给时间；一句只一个声源（12-12 审片）
 
