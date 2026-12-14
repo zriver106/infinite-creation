@@ -116,8 +116,8 @@ test('没绑人的插入镜：同场同地点接上一镜的人；跨场按原�
   const plan = IC.planConvertInserts(core.Shots.list(p.id), {});
   const r = core.withWriteContext('t', () => IC.applyConvertInserts(p.id, ch.title, plan));
   assert.deepEqual(core.Shots.get(s2.id).character_ids, [jc.id]);            // 同场：接上一镜
-  assert.deepEqual(r.unresolved.map((u) => u.id), [s4.id]);                    // 跨场、原文没写人：不转
-  assert.equal(core.Shots.get(s4.id).mode, 'ui_insert');
+  assert.deepEqual(r.owner_from_rewrite.map((u) => u.id), [s4.id]);            // 跨场、原文没写人：照样转，交给分镜改写定人
+  assert.equal(core.Shots.get(s4.id).mode, '');
   assert.deepEqual(core.Shots.get(s4.id).character_ids, []);                   // 没把上一场的韩志成带过来
   assert.deepEqual(core.Shots.get(s5.id).character_ids, [jc.id]);             // 上一镜同场但没人：按原文写到的江澈
 });
@@ -139,8 +139,35 @@ test('只绑了系统的面板镜也补人；S-029 按人名比，变体资产�
   mk(1, { visual: '江澈坐在书桌前', character_ids: [jc.id] });
   const s2 = mk(2, { visual: '插入：【当前累计交易次数：13】。光幕', character_ids: [sys.id], mode: 'ui_insert' });
   const r = core.withWriteContext('t', () => IC.applyConvertInserts(p.id, ch.title, IC.planConvertInserts(core.Shots.list(p.id), {})));
-  assert.deepEqual(r.unresolved, []);
+  assert.deepEqual(r.owner_from_rewrite, []);
   assert.deepEqual(core.Shots.get(s2.id).character_ids.sort(), [sys.id, jc.id].sort());
   assert.deepEqual(PW.newPeopleInVisual('插入：光幕', '江澈坐在书桌前看光幕', [jc2.id], [jc, jc2, sys]), []);
   assert.deepEqual(PW.newPeopleInVisual('插入：光幕', '许曼宁走进来', [jc.id], [jc, core.Assets.create(p.id, { category: 'character', name: '许曼宁' })]), ['许曼宁']);
+});
+
+test('「」原文不许丢：自己打的用（打字）念，标签不用念，带数字的由念数字那句交代（总导 12-13 22-21）', () => {
+  const names = ['韩子骁', '韩志成', '江澈'];
+  const req = PW.requiredQuotes('插入：「爸」「同学那边订了多少礼盒？」「明天仓里要不要留货？」', 'message', names);
+  assert.deepEqual(req, ['同学那边订了多少礼盒？', '明天仓里要不要留货？']);
+  assert.deepEqual(PW.requiredQuotes('插入：「江澈 来电」', 'call', names), []);
+  assert.deepEqual(PW.requiredQuotes('插入：「冒个泡！」「班长威武」「同学聚会」', 'message', names), ['冒个泡！', '班长威武']);
+  const r21 = PW.requiredQuotes('插入：「还没定。」韩子骁打字回复', 'message', names);
+  assert.deepEqual(PW.missingQuotes(r21, []), ['还没定。']);
+  const vl = PW.checkVoiceLines('韩子骁（打字）：还没定。', ['还没定。'], names);
+  assert.equal(vl.error, ''); assert.deepEqual(PW.missingQuotes(r21, vl.lines), []);
+  assert.deepEqual(PW.missingQuotes(['入账 2,310,000.00元'], ['江澈：入账二百三十一万']), []);
+  assert.deepEqual(PW.missingQuotes(['入账 2,310,000.00元'], []), ['入账 2,310,000.00元']);
+  assert.equal(PW.checkVoiceLines('江澈（念）：乙方签字：江澈', ['乙方签字：江澈'], names).error, '');
+});
+
+test('原镜没绑人又查不出是谁：照样转，交给分镜改写定人（总导 12-13 4-30）', () => {
+  const p = core.Projects.create({ name: 'conv-own2' });
+  const ch = core.Chapters.list(p.id)[0];
+  const hz = core.Assets.create(p.id, { category: 'character', name: '韩志成' });
+  core.Shots.create(p.id, { chapter: ch.title, idx: 1, visual: '韩志成抽烟', scene_name: '大厅', character_ids: [hz.id], duration: 2 });
+  const s2 = core.Shots.create(p.id, { chapter: ch.title, idx: 2, visual: '插入：地图「步行一公里」。手机地图', scene_name: '人行道', mode: 'ui_insert', duration: 2 });
+  const r = core.withWriteContext('t', () => IC.applyConvertInserts(p.id, ch.title, IC.planConvertInserts(core.Shots.list(p.id), {})));
+  assert.deepEqual(r.converted.map((x) => x.id), [s2.id]);
+  assert.deepEqual(r.owner_from_rewrite.map((x) => x.id), [s2.id]);
+  assert.equal(core.Shots.get(s2.id).mode, ''); assert.deepEqual(core.Shots.get(s2.id).character_ids, []);
 });
