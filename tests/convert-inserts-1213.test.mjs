@@ -66,3 +66,19 @@ test('画面以「插入：」开头的镜带 insert 条件，读改编规则书
   assert.ok(RB.shotConditions({ visual: SMS, mode: '' }, {}).has('insert'));
   assert.ok(!RB.shotConditions({ visual: '韩子骁上车' }, {}).has('insert'));
 });
+
+test('时长：短信留够发信人念完，金额 3 秒；念数字可用心声或系统一句（22-19 2 秒念 20 字太赶）', () => {
+  assert.equal(IC.convertDuration({ visual: SMS, duration: 2 }, 'message'), 6);
+  assert.equal(IC.convertDuration({ visual: '插入：余额 4,736,218.50元。', duration: 2 }, 'money'), 3);
+  assert.equal(IC.convertDuration({ visual: '插入：「6:00」', duration: 2 }, 'time'), 2);
+  const q = IC.insertQuotes('插入：余额 4,736,218.50元。'); const names = ['江澈'];
+  assert.deepEqual(PW.checkVoiceLines('江澈（心声）：四百七十多万', q, names, { numberOk: true }).lines, ['江澈（心声）：四百七十多万']);
+  assert.deepEqual(PW.checkVoiceLines('系统：余额四百七十三万六千', q, names, { numberOk: true }).lines, ['系统：余额四百七十三万六千']);
+  assert.match(PW.checkVoiceLines('江澈（心声）：真不错啊', q, names, { numberOk: true }).error, /没有数字/);
+  assert.match(PW.checkVoiceLines('江澈（心声）：四百七十多万', q, names).error, /格式/);
+});
+
+test('验收：（短信）台词算画外，不要求发信人在画里（22-19 误判）', async () => {
+  const CQ = await import('../lib/agent/clip-qa.js');
+  assert.deepEqual(CQ.dialogueLinesOfShot({ dialogue: '韩志成（短信）：同学那边订了多少礼盒？' }), ['韩志成（画外）：同学那边订了多少礼盒？']);
+});
