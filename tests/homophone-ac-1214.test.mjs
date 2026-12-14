@@ -48,3 +48,12 @@ test('服装验收：只在机位那侧（画里一人）、写明不入画的�
   assert.deepEqual([...absentCharacters({ character_ids: ['c1', 'c2'], visual: '江澈和赵景程并肩走。' }, get)], []);
   assert.deepEqual([...absentCharacters({ character_ids: ['c1', 'c2'], visual: '他看向窗外。' }, get)], []);
 });
+
+test('C 往前一步：画面写外衣搭着、没有脱穿动作、资产穿着 → 画面预检不过', async () => {
+  const { outerwearOffInStoryboard } = await import('../lib/core/prompt-lints.js');
+  const worn = [{ description: '炭灰色西装外套（穿着、敞开不扣）' }];
+  assert.deepEqual(outerwearOffInStoryboard('顾闻山侧身挤出来，西装外套搭在左胳膊上，右手拿手机', worn), ['西装外套搭在']);
+  assert.deepEqual(outerwearOffInStoryboard('他热得脱下西装外套搭在左胳膊上', worn), []);
+  assert.deepEqual(outerwearOffInStoryboard('西装外套搭在左胳膊上', [{ description: '浅蓝衬衫，无西装外套' }]), []);
+  assert.deepEqual(outerwearOffInStoryboard('顾闻山敞着西装外套坐下', worn), []);
+});
