@@ -273,3 +273,23 @@ test('不带人数的背景人群也要整群定色；「空工位」不把整�
   assert.deepEqual(PW.crowdPaletteProblems('People are solid: nobody passes through the tables or other people.'), []);
   assert.deepEqual(PW.crowdPaletteProblems('About fifty other guests sit around, all in warm earth tones and soft colours.'), []);
 });
+
+test('同章忙：review-fix 排队等，不直接失败；两个都在等时先等的先上（总导 12-13 13-3）', async () => {
+  const JR = await import('../lib/agent/job-runner.js');
+  const p = core.Projects.create({ name: 'busy-wait' });
+  const a = core.Jobs.create({ projectId: p.id, type: 'review-fix', checkpoint: { chapter: '第1章' } });
+  const b = core.Jobs.create({ projectId: p.id, type: 'regenerate', checkpoint: { chapter: '第1章' } });
+  assert.equal(JR.activeJobOfChapter(p.id, '第1章', { ignore: a.id }).id, b.id);    // b 在干活：占章
+  JR.markChapterWait(b.id, true);
+  assert.equal(JR.activeJobOfChapter(p.id, '第1章', { ignore: a.id }).id, b.id);   // a 还没排队：b 排在前面，照样算占章（先来先上）
+  JR.markChapterWait(a.id, true);                                                    // a 后等
+  assert.equal(JR.activeJobOfChapter(p.id, '第1章', { ignore: a.id }).id, b.id);     // 先等的 b 先上
+  assert.equal(JR.activeJobOfChapter(p.id, '第1章', { ignore: b.id }), undefined);
+  JR.markChapterWait(a.id, false); JR.markChapterWait(b.id, false);
+  // submitWhenChapterFree：忙两次再成功
+  let n = 0; const marks = [];
+  const deps = { wait: async () => {}, markWait: (id, on) => marks.push(on), busyPollMs: 1 };
+  const r = await RF.submitWhenChapterFree(deps, {}, async () => { if (n++ < 2) throw Object.assign(new Error('busy'), { code: 'CHAPTER_BUSY' }); return { job: { id: 'w' } }; }, 'x');
+  assert.equal(r.job.id, 'w'); assert.equal(n, 3); assert.equal(marks.at(-1), false);
+  await assert.rejects(RF.submitWhenChapterFree(deps, {}, async () => { throw new Error('别的错'); }, 'x'), /别的错/);
+});
