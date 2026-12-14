@@ -23,3 +23,12 @@ test('续出去重：关单／回滚标作废，只标没有父任务的续出',
   clearSuperseded('rg000001'); clearSuperseded('rg000003');
   assert.equal(supersededReason(other, { list: [other] }), '');
 });
+
+test('排队先后放在 globalThis：两份模块实例也认同一个先后（总导 12-13 14-27、15-19 互等 40 分钟）', async () => {
+  const a = await import('../lib/agent/job-runner.js');
+  const b = await import('../lib/agent/job-runner.js?copy=2');
+  a.markChapterWait('w-first', true); b.markChapterWait('w-second', true);
+  assert.ok(globalThis.__icChapterWaitSince.get('w-first') < globalThis.__icChapterWaitSince.get('w-second'));
+  a.markChapterWait('w-first', false); b.markChapterWait('w-second', false);
+  assert.equal(globalThis.__icChapterWaitSince.has('w-first'), false);
+});
