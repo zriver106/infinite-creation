@@ -69,3 +69,10 @@ test('拆镜后一半是切过去的（视线切或换机位）不拿上一镜�
   assert.equal(S.isCutBetween({ camera: '中景，正面，固定' }, { visual: '他接着说', camera: '特写，膝头，固定' }), true);
   assert.equal(S.isCutBetween({ camera: '中景，正面，固定' }, { visual: '他接着说', camera: '中景，正面，缓推' }), false);
 });
+
+test('「同上」是同一机位，不算换机位（12-13 1-15）', async () => {
+  const F = await import('../lib/core/framing-trial.js');
+  const sub = ['0-3s：他喊｜近景，同上，固定', '3-6s：直接切。主管走开｜中景，工位旁，朝东南，固定', '6-8s：同一镜头。主管进门｜中景，同上，固定', '8-12s：直接切。他冷笑｜近景，工位前方，朝南，固定', '12-14s：直接切。他看手机｜中近景，朝南，固定'].join('\n');
+  assert.deepEqual(F.cameraChanges({ sub_shots: sub }), [3, 8, 12]);
+  assert.equal(F.splitPointOf({ sub_shots: sub }), 3);
+});
