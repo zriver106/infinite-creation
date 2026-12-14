@@ -16,6 +16,8 @@ def main():
     ap.add_argument("--model", required=True)
     ap.add_argument("--language", default="auto")
     ap.add_argument("--device", default="")
+    # 本剧专有名词（人名、地名、系统用语），只放词不放台词（总导 12-14：唐知夏听成唐之下）
+    ap.add_argument("--prompt", default="")
     a = ap.parse_args()
     import whisper
     kw = {"device": a.device} if a.device in ("cpu", "cuda") else {}
@@ -24,6 +26,8 @@ def main():
     tk = {"verbose": None, "condition_on_previous_text": False}
     if a.language and a.language != "auto":
         tk["language"] = a.language
+    if a.prompt:
+        tk["initial_prompt"] = a.prompt
     if a.device == "cpu":
         tk["fp16"] = False
     result = model.transcribe(a.audio, **tk)
