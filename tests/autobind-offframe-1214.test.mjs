@@ -35,3 +35,15 @@ test('以前自动补绑进来、画面写明不入画的人撤掉，连同补�
   const cur2 = { ...cur, visual: '赵景程走进画面。' };
   assert.equal((presencePlan([prev, cur2], A, ['b'], new Map([['b', autoAddedOf(logs)]]))[0] || { drop: [] }).drop.length, 0);
 });
+
+test('人已经撤了、他的服装还挂着：服装一并撤（12-14 10-11 撤了赵景程仍 10 张参考图）', async () => {
+  const { autoAddedOf } = await import('../lib/agent/presence-autobind.js');
+  const prev = sh('a', 10, '赵景程起身。', ['zjc', 'xn'], ['zjc_c']);
+  const cur = sh('b', 11, '画里只有夏宁一人。赵景程在画框左侧外，这一镜不入画。', ['xn'], ['zjc_c']);
+  const logs = [
+    { before: { character_ids: '["xn"]', costume_ids: '["zjc_c"]' }, after: { character_ids: '["xn","zjc"]', costume_ids: '["zjc_c"]' } },
+    { before: { character_ids: '["xn","zjc"]', costume_ids: '["zjc_c"]' }, after: { character_ids: '["xn"]', costume_ids: '["zjc_c"]' } },
+  ];
+  const p = presencePlan([prev, cur], A, ['b'], new Map([['b', autoAddedOf(logs)]]))[0];
+  assert.deepEqual(p.drop.map((d) => d.costumeIds), [['zjc_c']]);
+});
