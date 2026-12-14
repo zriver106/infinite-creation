@@ -18,7 +18,7 @@
 // GET 里的 ui_masters：系统合成、待审的屏幕字 UI 母版（图、名字、版式、母版字、哪些镜在用）；批准用 approve（asset_id, reason）
 // POST { action: 'reject_ui_master', asset_id, reason, kind? } → 退回合成母版：作废、解绑用它的镜（停在缺图不出片）；kind 给了就按新版式重新合成（待审）
 import { NextResponse } from 'next/server';
-import { Projects, withWriteContext, loadConfig } from '@/lib/core/index.js';
+import { Assets, Projects, withWriteContext, loadConfig } from '@/lib/core/index.js';
 import { loadWork, staleRows, threadsOf, rowsWithStatus, THREADS_KEY } from '@/lib/core/asset-image-work.js';
 import { h3Threads, amAlso } from '@/lib/core/h3-thread.js';
 import { getLocations } from '@/lib/core/locations.js';
@@ -65,7 +65,14 @@ export async function POST(req, { params }) {
     try { return NextResponse.json(await cancelInflight(id, String(body.asset_id || ''), { reason: String(body.reason || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
   if (action === 'drop_unused') {
-    try { return NextResponse.json(await dropUnused(id, String(body.asset_id || ''), { reason: String(body.reason || '') })); } catch (e) { return NextResponse.json({ error: e.message, code: e.code || '', shots: e.shots || [] }, { status: e.code === 'IN_USE' ? 409 : 400 }); }
+    try {
+      const a0 = Assets.get(String(body.asset_id || ''));
+      const r = await dropUnused(id, String(body.asset_id || ''), { reason: String(body.reason || '') });
+      // 关单后，等这张图的续出一起作废（总导 12-13：作废资产时挂在镜上的续出也一起清）
+      let dropped = [];
+      try { const { dropPendingRegenerates, shotsWaitingOnAsset } = await import('@/lib/agent/regen-dedupe.js'); dropped = dropPendingRegenerates(id, shotsWaitingOnAsset(id, a0), '资产「' + String((a0 && a0.name) || '') + '」已关单'); } catch { /* 去重失败不影响关单 */ }
+      return NextResponse.json(dropped.length ? { ...r, regenerates_dropped: dropped } : r);
+    } catch (e) { return NextResponse.json({ error: e.message, code: e.code || '', shots: e.shots || [] }, { status: e.code === 'IN_USE' ? 409 : 400 }); }
   }
   if (action === 'manual_done') {
     try { return NextResponse.json(await manualDone(id, String(body.asset_id || ''), { reason: String(body.reason || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }

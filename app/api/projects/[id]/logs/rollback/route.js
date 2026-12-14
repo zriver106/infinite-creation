@@ -21,6 +21,17 @@ export async function POST(req, { params }) {
       sinceTs: body?.since_ts,
       force: !!body?.force,
     });
+    // 回滚过的镜／资产：挂着的续出一起作废，按回滚后的状态再出（总导 12-13）
+    if (!result.blocked && Array.isArray(result.applied) && result.applied.length) {
+      try {
+        const { dropPendingRegenerates, shotsWaitingOnAsset } = await import('@/lib/agent/regen-dedupe.js');
+        const { Assets } = await import('@/lib/core/index.js');
+        const shots = new Set(result.applied.filter((a) => a.entity === 'shot').map((a) => a.entity_id));
+        for (const a of result.applied.filter((x) => x.entity === 'asset')) for (const sid of shotsWaitingOnAsset(id, Assets.get(a.entity_id) || { id: a.entity_id })) shots.add(sid);
+        const dropped = dropPendingRegenerates(id, [...shots], '回滚过，续出作废');
+        if (dropped.length) result.regenerates_dropped = dropped;
+      } catch { /* 去重失败不影响回滚 */ }
+    }
     // blocked=true：有变更在该日志之后被改过，未做任何回滚，交调用方决定是否 force
     return NextResponse.json(result, { status: result.blocked ? 409 : 200 });
   } catch (e) {
