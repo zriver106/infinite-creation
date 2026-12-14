@@ -1,12 +1,12 @@
 {
  "skill": "adapt-rules",
  "set": "改编（原著→剧本、分镜）",
- "version": "rules-73cc8d3c4c",
+ "version": "rules-dbc963b16b",
  "file": "规则全文.md",
- "file_md5": "62005594EAF0AD341C716733D4BFFAAE",
- "total_lines": 735,
- "base_end_line": 635,
- "base_chars": 38981,
+ "file_md5": "0C887797EF4CF837CA15BA999A9902B5",
+ "total_lines": 739,
+ "base_end_line": 639,
+ "base_chars": 38988,
  "base_budget_chars": 40000,
  "budget_chars": 110000,
  "budget_mode": "total",
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 940,
-   "checksum": "9F4A4C33"
+   "checksum": "58C35C0A"
   },
   {
    "id": "A",
@@ -33,8 +33,8 @@
    "when": [
     "always"
    ],
-   "chars": 3724,
-   "checksum": "7B61AF94"
+   "chars": 3718,
+   "checksum": "157D1E2E"
   },
   {
    "id": "R",
@@ -53,19 +53,19 @@
    "title": "S 分镜（同场锁、换装、站位、节奏、参考图）",
    "tier": "base",
    "start": 277,
-   "end": 518,
+   "end": 522,
    "when": [
     "always"
    ],
-   "chars": 15121,
-   "checksum": "DBA6FDB4"
+   "chars": 15134,
+   "checksum": "13A0956B"
   },
   {
    "id": "C",
    "title": "C 分镜层心声",
    "tier": "base",
-   "start": 520,
-   "end": 536,
+   "start": 524,
+   "end": 540,
    "when": [
     "always"
    ],
@@ -76,8 +76,8 @@
    "id": "J",
    "title": "J 资产与逐镜绑定（每章写分镜必读）",
    "tier": "base",
-   "start": 538,
-   "end": 634,
+   "start": 542,
+   "end": 638,
    "when": [
     "always"
    ],
@@ -88,8 +88,8 @@
    "id": "H2",
    "title": "H2 表现手段（Q 版、特效、谐音；冷门）",
    "tier": "volume",
-   "start": 639,
-   "end": 663,
+   "start": 643,
+   "end": 667,
    "when": [
     "expression"
    ],
@@ -100,8 +100,8 @@
    "id": "J2",
    "title": "J2 资产制作（资产分析、派图、审图时读）",
    "tier": "volume",
-   "start": 665,
-   "end": 735,
+   "start": 669,
+   "end": 739,
    "when": [
     "asset"
    ],

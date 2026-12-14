@@ -4,7 +4,7 @@ import { Shots, Assets, withWriteContext } from '@/lib/core/index.js';
 import { screenInsertOn } from '@/lib/core/screen-insert-switch.js';
 import { tx } from '@/lib/core/db.js';
 import { shiftBlockingForInsert } from '@/lib/core/blocking.js';
-import { planManualSplit, splitShotManually, splitOutScreenInsert } from '@/lib/core/shot-split.js';
+import { planManualSplit, splitShotManually, splitOutScreenInsert, unsplitShot } from '@/lib/core/shot-split.js';
 import { activeJobOfChapter } from '@/lib/agent/index.js';
 
 export const dynamic = 'force-dynamic';
@@ -13,6 +13,7 @@ export const dynamic = 'force-dynamic';
 //   GET  ?at=秒  → 预览：可选切点、前后两镜的时长 / 画面 / 台词（不落库）
 //   POST {at}    → 拆：原镜作废（可恢复），前一半落原镜号，后一半插在原镜号 +1，后面镜号顺延、站位表顺延待复核；
 //                   两镜提示词清空，交 IC 重新写后再出片。本章有任务在跑时不拆。
+//   DELETE        → 撤销拆镜（sid 是拆前的母镜）：拆出来的现役镜作废、母镜按原镜号恢复、后面镜号和站位表往回挪（总导 12-13）
 //   POST {screen_insert:true} → 把子段里的「插入手机 / 屏幕……」拆成单独的屏幕插入镜（ui_insert，本机用 UI 母版合成字），前后各成一镜（总导 12-12 5-24）
 function load(id, sid) {
   const shot = Shots.get(sid);
@@ -67,4 +68,23 @@ export async function POST(req, { params }) {
       });
     });
   } catch (e) { return NextResponse.json({ error: e.message }, { status: status(e) }); }
+}
+
+export async function DELETE(_req, { params }) {
+  const { id, sid } = await params;
+  const shot = Shots.get(sid);
+  if (!shot || shot.project_id !== id) return NextResponse.json({ error: '分镜不存在' }, { status: 404 });
+  if (activeJobOfChapter(id, shot.chapter)) return NextResponse.json({ error: '本章正在运行任务，等任务结束再撤销拆镜' }, { status: 409 });
+  try {
+    return await withWriteContext('DELETE /api/projects/:id/shots/:sid/split', async () => {
+      const r = tx(() => unsplitShot(id, sid));
+      let blocking = null;
+      const gap = r.retired.length - 1;
+      if (gap > 0) { try { blocking = shiftBlockingForInsert(id, shot.chapter, r.idx + 1 + gap, { n: -gap, why: '撤销拆镜，还原第' + r.idx + '镜' }); } catch (e) { blocking = { shifted: false, error: e.message }; } }
+      return NextResponse.json({ restored: { id: r.restored.id, idx: r.restored.idx, status: r.restored.status }, retired: r.retired, blocking });
+    });
+  } catch (e) {
+    const code = e && e.code;
+    return NextResponse.json({ error: e.message, code }, { status: code === 'NOT_FOUND' ? 404 : (code === 'NOT_SPLIT' || code === 'SHOT_BUSY' || code === 'IDX_TAKEN') ? 409 : 500 });
+  }
 }
