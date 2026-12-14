@@ -26,6 +26,8 @@
 
 - 目的：全屏铺满的手机界面、矢量画的假手机、脱离场景的空背景，看着假、难受。
 - 做法：手机永远在人物手里、在场景里：来电先响铃，人物从桌上或兜里拿起自己的手机，看一眼屏幕，再接起；看消息、余额、时间，镜头从他身后略高处或斜侧拍到手里亮着的屏幕（FX-012 身后机位），屏幕只占画面一部分，手和场景都在画里，背景可以虚，然后切回他的正面反应。屏幕上的字不让模型画：写 `the screen glows with an ordinary app page; its text is not readable at this distance`，要看清的字靠台词、系统声或人物念出来交代。
+- 看短信、聊天消息：消息原文用发信人的声音念出来，当画外音（像他在耳边说），字幕跟着；不让拿手机的人自己念，也不只给屏幕。写法：`On his phone screen, a message from his father; in the father's voice, as a voice-over, he hears: <d>...</d>`。同一条消息之后人物有反应，切回他的正面。（总导 12-13 22-19、22-21 整屏短信）
+- 屏幕上的字由后期合成到画里那块屏幕上，视频模型只画亮着的屏幕、不写字；合成没做到的镜，字靠发信人声音和字幕交代，屏幕不求可读。
 - 要求：不写全屏屏幕、`full-screen`、`fills the frame`、`flat UI`，不让屏幕正对镜头铺满画面。
 - 正例：`From behind Jiang Che, slightly above: his phone on the desk lights up and rings; he picks it up in his right hand and glances at the glowing screen, its text not readable at this distance; cut to his face as he answers.`
 - 反例：整屏白底上大字「宝宝 来电」，没有手、没有人、背景一片虚化的棕色。
