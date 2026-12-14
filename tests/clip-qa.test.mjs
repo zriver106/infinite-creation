@@ -174,3 +174,10 @@ test('心声嘴动：心声那几秒连拍 6 帧（0.3 秒），判据是张合�
   assert.equal(m.normalizeQa({ items: [{ key: 'lipsync', ok: true, mouth: '开开闭闭开开', note: '' }] }, ['lipsync']).items[0].ok, false);
   assert.equal(m.normalizeQa({ items: [{ key: 'lipsync', ok: true, mouth: '闭开开开', note: '' }] }, ['lipsync']).items[0].ok, true);
 });
+
+test('短片至少三帧：3 秒片抽头、中、尾（总导 12-13 4-23 只抽两帧）', async () => {
+  const m = await import('../lib/agent/clip-qa.js');
+  assert.deepEqual(m.qaFrameTimes(3.04), [0.3, 1.52, 2.74]);
+  assert.deepEqual(m.qaFrameTimes(10).slice(0, 2), [0.3, 2.3]);
+  assert.ok(m.qaFrameTimes(10).length >= 5);
+});
