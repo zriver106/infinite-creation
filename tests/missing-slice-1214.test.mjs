@@ -33,3 +33,9 @@ test('识别失败、对不上镜、只听到编出来的片尾语：照旧算�
   const r3 = await verifyMissingBySlices({ ...base, missing: [missing[0]] }, rows, async () => [{ start: 0, end: 3, text: '请不吝点赞 订阅 转发' }], lines);
   assert.equal(r3.missing.length, 1);
 });
+
+test('没听到的也记下复核听写（missing_slice），方便查为什么没解开', async () => {
+  const r = await verifyMissingBySlices({ ...base, missing: [missing[1]] }, rows, async () => [{ start: 0.6, end: 2, text: '对 唐之下' }], lines);
+  assert.equal(r.missing.length, 1);
+  assert.deepEqual(r.missing_slice, [{ idx: 3, text: '对，唐知夏。', asr: '对 唐之下', heard: false }]);
+});
