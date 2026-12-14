@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-d9086d18bf 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-d1602e052e 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -45,7 +45,7 @@ compatibility: Portable to any agent that can read local files — no external A
 | G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1543–L1624 | 规划一场时读一次 |
 
 地图结束。下面是基础规则。
-本段校验码：2868FDC6
+本段校验码：B94F6E4B
 
 ## A 铁律与流程
 
@@ -159,12 +159,12 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 
 #### 〔B-006〕 【待定】画风基线
 
-唯一风格句由总导定稿后写入本条；定稿前不改各镜现有风格句，也不写任何把画面锁到参考图的句子（见本类「不写画风锁定句」）。
+风格句定稿后写入本条；之前不改各镜现有风格句，不写把画面锁到参考图的句子（见 B-003）。
 
 ### 〔B-007〕 每段必写七项（照剧本拍到可以出片的细度）
 
-1. 开头画面：每个人在画面左还是右、朝哪、什么姿势、手里拿什么；桌上东西放在哪；光从哪边来。接上一段的，和上一段最后一帧一致。
-2. 时间轴整秒：动作、表情、台词在同一条轴上，写到「说到哪个字时做什么动作」。
+1. 开头画面：每个人在画面左还是右、朝哪、什么姿势、手里拿什么；桌上东西放在哪；光从哪边来。接上一段的和它最后一帧一致。
+2. 时间轴整秒：动作、表情、台词在同一条轴上，写到「说到哪个字时做什么动作」。衔接首帧的镜 `0-1s` 段不放 `<d>`（导出剪），台词从 1s 起。
 3. 每一小段的情绪；心声、画外声写清嘴型（闭着、抿着）。
 4. 景别和运镜：从什么画面开始、往哪走、多快、停在什么画面。
 5. 表现手法（Q 版、特效）写触发点和秒数。
@@ -172,7 +172,7 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 7. 空间：有系统算好的空间段就照抄；没有就按站位和场景写清，不留空。
 
 存盘会查开头画面和最后一帧，缺了提示。
-本段校验码：DE06C316
+本段校验码：2A451297
 
 ## G 规划与拆段（一场：时刻 → 系统装生成段 → 逐段写提示词）
 

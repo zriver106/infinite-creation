@@ -74,3 +74,14 @@ test('10-17：承接帧里说的台词导出会剪掉，单镜听写按剪完的
   const cut = await audioItem('x.mp4', shot, [], { asr: async () => segs, duration: 10, leadSec: 22 / 24 });
   assert.equal(cut.ok, false); assert.match(cut.note, /听不到的台词 1 句.*承接帧，导出会剪掉/);
 });
+
+test('承接镜存稿检查：1 秒内起的段里有 <d> 才算（段头可带括注；0-1s 写 nobody speaks、1s 起台词不算）', async () => {
+  const { dialogueBefore } = await import('../lib/core/cut-type.js');
+  assert.deepEqual(dialogueBefore('0-5s: the line starts at 1s: Qin says <d>[Chinese] 走备用核验得经理签。</d>\n5-9s: <d>x</d>', 0.92), [{ start: 0, end: 5 }], '25-29 型：首段从 0 起带台词');
+  assert.deepEqual(dialogueBefore('0-1s (no dialogue: nobody says a word): x\n1-3s (line): <d>我得问他。</d>', 0.92), []);
+  assert.deepEqual(dialogueBefore('0-1s: continuing, she says nothing yet; voice of the hob\n1-4s: <d>a</d>', 0.92), [], '没有 <d> 不算');
+  const src = fs.readFileSync(new URL('../lib/agent/prompt-write-mcp.js', import.meta.url), 'utf8');
+  assert.match(src, /dialogueBefore\(args\.video_prompt, LEAD_IN_CUT_SEC\)[\s\S]{0,600}code: 'LEAD_IN_DIALOGUE'/);
+  const rb = fs.readFileSync(new URL('../skills/h3-prompt-writing/规则全文.md', import.meta.url), 'utf8');
+  assert.match(rb, /衔接首帧的镜 `0-1s` 段不放 `<d>`/);
+});
