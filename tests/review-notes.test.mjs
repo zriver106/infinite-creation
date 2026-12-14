@@ -102,7 +102,8 @@ test('按审片意见重出：普通镜重写提示词、出片验收选用；�
   const { job } = RF.startReviewFix({ projectId: p.id, chapter: '第13章', deps });
   for (let i = 0; i < 300 && !['done', 'failed', 'cancelled'].includes(core.Jobs.get(job.id).status); i++) await new Promise((r) => setTimeout(r, 10));
   assert.equal(core.Jobs.get(job.id).status, 'done', core.Jobs.get(job.id).error || '');
-  assert.deepEqual(writes, [{ ids: [a.id], target: 'video_prompt' }, { ids: [ins.id], target: 'visual' }]);
+  // 12-13：先改画面再写提示词（全屏插入镜转人物镜两步都要）
+  assert.deepEqual(writes, [{ ids: [ins.id], target: 'visual' }, { ids: [a.id], target: 'video_prompt' }]);
   const notes = RN.loadReviewNotes(p.id);
   assert.equal(notes.find((n) => n.shot_id === a.id).status, 'selected');
   assert.equal(notes.find((n) => n.shot_id === ins.id).status, 'waiting_master');

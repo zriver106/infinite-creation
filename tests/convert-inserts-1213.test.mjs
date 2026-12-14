@@ -1,0 +1,62 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'ic-conv-'));
+process.env.IC_DATA_DIR = TMP;
+const core = await import('../lib/core/index.js');
+const IC = await import('../lib/core/insert-convert.js');
+const PW = await import('../lib/agent/prompt-write-mcp.js');
+const RF = await import('../lib/agent/review-fix.js');
+const OL = await import('../lib/core/offscreen-lines.js');
+
+const SMS = '插入：「爸」「同学那边订了多少礼盒？」「明天仓里要不要留货？」。后座。韩子骁掏出手机，屏幕上是父亲的消息。';
+
+test('分类与原文（总导 12-13 分类表）', () => {
+  assert.equal(IC.classifyInsert(SMS), 'message');
+  assert.equal(IC.classifyInsert('插入：「程晓棠 来电」。载体：江澈的手机屏幕'), 'call');
+  assert.equal(IC.classifyInsert('插入：【当前累计交易次数：10】。光幕正面'), 'panel');
+  assert.equal(IC.classifyInsert('插入：余额 4,736,218.50元。手机银行App'), 'money');
+  assert.equal(IC.classifyInsert('插入：「6:00」。载体：江澈的手机锁屏'), 'time');
+  assert.equal(IC.classifyInsert('插入：「乙方签字：江澈」。茶几上摊开的纸质购房合同'), 'paper');
+  assert.deepEqual(IC.insertQuotes(SMS), ['爸', '同学那边订了多少礼盒？', '明天仓里要不要留货？']);
+  assert.deepEqual(IC.insertQuotes('插入：已结清。手机屏幕插入镜'), ['已结清']);
+});
+
+test('转人物镜落库：标普通镜、清提示词、改硬切，下一镜不再接插入镜前一镜尾帧；保留的金额改 1.5 秒', () => {
+  const p = core.Projects.create({ name: 'conv' });
+  const ch = core.Chapters.list(p.id)[0];
+  const a = core.Shots.create(p.id, { chapter: ch.title, idx: 1, visual: '韩子骁上车', status: 'done', video_path: 'x.mp4' });
+  const b = core.Shots.create(p.id, { chapter: ch.title, idx: 2, visual: SMS, mode: 'ui_insert', duration: 2, video_prompt: 'old' });
+  const c = core.Shots.create(p.id, { chapter: ch.title, idx: 3, visual: '许曼宁坐到他旁边', status: 'done' });
+  const d = core.Shots.create(p.id, { chapter: ch.title, idx: 4, visual: '插入：「到账 9,000,000.00元」。手机', mode: 'ui_insert', duration: 2 });
+  core.Shots.setCutIn(c.id, { state: 'head', reason: '接插入镜前一镜' });
+  const plan = IC.planConvertInserts(core.Shots.list(p.id), { keepIds: [d.id] });
+  assert.deepEqual(plan.convert.map((x) => x.shot.id), [b.id]); assert.deepEqual(plan.keep.map((x) => x.id), [d.id]);
+  core.withWriteContext('t', () => IC.applyConvertInserts(p.id, ch.title, plan));
+  const b2 = core.Shots.get(b.id);
+  assert.equal(b2.mode, ''); assert.equal(b2.video_prompt, '');
+  assert.equal(IC.isConvertPending(b2), true);
+  assert.equal(JSON.parse(b2.cut_in).state, 'none');
+  assert.equal(JSON.parse(core.Shots.get(c.id).cut_in).state, 'none');
+  assert.equal(Number(core.Shots.get(d.id).duration), 1.5);
+  // review-fix：转来的镜先改画面
+  assert.equal(RF.needsVisual(b2), true);
+  assert.equal(RF.needsVisual({ ...b2, visual: '后座，从韩子骁身后拍他手里的手机' }), false);
+  assert.equal(IC.isInsertShot(core.Shots.get(a.id)), false);
+});
+
+test('S-030 念白行：发信人是人物名、原文一字不差（标点不计）', () => {
+  const q = IC.insertQuotes(SMS); const names = ['韩子骁', '韩志成', '许曼宁'];
+  assert.deepEqual(PW.checkVoiceLines('韩志成（短信）：同学那边订了多少礼盒？明天仓里要不要留货？', q, names).lines, ['韩志成（短信）：同学那边订了多少礼盒？明天仓里要不要留货？']);
+  assert.match(PW.checkVoiceLines('韩志成（短信）：同学那边订了多少礼盒，你快说', q, names).error, /不在原插入镜/);
+  assert.match(PW.checkVoiceLines('父亲（短信）：同学那边订了多少礼盒？', q, names).error, /不是本项目的人物名/);
+  assert.match(PW.checkVoiceLines('韩志成：同学那边订了多少礼盒？', q, names).error, /格式/);
+});
+
+test('（短信）算画外台词，发信人本人音色念', () => {
+  assert.equal(OL.isOffscreenLine('韩志成（短信）：同学那边订了多少礼盒？'), true);
+  assert.equal(OL.isOffscreenPersonLine('韩志成（短信）：同学那边订了多少礼盒？'), true);
+});
