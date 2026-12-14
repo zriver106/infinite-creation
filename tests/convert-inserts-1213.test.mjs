@@ -180,7 +180,34 @@ test('review-fix 被取消：等子任务时一起停掉子任务（12-13 取消
 
 test('承接连带在哪儿停：硬切的不重出，已对着上一镜现选片出过两条的不再出（总导 12-13 第6章一镜带出五镜）', () => {
   const head = { id: 'a', cut_in: JSON.stringify({ state: 'head' }) }, none = { id: 'b', cut_in: JSON.stringify({ state: 'none' }) }, tried = { id: 'c', cut_in: JSON.stringify({ state: 'head' }) };
-  const deps = { getVideo: () => ({ created_at: 100 }), listVideos: (sid) => (sid === 'c' ? [{ created_at: 50 }, { created_at: 200 }, { created_at: 300 }] : [{ created_at: 50 }, { created_at: 150 }]) };
+  const deps = { listVideos: (sid) => (sid === 'c' ? [{ lead_in_from: 'old' }, { lead_in_from: 'v' }, { lead_in_from: 'v' }] : [{ lead_in_from: 'old' }, { lead_in_from: 'v' }]) };
   const out = RF.staleToRerender([{ shot: head, current: 'v' }, { shot: none, current: 'v' }, { shot: tried, current: 'v' }, { shot: head, current: 'v', cross: true }], deps);
   assert.deepEqual(out.map((x) => x.shot.id), ['a']);
+});
+
+test('承接过期已试满两条：兜底真把接新尾帧的最轻一条选上，不留接旧尾帧那条（总导 12-13）', async () => {
+  const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
+  const p = core.Projects.create({ name: 'stale-settle' });
+  const ch = core.Chapters.list(p.id)[0];
+  const a = core.Shots.create(p.id, { chapter: ch.title, idx: 1, visual: 'A' });
+  const b = core.Shots.create(p.id, { chapter: ch.title, idx: 2, visual: 'B' });
+  core.Shots.setCutIn(b.id, { state: 'head', reason: '接上一镜' });
+  const aOld = core.ShotVideos.create(p.id, a.id, { idx: 0, video_path: 'shots/a0.mp4' });
+  const aNew = core.ShotVideos.create(p.id, a.id, { idx: 1, video_path: 'shots/a1.mp4' });
+  core.ShotVideos.setSelected(a.id, aNew.id);
+  const bOld = core.ShotVideos.create(p.id, b.id, { idx: 0, video_path: 'shots/b0.mp4', lead_in_frames: 8, lead_in_from: aOld.id });
+  core.ShotVideos.setSelected(b.id, bOld.id);
+  const b1 = core.ShotVideos.create(p.id, b.id, { idx: 1, video_path: 'shots/b1.mp4', lead_in_frames: 8, lead_in_from: aNew.id });
+  const b2 = core.ShotVideos.create(p.id, b.id, { idx: 2, video_path: 'shots/b2.mp4', lead_in_frames: 8, lead_in_from: aNew.id });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-')); const qa = (id, items) => fs.writeFileSync(path.join(dir, id + '.json'), JSON.stringify({ items }));
+  qa(bOld.id, [{ key: 'blocking', ok: true }]);                                     // 旧片验收最好，但接的是旧尾帧
+  qa(b1.id, [{ key: 'blocking', ok: false }, { key: 'crowd', ok: false }]);
+  qa(b2.id, [{ key: 'blocking', ok: false }]);                                       // 新片里最轻
+  const deps = { qaFile: (_p, id) => path.join(dir, id + '.json') };
+  const x = { shot: core.Shots.get(b.id), current: aNew.id };
+  const r = RF.settleStaleByFallback({ projectId: p.id }, deps, x);
+  assert.equal(r.status, 'fallback');
+  assert.equal(core.ShotVideos.selectedForShot(b.id).id, b2.id);
+  assert.equal(RF.staleToSettle([x], { listVideos: (sid) => core.ShotVideos.listByShot(sid) }).length, 1);
+  assert.equal(RF.staleToRerender([x], { listVideos: (sid) => core.ShotVideos.listByShot(sid) }).length, 0);
 });
