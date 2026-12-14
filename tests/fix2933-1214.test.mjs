@@ -40,8 +40,8 @@ test('c 光幕字：照着念的镜用念的那几句，不拿本章前一镜的
   assert.deepEqual(readPanelLines('江澈（念）：当前可交易物品：黄金、祛病丸\n江澈（念）：交易冷却时间：23小时59分\n江澈：好吧'), ['当前可交易物品：黄金、祛病丸', '交易冷却时间：23小时59分']);
   const carry = ['叮——首次完成一百次交易', '触发隐藏奖励'];
   assert.deepEqual(panelLinesOf('他看着光幕', '江澈（念）：当前可交易物品：黄金、祛病丸', carry), ['当前可交易物品：黄金、祛病丸']);
-  assert.deepEqual(panelLinesOf('他看着光幕', '江澈（念）：交易所需物品：面粉', ['交易系统', '交易所需物品：面粉']), ['交易系统', '交易所需物品：面粉'], '念的前面光幕原样有：沿用整块');
-  assert.deepEqual(panelLinesOf('他看着光幕', '江澈：好吧', carry), carry, '没念：照旧沿用');
+  assert.deepEqual(panelLinesOf('他看着光幕', '江澈（念）：交易所需物品：面粉', ['交易系统', '交易所需物品：面粉']), ['交易所需物品：面粉'], '不沿用前面整块，只叠念的（12-14 总导）');
+  assert.deepEqual(panelLinesOf('他看着光幕', '江澈：好吧', carry), [], '没念、没【】、没系统台词：不叠（12-14 总导取消沿用）');
   assert.deepEqual(panelLinesOf('【交易系统】', '江澈（念）：别的', carry), ['交易系统'], '本镜写明的最先');
   const P = 'The upper part of the frame at screen-left stays open background';
   const sh = [

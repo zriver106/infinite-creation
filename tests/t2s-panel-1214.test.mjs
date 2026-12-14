@@ -11,9 +11,9 @@ test('EP8 8-4：听写出繁体（6樓／頂樓／沒電梯）按简体比，不
   assert.deepEqual(r.missing, []); assert.deepEqual(r.extra || [], []);
 });
 
-test('光幕字：本镜有系统播报就用它，不沿用前面的（8-16）；没有才沿用', () => {
+test('光幕字只取本镜：【】→念→系统台词，都没有不叠（不沿用前面镜）', () => {
   assert.deepEqual(panelLinesOf('他看向光幕', '系统：当前累计交易次数，四次。', ['叮——检测到可交易物品', '请问是否立刻交易']), ['当前累计交易次数', '四次']);
-  assert.deepEqual(panelLinesOf('他看向光幕', '江澈：一次最多三样？', ['叮——检测到可交易物品']), ['叮——检测到可交易物品']);
+  assert.deepEqual(panelLinesOf('他看向光幕', '江澈：一次最多三样？', ['叮——检测到可交易物品']), []);
   assert.deepEqual(panelLinesOf('他看向光幕【可交易：蛋炒饭】', '系统：当前累计交易次数，四次。', []), ['可交易：蛋炒饭'], '写明的【】最先');
   const P = 'upper part of the frame at screen-right stays open background';
   const sh = [
@@ -24,11 +24,23 @@ test('光幕字：本镜有系统播报就用它，不沿用前面的（8-16）�
   ];
   const m = panelSpecsOfChapter(sh);
   assert.deepEqual(m.get('c').lines, ['当前累计交易次数', '四次']);
-  assert.deepEqual(m.get('d').lines, ['当前累计交易次数', '四次'], '后面沿用新的这页');
+  assert.equal(m.has('b'), false, '8-13 没自己的字不叠'); assert.equal(m.has('d'), false, '8-17 也不沿用');
 });
 
 test('规则书：留空叠字的光幕把字写进【】（adapt-rules S-13、S3）', () => {
   const rb = fs.readFileSync(new URL('../skills/adapt-rules/规则全文.md', import.meta.url), 'utf8');
   assert.match(rb, /后期叠字的光幕，字写进【】（见 S3）/);
-  assert.match(rb, /要叠的字写进画面的【…】（一行一个，最多 3 个），换页、数字变了的镜重写【】/);
+  assert.match(rb, /每个光幕镜写自己的【】（换页、数字变了照新的写），不沿用前面镜的字/);
+});
+
+test('画面预检：有光幕要叠字却没有【】/念/系统台词就判不过；只写光幕消失的不算', async () => {
+  const { panelTextMissing } = await import('../lib/core/panel-overlay.js');
+  assert.equal(panelTextMissing({ visual: '他侧头看向身边，那一侧留空给后期合成的交易系统光幕（可交易物品、四样外卖）', dialogue: '' }), true);
+  assert.equal(panelTextMissing({ visual: '他侧头看光幕【可交易：蛋炒饭、青椒拌饭】', dialogue: '' }), false);
+  assert.equal(panelTextMissing({ visual: '他看向光幕', dialogue: '系统：当前累计交易次数，四次。' }), false);
+  assert.equal(panelTextMissing({ visual: '他看向光幕', dialogue: '江澈（念）：当前可交易物品：黄金' }), false);
+  for (const v of ['光幕消失，他站起身', '直接切。光幕已经收起。他把金砖捡起来', '光幕随之收起，他把手机揣回裤兜', '他抬头看着刚才光幕所在的半空，那儿空荡荡的', '光幕已经不在。他叹口气']) assert.equal(panelTextMissing({ visual: v, dialogue: '' }), false, v);
+  assert.equal(panelTextMissing({ visual: '插入：光幕', dialogue: '' }), false, '插入镜另有流程');
+  const src = fs.readFileSync(new URL('../lib/agent/prompt-write-mcp.js', import.meta.url), 'utf8');
+  assert.match(src, /if \(panelTextMissing\(shot\)\) out\.push\('S-013/);
 });

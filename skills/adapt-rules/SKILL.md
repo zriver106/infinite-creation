@@ -2,7 +2,7 @@
 name: adapt-rules
 description: 改编规则（原著→剧本、分镜）：地图 + 基础规则，按行号读分册。IC 加载剧本、分镜类技能时附上。
 ---
-<!-- rulebook:generated rules-4903d22bd9 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-2f01201106 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（改编（原著→剧本、分镜））：使用方法
 
@@ -23,7 +23,7 @@ description: 改编规则（原著→剧本、分镜）：地图 + 基础规则�
 | S3 | S3 插入镜转人物镜（「插入：」镜读） | 分册 | L741–L758 | insert |
 
 地图结束。下面是基础规则。
-本段校验码：96886E5D
+本段校验码：4E64056A
 
 ## A 铁律与流程
 
