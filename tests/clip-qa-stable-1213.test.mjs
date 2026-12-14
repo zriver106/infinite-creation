@@ -15,3 +15,8 @@ test('验收输入指纹：同一提示词同一组图同一个值，任一变�
   fs.writeFileSync(b, 'BBC');
   assert.notEqual(Q.qaInputHash('看这条片', [a, b], {}), h1);
 });
+
+test('验收站位：「X这侧，朝Y」画里一人是 Y（12-13 11-10）', () => {
+  const p = Q.qaPrompt({ frameTimes: [1], cast: [] });
+  assert.match(typeof p === 'string' ? p : JSON.stringify(p), /机位在 X 身边、拍的是 Y/);
+});

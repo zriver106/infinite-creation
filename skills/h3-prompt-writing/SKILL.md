@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-2c3bb3e15a 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-ccce2d56f2 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -42,10 +42,10 @@ compatibility: Portable to any agent that can read local files — no external A
 | B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L1180–L1221 | 用到时再查 |
 | Q | Q 审片 | 分册 | L1223–L1350 | 用到时再查 |
 | X | X 导出、合成与交付 | 分册 | L1352–L1536 | 用到时再查 |
-| G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1538–L1612 | 规划一场时读一次 |
+| G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1538–L1619 | 规划一场时读一次 |
 
 地图结束。下面是基础规则。
-本段校验码：B3E4F6C3
+本段校验码：8FA9C54F
 
 ## A 铁律与流程
 

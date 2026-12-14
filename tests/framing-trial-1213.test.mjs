@@ -51,3 +51,21 @@ test('runFramingTrial：B 先重写分镜再写提示词再出片；A 拆完直�
   assert.deepEqual(calls[0], 'prompt'); assert.equal(calls.filter((c) => c.startsWith('render')).length, 2);
   for (const id of r.chapters[0].shots) assert.equal(F.framingModeOf(p.id, id, {}), 'A');
 });
+
+test('规则 A 拆点两边都不短于 3 秒；拆完还有机位变化的按 B 写（总导 12-13）', async () => {
+  const F = await import('../lib/core/framing-trial.js');
+  const sub = ['0-2s：他坐着｜中景，正面，固定', '2-6s：视线切。他看手机｜特写，手机，固定', '6-8s：他抬头｜中景，正面，固定'].join('\n');
+  assert.deepEqual(F.cameraChanges({ sub_shots: sub }), [2, 6]);
+  assert.equal(F.splitPointOf({ sub_shots: sub }), null);
+  const sub2 = ['0-4s：他坐着｜中景，正面，固定', '4-8s：视线切。他看手机｜特写，手机，固定'].join('\n');
+  assert.equal(F.splitPointOf({ sub_shots: sub2 }), 4);
+  assert.equal(F.modeAfterSplit({ sub_shots: sub }), 'B');
+  assert.equal(F.modeAfterSplit({ sub_shots: '0-4s：他坐着｜中景，正面，固定\n4-6s：他起身｜中景，正面，缓推' }), 'A');
+});
+
+test('拆镜后一半是切过去的（视线切或换机位）不拿上一镜尾帧当首帧（12-13 30-17）', async () => {
+  const S = await import('../lib/core/shot-split.js');
+  assert.equal(S.isCutBetween({ camera: '中景，正面，固定' }, { visual: '视线切。指南摊在膝头', camera: '特写，膝头，固定' }), true);
+  assert.equal(S.isCutBetween({ camera: '中景，正面，固定' }, { visual: '他接着说', camera: '特写，膝头，固定' }), true);
+  assert.equal(S.isCutBetween({ camera: '中景，正面，固定' }, { visual: '他接着说', camera: '中景，正面，缓推' }), false);
+});

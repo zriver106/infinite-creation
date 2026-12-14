@@ -1,10 +1,10 @@
 {
  "skill": "h3-prompt-writing",
  "set": "写视频提示词",
- "version": "rules-2c3bb3e15a",
+ "version": "rules-ccce2d56f2",
  "file": "规则全文.md",
- "file_md5": "A467C247C0F28452B6D806A67D50CFCE",
- "total_lines": 1612,
+ "file_md5": "7964A0E931D2A3A37135A39738319270",
+ "total_lines": 1619,
  "base_end_line": 460,
  "base_chars": 38976,
  "base_budget_chars": 40000,
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 3048,
-   "checksum": "B3E4F6C3"
+   "checksum": "8FA9C54F"
   },
   {
    "id": "A",
@@ -345,12 +345,12 @@
    "title": "G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词",
    "tier": "volume",
    "start": 1538,
-   "end": 1612,
+   "end": 1619,
    "when": [
     "plan"
    ],
-   "chars": 6085,
-   "checksum": "14590D90"
+   "chars": 6646,
+   "checksum": "0273C789"
   }
  ]
 }
