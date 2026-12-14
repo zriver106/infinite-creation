@@ -75,10 +75,17 @@ test('时长：短信留够发信人念完，金额 3 秒；念数字可用心�
   assert.deepEqual(PW.checkVoiceLines('江澈（心声）：四百七十多万', q, names, { numberOk: true }).lines, ['江澈（心声）：四百七十多万']);
   assert.deepEqual(PW.checkVoiceLines('系统：余额四百七十三万六千', q, names, { numberOk: true }).lines, ['系统：余额四百七十三万六千']);
   assert.match(PW.checkVoiceLines('江澈（心声）：真不错啊', q, names, { numberOk: true }).error, /没有数字/);
+  assert.deepEqual(PW.checkVoiceLines('江澈：四百七十多万', q, names, { numberOk: true }).lines, ['江澈：四百七十多万']);
   assert.match(PW.checkVoiceLines('江澈（心声）：四百七十多万', q, names).error, /格式/);
 });
 
 test('验收：（短信）台词算画外，不要求发信人在画里（22-19 误判）', async () => {
   const CQ = await import('../lib/agent/clip-qa.js');
   assert.deepEqual(CQ.dialogueLinesOfShot({ dialogue: '韩志成（短信）：同学那边订了多少礼盒？' }), ['韩志成（画外）：同学那边订了多少礼盒？']);
+});
+
+test('验收：分镜里有人，画里一个人都没有判空镜（panel 硬项，总导 12-13 24-28）', async () => {
+  const CQ = await import('../lib/agent/clip-qa.js');
+  const p = CQ.qaPrompt({ space: 'x', faceNames: ['江澈'], faceImages: 1 });
+  assert.match(String(p.text || p), /④分镜写了江澈在场/);
 });
