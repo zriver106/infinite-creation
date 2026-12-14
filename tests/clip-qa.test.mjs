@@ -181,3 +181,13 @@ test('短片至少三帧：3 秒片抽头、中、尾（总导 12-13 4-23 只抽
   assert.deepEqual(m.qaFrameTimes(10).slice(0, 2), [0.3, 2.3]);
   assert.ok(m.qaFrameTimes(10).length >= 5);
 });
+
+test('人数项三取二：只改人数项，别的项不动（总导 12-13）', async () => {
+  const m = await import('../lib/agent/clip-qa.js');
+  const res = { verdict: 'fail', items: [{ key: 'crowd', ok: false, note: '空座有人坐' }, { key: 'blocking', ok: true, note: '' }], failed: [] };
+  const a = m.voteCrowd(res, [{ key: 'crowd', ok: true, note: '没问题' }, { key: 'crowd', ok: true, note: '没问题2' }]);
+  assert.equal(a.items[0].ok, true); assert.match(a.items[0].note, /3 次里 2 次过/); assert.equal(a.verdict, 'pass');
+  const b = m.voteCrowd(res, [{ key: 'crowd', ok: false, note: '空座有人坐2' }, { key: 'crowd', ok: true, note: '' }]);
+  assert.equal(b.items[0].ok, false); assert.equal(b.items[1].ok, true); assert.equal(b.verdict, 'fail');
+  assert.equal(m.voteCrowd(res, []), res);
+});
