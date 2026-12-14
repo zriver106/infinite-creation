@@ -8,7 +8,7 @@ import { startReviewFix } from '@/lib/agent/review-fix.js';
 export const dynamic = 'force-dynamic';
 
 // 全屏插入镜转人物镜（总导 12-13）：POST { shot_ids?, keep_ids?, dry_run? }
-// shot_ids 不传＝本章全部插入镜；keep_ids＝剧情转折点保留全屏的金额镜（改 1.5 秒，本机母版合成重出）。
+// shot_ids 不传＝本章全部插入镜；keep_ids：例外保留全屏的镜（改 1.5 秒，本机母版合成重出）——现行口径一个都不留（总导 12-13），默认不传。
 // 转的镜：标普通镜、清旧提示词、改硬切 → 交 review-fix（不带意见）：按改编规则书 S-030 改画面 → 按 H3 规则书写提示词 → 480p 出片 → 验收选用，
 // 两轮没过走兜底；承接的下一镜跟着重出。
 export async function POST(req, { params }) {
