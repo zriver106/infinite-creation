@@ -171,3 +171,9 @@ test('原镜没绑人又查不出是谁：照样转，交给分镜改写定人�
   assert.deepEqual(r.owner_from_rewrite.map((x) => x.id), [s2.id]);
   assert.equal(core.Shots.get(s2.id).mode, ''); assert.deepEqual(core.Shots.get(s2.id).character_ids, []);
 });
+
+test('review-fix 被取消：等子任务时一起停掉子任务（12-13 取消后写稿还在跑）', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../lib/agent/review-fix.js', import.meta.url), 'utf8');
+  assert.match(src, /deps\.stopChild\(id\)/);
+  assert.match(src, /const stopFlag = isAborted\(job\.id\)/);
+});
