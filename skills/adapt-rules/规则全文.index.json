@@ -1,10 +1,10 @@
 {
  "skill": "adapt-rules",
  "set": "改编（原著→剧本、分镜）",
- "version": "rules-45a1dcd701",
+ "version": "rules-fc1aca21e1",
  "file": "规则全文.md",
- "file_md5": "38A24E81EB4C1F29D5AA24103F1304C9",
- "total_lines": 769,
+ "file_md5": "7AFCAFC66927585E18F7CE9CF5A3FC06",
+ "total_lines": 780,
  "base_end_line": 639,
  "base_chars": 38998,
  "base_budget_chars": 40000,
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 995,
-   "checksum": "036FB7FD"
+   "checksum": "452F89BD"
   },
   {
    "id": "A",
@@ -101,19 +101,19 @@
    "title": "J2 资产制作（资产分析、派图、审图时读）",
    "tier": "volume",
    "start": 669,
-   "end": 750,
+   "end": 761,
    "when": [
     "asset"
    ],
-   "chars": 6866,
-   "checksum": "BBB5F904"
+   "chars": 7352,
+   "checksum": "2AF1C2C6"
   },
   {
    "id": "S3",
    "title": "S3 插入镜转人物镜（「插入：」镜读）",
    "tier": "volume",
-   "start": 752,
-   "end": 769,
+   "start": 763,
+   "end": 780,
    "when": [
     "insert"
    ],
