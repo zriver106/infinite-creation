@@ -104,7 +104,15 @@ test('意外重启照常计次：续满 2 次再断就不续', () => {
 test('上线重启前已写完的镜：续接时带上 written_ids，不再整章重写（12-15 01:25）', () => {
   const J = fakeJobs([{ id: 'a', type: 'review-fix', status: 'interrupted', projectId: 'p', startedAt: 1000, checkpoint: { chapter: '第1章', rule_only: false, export: true, no_fallback: true, shot_ids: ['s1', 's2'], written_ids: ['s1', 's2'] } }]);
   const calls = [];
-  resumeReviewFixes([J.get('a')], { planned: true, start: (o) => { calls.push(o); return { job: { id: 'n1' } }; }, deps: { Jobs: J, Shots: S, ShotVideos: SV({}), staleOf: () => [] } });
+  resumeReviewFixes([J.get('a')], { planned: true, start: (o) => { calls.push(o); return { job: { id: 'n1' } }; }, deps: { Jobs: J, Shots: S, ShotVideos: SV({}), staleOf: () => [], historyLines: () => [] } });
   assert.deepEqual(calls[0].writtenIds, ['s1', 's2']);
   assert.equal(calls[0].noFallback, true);
+});
+
+test('没记 written_ids 的旧任务：按写稿记录找本章、任务开始后写过的镜', async () => {
+  const { writtenSince } = await import('../lib/agent/review-fix-resume.js');
+  const job = { projectId: 'p', startedAt: 1000, checkpoint: { chapter: '第1章' } };
+  const hist = [{ action: 'rewrite', chapter: '第1章', ts: 1500, shot_id: 's1' }, { action: 'rewrite', chapter: '第1章', ts: 500, shot_id: 's2' }, { action: 'rewrite_visual', chapter: '第1章', ts: 1600, shot_id: 's3' }, { action: 'rewrite', chapter: '第2章', ts: 1600, shot_id: 's4' }];
+  assert.deepEqual(writtenSince(job, { historyLines: () => hist }), ['s1']);
+  assert.deepEqual(writtenSince({ ...job, checkpoint: { chapter: '第1章', written_ids: ['x'] } }, { historyLines: () => hist }), ['x']);
 });
