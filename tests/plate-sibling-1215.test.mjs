@@ -16,3 +16,10 @@ test('空场图没登记底图：同地点另一张已审空场图作底，其�
   assert.equal(plateSiblingOf(A, { asset_id: 'y', name: '学生街·奶茶店·空场·正向' }), null);
   assert.equal(plateSiblingOf(A, { asset_id: 'z', name: 'L02_MV·五缘金店·店内·多视角定义图' }), null, '不是空场行不管');
 });
+
+test('同地点空场图和旧 _MV 认成同一地点（refs 绑了空场图就不送旧 _MV）', async () => {
+  const { placeOfScene } = await import('../lib/core/refs.js');
+  assert.equal(placeOfScene('L02_MV·五缘金店·店门外街边·多视角定义图'), '五缘金店·店门外街边');
+  assert.equal(placeOfScene('五缘金店·店门外街边·空场·朝店门'), '五缘金店·店门外街边');
+  assert.notEqual(placeOfScene('L02_MV·五缘金店·店内·多视角定义图'), placeOfScene('五缘金店·店门外街边·空场·朝店门'));
+});
