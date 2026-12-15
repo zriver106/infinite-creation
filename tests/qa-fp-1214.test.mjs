@@ -83,3 +83,11 @@ test('待定后又过了的镜不排下一轮', () => {
   const r = RB.nextRound('p', cp, cp.items[0], 1, deps);
   assert.deepEqual(r.requeued, ['b']);
 });
+
+test('剧本里本来就有两句同样内容（报价＋照小票念）不算重复；真念两遍照拦', async () => {
+  const { compareAsr, normLine } = await import('../lib/core/audio-qa.js');
+  const L = [['2', '鞋子三千二，衣服一万三千八，一共一万七。'], ['3', '鞋子 3200元　衣服 13800元　合计 17000元']].map(([idx, t]) => ({ idx, text: t, n: normLine(t), alts: [] }));
+  const a = { start: 24.5, end: 27, text: '鞋子三千二，衣服一万三千八，一共一万七。' };
+  assert.equal(compareAsr([a, { start: 28.3, end: 31, text: '鞋子三千二百元，衣服一万三千八百元，合计一万七千元。' }], L).dup.length, 0);
+  assert.equal(compareAsr([a, { start: 29, end: 31, text: a.text }], [L[0]]).dup.length, 1);
+});
