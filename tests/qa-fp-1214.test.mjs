@@ -59,3 +59,20 @@ test('不兜底条目跑完：没过的镜排下一轮；第 3 轮还不过记�
   assert.match(cp3.items[0].note, /连续 3 轮没过/);
   assert.equal(RB.nextRound('p', { items: [] }, { state: 'done', jobs: ['j1'] }, 1, deps), null, '没开不兜底的不续');
 });
+
+test('同一章后面还有排着的条目：这一条不导出，最后一条才导', () => {
+  const J = new Map(); let k = 0;
+  const Jobs = { create: (o) => { const j = { id: 'j' + (++k), status: 'running', ...o }; J.set(j.id, j); return j; }, get: (id) => J.get(id), update: (id, f) => { const j = { ...J.get(id), ...f }; J.set(id, j); return j; }, list: () => [...J.values()] };
+  const shots = [{ id: 's1', chapter: '第1章', idx: 1, status: 'done' }, { id: 's2', chapter: '第1章', idx: 2, status: 'done' }, { id: 's3', chapter: '第2章', idx: 1, status: 'done' }];
+  const started = [];
+  const deps = { Jobs, shots, Shots: { get: (id) => shots.find((s) => s.id === id) }, concurrency: 3, window: () => false, now: () => 1,
+    start: (a) => { started.push(a); return { job: Jobs.create({ projectId: 'p', type: 'review-fix', checkpoint: { chapter: a.chapter } }) }; } };
+  globalThis.__icReviewBatchDriver = globalThis.__icReviewBatchDriver || 1;
+  RB.addToBatch('p', [{ chapter: '第1章', idxs: [1], no_fallback: true }], { deps });
+  RB.addToBatch('p', [{ chapter: '第1章', idxs: [2] }], { deps });
+  const r = RB.addToBatch('p', [{ chapter: '第2章', idxs: [1] }], { deps });
+  RB.tickBatch(r.job, deps);
+  const s1 = started.find((x) => x.chapter === '第1章'); const s2 = started.find((x) => x.chapter === '第2章');
+  assert.equal(s1.exportAfter, false, '第1章后面还有一条');
+  assert.equal(s2.exportAfter, true);
+});
