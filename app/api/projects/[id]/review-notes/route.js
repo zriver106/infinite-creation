@@ -6,12 +6,13 @@
 //   POST { action:'close', note_id, reason }       → 人工关闭一条（记理由）
 //   POST { action:'reopen', note_id, reason }      → 重新打开
 //   POST { action:'batch', items:[{ chapter, idxs?|shot_ids? }], rule_only?:true, export?:true, source? } → 加进多章批量重出队列（按章串行，重启续接；12-14）
+//     no_fallback:true → 重出还不过的不按最轻兜底，记待定（?pending=1 列出；总导 12-14）
 //   POST { action:'batch_stop' }                   → 队列跑完当前这章就停
 //   GET  ?batch=1                                  → { batch, recent }；?qa_fails=1 → { shots }（验收不过的镜单，给页面勾）
 import { NextResponse } from 'next/server';
 import { Projects, Shots, Jobs } from '@/lib/core/index.js';
 import { addReviewNotes, listReviewNotes, updateReviewNote, parseReviewTable, chapterTitleOf, REVIEW_STATUSES } from '@/lib/core/review-notes.js';
-import { startReviewFix, REVIEW_FIX_JOB_TYPE, hardKeys, isClothesClash } from '@/lib/agent/review-fix.js';
+import { startReviewFix, REVIEW_FIX_JOB_TYPE, hardKeys, isClothesClash, listPending } from '@/lib/agent/review-fix.js';
 import { addToBatch, stopBatch, editBatch, activeBatch, latestBatches, qaFailShots, ensureDriver } from '@/lib/agent/review-batch.js';
 
 export const dynamic = 'force-dynamic';
@@ -20,6 +21,7 @@ export async function GET(req, { params }) {
   const { id } = await params;
   const u = new URL(req.url);
   if (u.searchParams.get('batch') === '1') { const recent = latestBatches(id, 3); return NextResponse.json({ batch: activeBatch(id), recent }); }
+  if (u.searchParams.get('pending') === '1') return NextResponse.json({ pending: listPending(id) });
   if (u.searchParams.get('qa_fails') === '1') return NextResponse.json({ shots: qaFailShots(id, { isHard: (x) => hardKeys().includes(x.key) && !isClothesClash(x) }) });
   const notes = listReviewNotes(id, { chapter: u.searchParams.get('chapter') || '', status: u.searchParams.get('status') || '' });
   const counts = Object.fromEntries(REVIEW_STATUSES.map((s) => [s, notes.filter((n) => n.status === s).length]));
@@ -66,7 +68,7 @@ export async function POST(req, { params }) {
   if (action === 'batch') {
     const items = Array.isArray(body.items) ? body.items.slice(0, 200) : [];
     if (!items.length) return NextResponse.json({ error: 'items 要是非空数组：[{ chapter, idxs? }]' }, { status: 400 });
-    const r = addToBatch(id, items.map((x) => ({ ...x, chapter: chapterTitleOf(x.chapter), rule_only: x.rule_only !== undefined ? x.rule_only : body.rule_only, export: x.export !== undefined ? x.export : body.export })), { source: String(body.source || '') });
+    const r = addToBatch(id, items.map((x) => ({ ...x, chapter: chapterTitleOf(x.chapter), rule_only: x.rule_only !== undefined ? x.rule_only : body.rule_only, export: x.export !== undefined ? x.export : body.export, no_fallback: x.no_fallback !== undefined ? x.no_fallback : body.no_fallback })), { source: String(body.source || '') });
     if (!r.added && !r.merged) return NextResponse.json({ error: r.bad.length ? r.bad.join('；') : '这些镜都已在队列里', code: 'DUPLICATE', ...r }, { status: 409 });
     return NextResponse.json(r);
   }
