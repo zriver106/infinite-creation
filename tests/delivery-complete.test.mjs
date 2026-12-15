@@ -25,7 +25,7 @@ test('有镜没出片 → 交付跳过、交付目录不写；出齐了 chapterG
   assert.deepEqual(D.chapterGaps(p, '第3章'), []);
 });
 
-test('预出片（delivery_preview=480p）：交到 预出片\EP<N>_480p.mp4、不转 1080/30、主交付 EP<N> 不动', async () => {
+test('预出片（delivery_preview=480p）：也交到 交付目录\EP<N>.mp4、不转 1080/30、旧 EP 归档、不建预出片子目录', async () => {
   const p = core.Projects.create({ name: '预出片交付' }).id;
   const dir = path.join(tmp, '交付预'); fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'EP4.mp4'), 'old-main');
@@ -36,8 +36,9 @@ test('预出片（delivery_preview=480p）：交到 预出片\EP<N>_480p.mp4、�
   const r = await D.deliverChapterExport({ projectId: p, chapterTitle: '第4章', exportRel: 'exports/c4.mp4', skipAudioQa: true, deps: { ensureSpec: (x) => { specCalled = true; return x; } } });
   assert.equal(r.status, 'ok', JSON.stringify(r));
   assert.equal(specCalled, false);
-  assert.equal(fs.readFileSync(path.join(dir, '预出片', 'EP4_480p.mp4'), 'utf8'), 'preview-480');
-  assert.equal(fs.readFileSync(path.join(dir, 'EP4.mp4'), 'utf8'), 'old-main');
+  assert.equal(fs.readFileSync(path.join(dir, 'EP4.mp4'), 'utf8'), 'preview-480');
+  assert.equal(fs.existsSync(path.join(dir, '预出片')), false);
+  assert.equal(fs.readFileSync(r.result ? r.result.archivePath : core.readDeliveryLog(p, 1)[0].archivePath, 'utf8'), 'old-main');
 });
 
 test('交付未启用也记一条日志', async () => {

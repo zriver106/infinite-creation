@@ -23,7 +23,7 @@ export async function GET(_req, { params }) {
 }
 
 // body: { dir?: string（空串 = 清空，不交付）, enabled?: boolean,
-//         preview?: string（预出片标签如 '480p'：交到 交付目录\预出片\EP<N>_<标签>.mp4、原尺寸；空串 = 正式交付 EP<N>.mp4 1080/30）,
+//         preview?: string（预出片标签如 '480p'：交到 交付目录\EP<N>.mp4、原尺寸；空串 = 正式交付 EP<N>.mp4 1080/30）,
 //         canvas?: 'source' | '1080'（导出合成画布：source 按片段原尺寸，1080 放大到 1920×1080） }
 export async function PUT(req, { params }) {
   const { id } = await params;
