@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-04294a98dd 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-f62ab271d3 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -27,25 +27,25 @@ compatibility: Portable to any agent that can read local files — no external A
 | E | E 人声与台词 | 分册 | L578–L672 | 有台词 |
 | E2 | E2 多人同镜（开口、视线） | 分册 | L674–L693 | 两人及以上、call |
 | FX | F9 一致性细则（待测：前景半截头肩、机位景别、座位姿态、桌面道具、背景人群、视线、开场状态句、关键道具） | 分册 | L695–L826 | 两人及以上、有道具、桌面、车、绑了场景 |
-| P | P 手机（FX-011、FX-012） | 分册 | L828–L876 | phone |
-| PC | PC 通话声音（E-002、E-005） | 分册 | L878–L886 | call |
-| F5V | F5 多人同场多视角定义图（_MV） | 分册 | L888–L910 | 两人及以上 |
-| F6V | F6 场景多视角总图与机位场景图 | 分册 | L912–L926 | 本镜地点有过审的场景多视角总图 |
-| H1 | H1 镜头、运镜与打戏节奏 | 分册 | L928–L982 | 有运镜、动作、打戏 |
-| H1W | H1W 行进中的戏与静态对话（H1-005） | 分册 | L984–L1000 | walk |
-| H2C | H2C 表现通用 | 分册 | L1002–L1011 | 有【表现】行 |
-| H2 | H2 Q版与特效 | 分册 | L1013–L1075 | 【表现】Q版/特效 |
-| H2L | H2L 流行语与谐音 | 分册 | L1077–L1089 | 【表现】流行语/谐音/段子 |
-| H2G | H2G 开场画面与光幕位置（每镜必读） | 分册 | L1091–L1104 | 每次 |
-| J | J 资产与绑定 | 分册 | L1106–L1154 | 绑定、参考图有疑问、绑了场景 |
-| L | L 现实逻辑与剧情 | 分册 | L1156–L1192 | 有交易、冲突、回忆 |
-| B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L1194–L1235 | 用到时再查 |
-| Q | Q 审片 | 分册 | L1237–L1364 | 用到时再查 |
-| X | X 导出、合成与交付 | 分册 | L1366–L1550 | 用到时再查 |
-| G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1552–L1633 | 规划一场时读一次 |
+| P | P 手机（FX-011、FX-012） | 分册 | L828–L877 | phone |
+| PC | PC 通话声音（E-002、E-005） | 分册 | L879–L887 | call |
+| F5V | F5 多人同场多视角定义图（_MV） | 分册 | L889–L911 | 两人及以上 |
+| F6V | F6 场景多视角总图与机位场景图 | 分册 | L913–L927 | 本镜地点有过审的场景多视角总图 |
+| H1 | H1 镜头、运镜与打戏节奏 | 分册 | L929–L983 | 有运镜、动作、打戏 |
+| H1W | H1W 行进中的戏与静态对话（H1-005） | 分册 | L985–L1001 | walk |
+| H2C | H2C 表现通用 | 分册 | L1003–L1012 | 有【表现】行 |
+| H2 | H2 Q版与特效 | 分册 | L1014–L1076 | 【表现】Q版/特效 |
+| H2L | H2L 流行语与谐音 | 分册 | L1078–L1090 | 【表现】流行语/谐音/段子 |
+| H2G | H2G 开场画面与光幕位置（每镜必读） | 分册 | L1092–L1105 | 每次 |
+| J | J 资产与绑定 | 分册 | L1107–L1155 | 绑定、参考图有疑问、绑了场景 |
+| L | L 现实逻辑与剧情 | 分册 | L1157–L1193 | 有交易、冲突、回忆 |
+| B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L1195–L1236 | 用到时再查 |
+| Q | Q 审片 | 分册 | L1238–L1365 | 用到时再查 |
+| X | X 导出、合成与交付 | 分册 | L1367–L1551 | 用到时再查 |
+| G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1553–L1634 | 规划一场时读一次 |
 
 地图结束。下面是基础规则。
-本段校验码：5A26753F
+本段校验码：E5A3CF4E
 
 ## A 铁律与流程
 

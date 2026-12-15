@@ -29,6 +29,7 @@
 - 看短信、聊天消息：消息原文用发信人的声音念出来，当画外音（像他在耳边说），字幕跟着；不让拿手机的人自己念，也不只给屏幕。写法：`On his phone screen, a message from his father; in the father's voice, as a voice-over, he hears: <d>...</d>`。同一条消息之后人物有反应，切回他的正面。（总导 12-13 22-19、22-21 整屏短信）
 - 金额、数字的转折点也不切全屏：镜头从人物推近到手里的手机（或面前的光幕），屏幕斜着、手指在画里点按、背景虚化，再切回他的反应；数字靠系统声或台词念出（Andy 12-13：对照片「没有一张脱离场景的整屏界面图」）。写法：`the camera slowly pushes in from his face to the phone in his hand, the screen angled away, his thumb tapping it, the room behind softly blurred; cut back to his face.`
 - 屏幕上的字由后期合成到画里那块屏幕上，视频模型只画亮着的屏幕、不写字；合成没做到的镜，字靠发信人声音和字幕交代，屏幕不求可读。
+- 桌上的物件响了、亮了、被甩下（来电的手机、拍到桌上的文件）也不切成没有人的俯拍特写：机位留在人物身上，从他身后或斜侧拍到桌面，物件在他手边亮起或落下，他的手、肩或侧脸在画里，再接他的反应。不写 `top-down close-up of the phone`、`insert shot of the desk`。（12-15 第1章：来电俯拍特写、桌面文件特写被退）
 - 要求：不写全屏屏幕、`full-screen`、`fills the frame`、`flat UI`，不让屏幕正对镜头铺满画面。
 - 正例：`From behind Jiang Che, slightly above: his phone on the desk lights up and rings; he picks it up in his right hand and glances at the glowing screen, its text not readable at this distance; cut to his face as he answers.`
 - 反例：整屏白底上大字「宝宝 来电」，没有手、没有人、背景一片虚化的棕色。

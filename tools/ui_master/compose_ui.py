@@ -30,8 +30,8 @@ FAIL_RE = re.compile(r'失败|错误|连接|加载|网络')
 MONEY_RE = re.compile(r'余额|到账|转账|金额|贷款|扣款|付款|收款|账')
 
 
-def font(size):
-    for f in FONT_CANDIDATES:
+def font(size, bold=True):
+    for f in (FONT_CANDIDATES if bold else FONT_CANDIDATES[1:]):
         if os.path.exists(f):
             try:
                 return ImageFont.truetype(f, size)
@@ -792,12 +792,13 @@ def panel(lines, out):
 
 
 def panel_float(lines, out):
-    """叠在人物镜头上的光幕卡片：字号固定（标题 92、正文 66），不缩字；每行最多 14 字、最多 3 行由调用方拆块（12-13 总导：长句拆块依次浮现，不缩字号）。"""
+    """叠在人物镜头上的光幕卡片：字号固定（标题 100 粗体、正文 96 常规体），不缩字；每行最多 10 字、最多 3 行由调用方拆块（12-13 总导：长句拆块依次浮现，不缩字号）。"""
     PW, PAD = 1120, 70
-    tf, bf = font(92), font(66)
-    rows = [(lines[0], tf, 92)] + [(ln, bf, 66) for ln in lines[1:]]
+    # 12-15：正文常规体 96（原粗体 66）。480p 下光幕只有约 350 像素宽，粗体小字「圆」「黄」的内部笔画糊在一起，看着像「圓」「黃」
+    tf, bf = font(100), font(96, bold=False)
+    rows = [(lines[0], tf, 100)] + [(ln, bf, 96) for ln in lines[1:]]
     if len(lines) == 1:
-        rows = [(lines[0], bf if len(lines[0]) > 8 else tf, 66 if len(lines[0]) > 8 else 92)]
+        rows = [(lines[0], bf if len(lines[0]) > 8 else tf, 96 if len(lines[0]) > 8 else 100)]
     heights = [int(sz * 1.5) for _, _, sz in rows]
     PH = sum(heights) + 2 * PAD
     img = Image.new('RGBA', (PW + 80, PH + 80), (0, 0, 0, 0))
