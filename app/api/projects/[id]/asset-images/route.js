@@ -102,7 +102,7 @@ export async function POST(req, { params }) {
     try { return NextResponse.json(await manualApprove(id, String(body.asset_id || ''), { reason: String(body.reason || ''), step: String(body.step || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
   if (action === 'return') {
-    try { return NextResponse.json(await manualReturn(id, String(body.asset_id || ''), { note: String(body.note || ''), step: String(body.step || ''), to_am: body.to_am === true })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
+    try { return NextResponse.json(await manualReturn(id, String(body.asset_id || ''), { note: String(body.note || ''), step: String(body.step || ''), to_am: body.to_am === true, lock: body.lock === true })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
   // 以定稿图为底局部修改某一格（总导 12-15：只去掉人，几何、物件、光线不动）
   if (action === 'edit_cell') {
