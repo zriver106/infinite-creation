@@ -1,0 +1,110 @@
+// 以定稿图为底局部修改某一格（总导 12-15：门前广场 A 格只去掉路人、取餐区 B 格同样处理）：
+// 定稿格当 <Picture 1> 派本机 H3，审图过了替换这一格；资产主图是 2×2 的用新格重拼，单张的（就是 A）直接换；别的格不动。
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ic-celledit-'));
+const cfgPath = path.join(tmp, 'config.json');
+fs.writeFileSync(cfgPath, JSON.stringify({ llm: { baseUrl: 'http://127.0.0.1:9/v1', model: 'mock' }, comfyui: { baseUrl: 'http://127.0.0.1:9' }, agent: { runtime: 'claude' } }));
+process.env.IC_DATA_DIR = path.join(tmp, 'data');
+process.env.IC_MEDIA_DIR = path.join(tmp, 'data', 'projects');
+process.env.IC_DB_SQLITE_PATH = path.join(tmp, 'data', 'ic.db');
+process.env.IC_CONFIG = cfgPath;
+
+let core; let W; let AI; let H; let G; let RV;
+before(async () => {
+  core = await import('../lib/core/index.js');
+  W = await import('../lib/core/asset-image-work.js');
+  AI = await import('../lib/agent/asset-image.js');
+  H = await import('../lib/core/h3-thread.js');
+  G = await import('../lib/core/asset-gaps.js');
+  RV = await import('../lib/agent/asset-image-review-mcp.js');
+});
+const ff = (args) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args]);
+const solid = (f, c) => { fs.mkdirSync(path.dirname(f), { recursive: true }); ff(['-f', 'lavfi', '-i', 'testsrc=s=320x180:d=1,hue=s=0.6', '-vf', 'drawbox=c=' + c + ':t=fill', '-frames:v', '1', f]); return f; };
+const grid = (f) => { fs.mkdirSync(path.dirname(f), { recursive: true }); ff(['-f', 'lavfi', '-i', 'testsrc=s=320x180:d=1', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:d=1', '-f', 'lavfi', '-i', 'testsrc=s=320x180:d=1', '-f', 'lavfi', '-i', 'color=c=white:s=320x180:d=1', '-filter_complex', '[0][1]hstack[t];[2][3]hstack[u];[t][u]vstack', '-frames:v', '1', f]); return f; };
+const single = (f) => { fs.mkdirSync(path.dirname(f), { recursive: true }); ff(['-f', 'lavfi', '-i', 'testsrc2=s=640x360:d=1', '-frames:v', '1', f]); return f; };
+const waitFor = async (fn) => { for (let i = 0; i < 200; i++) { const v = fn(); if (v) return v; await new Promise((r) => setTimeout(r, 20)); } return fn(); };
+const CHECKS = Object.fromEntries(['same_space', 'style_vs_sample', 'ethnicity', 'base_image', 'count_orientation', 'no_text', 'color_temp', 'appearance_vs_desc'].map((k) => [k, { ok: true, note: '看过' }]));
+
+function setup(name, mainFile) {
+  const p = core.Projects.create({ name: 'ce-' + Math.random().toString(36).slice(2, 6), auto_script: false });
+  const a = core.Assets.create(p.id, { category: 'scene', name, description: '多视角定义图（_MV）：空场不带人' });
+  const rel = 'assets/scenes/' + path.basename(mainFile);
+  fs.mkdirSync(path.join(core.projectDir(p.id), 'assets', 'scenes'), { recursive: true });
+  fs.copyFileSync(mainFile, path.join(core.projectDir(p.id), rel));
+  core.Assets.update(a.id, { image_path: rel, status: 'done', source: 'h3' });
+  G.mergeGapList(p.id, { items: [{ kind: 'scene', name, requirement: '多视角' }] });
+  const doc = G.getGapList(p.id); doc.items[0].asset_id = a.id; fs.writeFileSync(path.join(core.projectDir(p.id), 'asset_gaps', 'gaps.json'), JSON.stringify(doc));
+  return { p, a, rel };
+}
+function deps(p, sent, verdicts) {
+  return {
+    send: async (session, text, extra) => { sent.push({ session, text, extra }); return { ok: true, confirmed: true }; },
+    put: async () => ({ ok: true }), list: async (d) => H.h3List(d), get: async (r, l) => H.h3Get(r, l), historyHas: async () => true,
+    runReview: async ({ jobId }) => { const cp = core.Jobs.get(jobId).checkpoint; const v = verdicts.shift() || 'pass';
+      fs.writeFileSync(RV.reviewResultPath(p.id, cp), JSON.stringify({ verdict: v, checks: CHECKS, return_note: v === 'return' ? '远处还剩一个人' : '' })); },
+    agentId: 'claude', cellSpec: async () => ({ text: '' }),
+  };
+}
+
+test('2×2 的 B 格：定稿格当 <Picture 1>，只改意见；审图退回一轮仍以原图为底；过了用新 B 重拼主图，A/C/D 不动', async () => {
+  const { p, a, rel } = setup('L04_MV·取餐区·多视角定义图', grid(path.join(tmp, 'g.png')));
+  await assert.rejects(AI.cellEdit(p.id, a.id, { note: '', step: 'B' }), /要写改什么/);
+  const r = await AI.cellEdit(p.id, a.id, { note: '窗外广场上的行人全部去掉', step: 'B' });
+  assert.equal(r.asset_id, a.id + '#editB');
+  await assert.rejects(AI.cellEdit(p.id, a.id, { note: 'x', step: 'B' }), /还在进行/);
+  const sent = []; const d = deps(p, sent, ['return', 'pass']);
+  await AI.setRunning(p.id, true);
+  await AI.tick(p.id, d);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].extra.images.length, 1); assert.equal(sent[0].extra.images[0], r.src, '定稿 B 格当 <Picture 1>');
+  assert.match(sent[0].text, /局部修改/); assert.match(sent[0].text, /行人全部去掉/); assert.match(sent[0].text, /空场/);
+  assert.match(path.basename(sent[0].extra.outFile), /_editB_r1_/);
+  single(path.join(H.h3Root(), sent[0].extra.outFile));
+  await AI.tick(p.id, d);
+  // 退回：第 2 轮仍拿原图，带审图意见
+  await waitFor(() => sent.length === 2);
+  assert.equal(sent[1].extra.images[0], r.src); assert.match(sent[1].text, /远处还剩一个人/); assert.match(path.basename(sent[1].extra.outFile), /_editB_r2_/);
+  single(path.join(H.h3Root(), sent[1].extra.outFile));
+  await AI.tick(p.id, d);
+  const it = await waitFor(() => { const x = W.loadWork(p.id).items[a.id + '#editB']; return x && x.status === 'passed' ? x : null; });
+  assert.ok(it, '审过');
+  const a2 = core.Assets.get(a.id);
+  assert.notEqual(a2.image_path, rel); assert.ok((a2.versions || []).includes(rel), '旧主图留在 versions');
+  assert.equal(W.mvSingleView(path.join(core.projectDir(p.id), a2.image_path)), false, '主图仍是 2×2');
+  assert.deepEqual(Object.keys(W.loadWork(p.id).items).sort(), [a.id + '#editB'], '没有派别的格');
+  assert.ok(fs.existsSync(RV.reviewResultPath(p.id, { asset_id: a.id, step: 'B', round: 2, edit: true })));
+  await AI.setRunning(p.id, false);
+});
+
+test('单张主图（就是 A）：改 A 直接换主图；母单在并行出图也照样能改，母单 A 格换新、状态不动', async () => {
+  const { p, a } = setup('L03_MV·门前广场·多视角定义图', single(path.join(tmp, 's.png')));
+  const w = W.loadWork(p.id);
+  const mainAbs = path.join(core.projectDir(p.id), core.Assets.get(a.id).image_path);
+  w.items[a.id] = { name: 'L03_MV·门前广场·多视角定义图', lane: 'scene', steps: ['A', 'B', 'C', 'D'], stepIdx: 0, step: 'A', round: 1, approved: { A: mainAbs, C: mainAbs, D: mainAbs }, returns: [], history: [], status: 'parallel', thread: 'H3·场景' };
+  W.saveWork(p.id, w);
+  const r = await AI.cellEdit(p.id, a.id, { note: '候车亭后面的路人去掉', step: 'A' });
+  assert.equal(r.src, mainAbs);
+  const sent = []; const d = deps(p, sent, ['pass']);
+  await AI.setRunning(p.id, true);
+  await AI.tick(p.id, d);
+  assert.equal(sent.length, 1); assert.equal(sent[0].extra.images[0], mainAbs);
+  single(path.join(H.h3Root(), sent[0].extra.outFile));
+  await AI.tick(p.id, d);
+  await waitFor(() => (W.loadWork(p.id).items[a.id + '#editA'] || {}).status === 'passed');
+  const par = W.loadWork(p.id).items[a.id];
+  assert.equal(par.status, 'parallel'); assert.notEqual(par.approved.A, mainAbs); assert.equal(par.approved.C, mainAbs);
+  assert.notEqual(path.join(core.projectDir(p.id), core.Assets.get(a.id).image_path), mainAbs, '主图换新');
+  await AI.setRunning(p.id, false);
+});
+
+test('没有定稿图的格、不是 _MV 的行不能局部修改', async () => {
+  const { p, a } = setup('L03_MV·门前广场·多视角定义图', single(path.join(tmp, 's2.png')));
+  await assert.rejects(AI.cellEdit(p.id, a.id, { note: 'x', step: 'B' }), /还没有定稿图/);
+  await assert.rejects(AI.cellEdit(p.id, a.id, { note: 'x', step: 'main' }), /只用于 _MV/);
+});

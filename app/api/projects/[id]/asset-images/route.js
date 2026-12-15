@@ -24,7 +24,7 @@ import { Assets, Projects, withWriteContext, loadConfig } from '@/lib/core/index
 import { loadWork, staleRows, threadsOf, rowsWithStatus, THREADS_KEY } from '@/lib/core/asset-image-work.js';
 import { h3Threads, amAlso } from '@/lib/core/h3-thread.js';
 import { getLocations } from '@/lib/core/locations.js';
-import { setRunning, ensureLoop, tick, summary, broadcast, revokeImage, restoreRevoked, setManualD, manualReturn, manualApprove, reReview, cancelInflight, manualDone, rejectUiMaster, dropUnused } from '@/lib/agent/asset-image.js';
+import { setRunning, ensureLoop, tick, summary, broadcast, revokeImage, restoreRevoked, setManualD, manualReturn, cellEdit, manualApprove, reReview, cancelInflight, manualDone, rejectUiMaster, dropUnused } from '@/lib/agent/asset-image.js';
 import { pendingUiMasters } from '@/lib/core/ui-master-compose.js';
 import { addScenePlateRows, bindScenePlates } from '@/lib/core/scene-plates.js';
 
@@ -103,6 +103,10 @@ export async function POST(req, { params }) {
   }
   if (action === 'return') {
     try { return NextResponse.json(await manualReturn(id, String(body.asset_id || ''), { note: String(body.note || ''), step: String(body.step || ''), to_am: body.to_am === true })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
+  }
+  // 以定稿图为底局部修改某一格（总导 12-15：只去掉人，几何、物件、光线不动）
+  if (action === 'edit_cell') {
+    try { return NextResponse.json(await cellEdit(id, String(body.asset_id || ''), { note: String(body.note || ''), step: String(body.step || '') })); } catch (e) { return NextResponse.json({ error: e.message, code: e.code || '' }, { status: 400 }); }
   }
   if (action === 'reject_ui_master') {
     try { return NextResponse.json(await rejectUiMaster(id, String(body.asset_id || ''), { reason: String(body.reason || ''), kind: String(body.kind || ''), retract: body.retract === true })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
