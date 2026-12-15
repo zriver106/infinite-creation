@@ -128,3 +128,9 @@ test('review-fix：勾了 split_cuts 的有意见镜按切点拆成三镜，三�
     }
   }
 });
+
+test('台词对不上任何一刻就不自动拆；行尾标点不影响对齐', () => {
+  const sub = '0-4s：江澈开口。｜近景，江澈正前方，平视，画里一人，固定｜江澈：保安，先把人疏开\n4-8s：直接切。民警甲点头。｜中景，民警甲正前方，平视，画里一人，固定';
+  assert.ok(SS.planCutSplit({ sub_shots: sub, dialogue: '江澈：保安，先把人疏开。' }), '行尾「。」照样对上');
+  assert.equal(SS.planCutSplit({ sub_shots: sub, dialogue: '江澈：保安，先把人疏开。\n民警甲：好的我知道了。' }), null);
+});
