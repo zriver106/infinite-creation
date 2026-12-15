@@ -80,6 +80,9 @@ export async function POST(req, { params }) {
   if (action === 'rereview') {
     try { const r = await reReview(id, { asset_ids: Array.isArray(body.asset_ids) ? body.asset_ids : null, scope: String(body.scope || ''), on_fail: String(body.on_fail || 'needs_human') }); ensureLoop(id); return NextResponse.json(r); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
+  if (action === 'fallback') {
+    try { const { fallbackApprove } = await import('@/lib/agent/asset-image.js'); return NextResponse.json(await fallbackApprove(id, String(body.asset_id || ''), { reason: String(body.reason || '') })); } catch (e) { return NextResponse.json({ error: e.message, code: e.code || '' }, { status: 400 }); }
+  }
   if (action === 'approve') {
     try { return NextResponse.json(await manualApprove(id, String(body.asset_id || ''), { reason: String(body.reason || ''), step: String(body.step || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
