@@ -192,7 +192,7 @@ test('人数项三取二：只改人数项，别的项不动（总导 12-13）',
   assert.equal(m.voteCrowd(res, []), res);
 });
 
-test('重复项三取二；撞衫只提醒、同一人两次仍硬拦；兜底同硬项时没撞衫的先（总导 12-13 A+B）', async () => {
+test('重复项三取二；撞衫（12-14 起）和同一人两次都硬拦；兜底同硬项时没撞衫的先（总导 12-13 A+B）', async () => {
   const m = await import('../lib/agent/clip-qa.js');
   const rf = await import('../lib/agent/review-fix.js');
   const base = { verdict: 'fail', items: [{ key: 'duplicates', ok: false, kind: 'clothes', note: '路人同款' }, { key: 'blocking', ok: true, note: '' }], failed: [] };
@@ -201,7 +201,7 @@ test('重复项三取二；撞衫只提醒、同一人两次仍硬拦；兜底�
   const v2 = m.voteItem(base, [{ key: 'duplicates', ok: false, kind: 'person', note: '江澈两次' }, { key: 'duplicates', ok: true, note: '' }], 'duplicates');
   assert.equal(v2.items[0].ok, false); assert.equal(v2.items[0].kind, 'person');
   const clash = { verdict: 'fail', items: [{ key: 'duplicates', ok: false, kind: 'clothes', note: '路人同款' }], failed: ['重复：路人同款'] };
-  assert.equal(rf.acceptQa(clash).ok, true); assert.ok(rf.acceptQa(clash).warn.length);
+  assert.equal(rf.acceptQa(clash).ok, false, '12-14 总导：群演穿主角同款同色恢复成硬项');
   assert.equal(rf.acceptQa({ verdict: 'fail', items: [{ key: 'duplicates', ok: false, kind: 'person', note: '两次' }], failed: ['x'] }).ok, false);
   const c1 = { id: 'a', idx: 2, qa: clash };
   const c2 = { id: 'b', idx: 1, qa: { verdict: 'fail', items: [{ key: 'blocking', ok: false, note: '' }, { key: 'cutback', ok: false, note: '' }], failed: [] } };
