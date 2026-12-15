@@ -71,3 +71,15 @@ test('批量队列：no_fallback 带进 review-fix，且不和不带的条目合
   assert.equal(started.length, 1, '同章不并发');
   assert.equal(started[0].noFallback, true);
 });
+
+test('待定后选用片只有提醒（软项没过）也算过，不再列待定', async () => {
+  const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
+  const rf = await import('../lib/agent/review-fix.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lp-'));
+  const qa = path.join(dir, 'c1.json'); fs.writeFileSync(qa, JSON.stringify({ verdict: 'fail', items: [{ key: 'cutback', ok: false, note: '花束不见' }], failed: ['切回同地点：花束不见'] }));
+  const f = path.join(dir, 'pending_decision.jsonl'); fs.writeFileSync(f, JSON.stringify({ at: 1, shot_id: 's1', chapter: '第3章', idx: 23 }) + '\n');
+  const got = rf.listPending('p', { pendingFile: f, selectedOf: () => ({ id: 'c1', created_at: 2 }), qaFile: () => qa });
+  assert.deepEqual(got, []);
+  fs.writeFileSync(qa, JSON.stringify({ verdict: 'fail', items: [{ key: 'crowd', ok: false, note: '多一人' }], failed: ['人数：多一人'] }));
+  assert.equal(rf.listPending('p', { pendingFile: f, selectedOf: () => ({ id: 'c1', created_at: 2 }), qaFile: () => qa }).length, 1);
+});
