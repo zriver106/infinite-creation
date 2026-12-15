@@ -32,6 +32,15 @@ export async function GET(req, { params }) {
 export async function POST(req, { params }) {
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
+  // 孤儿图迁移（总导 12-15）：{ action:'migrate_orphans', scene_id?, chapters?, dry? } → 没有机位场景图的活镜按机位朝向借同地点作废旧镜的验收图或锚点
+  if (body.action === 'migrate_orphans') {
+    const { migrateSceneOrphans, migrateOrphansAll } = await import('@/lib/core/mv-migrate.js');
+    const { Shots } = await import('@/lib/core/index.js');
+    const opts = { chapters: Array.isArray(body.chapters) && body.chapters.length ? body.chapters.map(String) : null, dry: body.dry === true, getAsset: (x) => Assets.get(x) };
+    const all = Shots.list(id, { includeObsolete: true });
+    const res = body.scene_id ? [migrateSceneOrphans(id, String(body.scene_id), all, opts)] : migrateOrphansAll(id, all, opts);
+    return NextResponse.json({ dry: opts.dry, migrated: res.reduce((n, r) => n + r.migrated.length, 0), skipped: res.reduce((n, r) => n + r.skipped.length, 0), scenes: res });
+  }
   const sceneId = String(body.scene_id || '');
   if (!getSceneMaster(id, sceneId)) return NextResponse.json({ error: '场景母本不存在：' + sceneId }, { status: 400 });
   const j = runningJob(id, sceneId);
