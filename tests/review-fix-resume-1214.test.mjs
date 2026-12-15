@@ -100,3 +100,11 @@ test('意外重启照常计次：续满 2 次再断就不续', () => {
   const out = resumeReviewFixes([J.get('a')], { start: () => { n++; return { job: { id: 'z' } }; }, deps: { Jobs: J, Shots: S, ShotVideos: SV({}) } });
   assert.equal(n, 0); assert.equal(out[0].skipped, 'max');
 });
+
+test('上线重启前已写完的镜：续接时带上 written_ids，不再整章重写（12-15 01:25）', () => {
+  const J = fakeJobs([{ id: 'a', type: 'review-fix', status: 'interrupted', projectId: 'p', startedAt: 1000, checkpoint: { chapter: '第1章', rule_only: false, export: true, no_fallback: true, shot_ids: ['s1', 's2'], written_ids: ['s1', 's2'] } }]);
+  const calls = [];
+  resumeReviewFixes([J.get('a')], { planned: true, start: (o) => { calls.push(o); return { job: { id: 'n1' } }; }, deps: { Jobs: J, Shots: S, ShotVideos: SV({}), staleOf: () => [] } });
+  assert.deepEqual(calls[0].writtenIds, ['s1', 's2']);
+  assert.equal(calls[0].noFallback, true);
+});
