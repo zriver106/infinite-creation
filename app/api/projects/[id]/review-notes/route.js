@@ -11,6 +11,7 @@
 //   GET  ?batch=1                                  → { batch, recent }；?qa_fails=1 → { shots }（验收不过的镜单，给页面勾）
 import { NextResponse } from 'next/server';
 import { Projects, Shots, Jobs } from '@/lib/core/index.js';
+import { expandTimedNotes } from '@/lib/core/export-timeline.js';
 import { addReviewNotes, listReviewNotes, updateReviewNote, parseReviewTable, chapterTitleOf, REVIEW_STATUSES } from '@/lib/core/review-notes.js';
 import { startReviewFix, REVIEW_FIX_JOB_TYPE, hardKeys, isClothesClash, listPending } from '@/lib/agent/review-fix.js';
 import { addToBatch, stopBatch, editBatch, activeBatch, latestBatches, qaFailShots, ensureDriver } from '@/lib/agent/review-batch.js';
@@ -46,7 +47,10 @@ export async function POST(req, { params }) {
   const shots = () => Shots.list(id);
   if (action === 'add') {
     if (!Array.isArray(body.notes) || !body.notes.length) return NextResponse.json({ error: 'notes 要是非空数组' }, { status: 400 });
-    return NextResponse.json(addReviewNotes(id, body.notes, shots()));
+    // 带 time 的意见按交付版时间线对镜号，连同前后各 1 镜一起挂（总导 12-15）
+    const ex = expandTimedNotes(id, body.notes);
+    const r = addReviewNotes(id, ex.items, shots());
+    return NextResponse.json({ ...r, errors: [...ex.errors, ...(r.errors || [])] });
   }
   if (action === 'import') {
     const chapter = chapterTitleOf(body.chapter);
