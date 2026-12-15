@@ -91,3 +91,10 @@ test('剧本里本来就有两句同样内容（报价＋照小票念）不算�
   assert.equal(compareAsr([a, { start: 28.3, end: 31, text: '鞋子三千二百元，衣服一万三千八百元，合计一万七千元。' }], L).dup.length, 0);
   assert.equal(compareAsr([a, { start: 29, end: 31, text: a.text }], [L[0]]).dup.length, 1);
 });
+
+test('真数据第28章：报价句和照小票念的句（数字写法、多「元」）两向取高也算同一内容', async () => {
+  const { compareAsr, normLine } = await import('../lib/core/audio-qa.js');
+  const L = [['2', '鞋子三千二，衣服一万三千八，一共一万七。'], ['3', '鞋子 3200元　衣服 13800元　合计 17000元']].map(([idx, t]) => ({ idx, text: t, n: normLine(t), alts: [] }));
+  const segs = [{ start: 24.5, end: 28.3, text: '鞋子三千二,一付一万三千八,一共一万七。' }, { start: 28.3, end: 29.5, text: '鞋子三千二百元' }, { start: 29.5, end: 30.5, text: '衣服一万三千八百元' }, { start: 30.5, end: 31.6, text: '合计一万七千元' }];
+  assert.equal(compareAsr(segs, L).dup.length, 0);
+});
