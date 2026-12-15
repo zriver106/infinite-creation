@@ -76,3 +76,10 @@ test('同一章后面还有排着的条目：这一条不导出，最后一条�
   assert.equal(s1.exportAfter, false, '第1章后面还有一条');
   assert.equal(s2.exportAfter, true);
 });
+
+test('待定后又过了的镜不排下一轮', () => {
+  const deps = { Shots: { get: (id) => ({ id, idx: id === 'a' ? 3 : 7 }) }, pendingLines: () => [{ job: 'j1', shot_id: 'a' }, { job: 'j1', shot_id: 'b' }], stillPending: () => new Set(['b']) };
+  const cp = { items: [{ id: 'i1', chapter: '第3章', state: 'done', no_fallback: true, round: 1, jobs: ['j1'] }] };
+  const r = RB.nextRound('p', cp, cp.items[0], 1, deps);
+  assert.deepEqual(r.requeued, ['b']);
+});
