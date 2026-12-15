@@ -28,6 +28,7 @@ const ff = (args) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error
 const solid = (f, c) => { fs.mkdirSync(path.dirname(f), { recursive: true }); ff(['-f', 'lavfi', '-i', 'testsrc=s=320x180:d=1,hue=s=0.6', '-vf', 'drawbox=c=' + c + ':t=fill', '-frames:v', '1', f]); return f; };
 const grid = (f) => { fs.mkdirSync(path.dirname(f), { recursive: true }); ff(['-f', 'lavfi', '-i', 'testsrc=s=320x180:d=1', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:d=1', '-f', 'lavfi', '-i', 'testsrc=s=320x180:d=1', '-f', 'lavfi', '-i', 'color=c=white:s=320x180:d=1', '-filter_complex', '[0][1]hstack[t];[2][3]hstack[u];[t][u]vstack', '-frames:v', '1', f]); return f; };
 const single = (f) => { fs.mkdirSync(path.dirname(f), { recursive: true }); ff(['-f', 'lavfi', '-i', 'testsrc2=s=640x360:d=1', '-frames:v', '1', f]); return f; };
+const touch = (src, out) => { fs.mkdirSync(path.dirname(out), { recursive: true }); ff(['-i', src, '-vf', 'drawbox=x=iw*0.7:y=ih*0.4:w=iw*0.05:h=ih*0.1:c=gray:t=fill', '-frames:v', '1', out]); return out; };
 const waitFor = async (fn) => { for (let i = 0; i < 200; i++) { const v = fn(); if (v) return v; await new Promise((r) => setTimeout(r, 20)); } return fn(); };
 const CHECKS = Object.fromEntries(['same_space', 'style_vs_sample', 'ethnicity', 'base_image', 'count_orientation', 'no_text', 'color_temp', 'appearance_vs_desc'].map((k) => [k, { ok: true, note: '看过' }]));
 
@@ -65,12 +66,12 @@ test('2×2 的 B 格：定稿格当 <Picture 1>，只改意见；审图退回一
   assert.equal(sent[0].extra.images.length, 1); assert.equal(sent[0].extra.images[0], r.src, '定稿 B 格当 <Picture 1>');
   assert.match(sent[0].text, /局部修改/); assert.match(sent[0].text, /行人全部去掉/); assert.match(sent[0].text, /空场/);
   assert.match(path.basename(sent[0].extra.outFile), /_editB_r1_/);
-  single(path.join(H.h3Root(), sent[0].extra.outFile));
+  touch(r.src, path.join(H.h3Root(), sent[0].extra.outFile));
   await AI.tick(p.id, d);
   // 退回：第 2 轮仍拿原图，带审图意见
   await waitFor(() => sent.length === 2);
   assert.equal(sent[1].extra.images[0], r.src); assert.match(sent[1].text, /远处还剩一个人/); assert.match(path.basename(sent[1].extra.outFile), /_editB_r2_/);
-  single(path.join(H.h3Root(), sent[1].extra.outFile));
+  touch(r.src, path.join(H.h3Root(), sent[1].extra.outFile));
   await AI.tick(p.id, d);
   const it = await waitFor(() => { const x = W.loadWork(p.id).items[a.id + '#editB']; return x && x.status === 'passed' ? x : null; });
   assert.ok(it, '审过');
@@ -94,7 +95,7 @@ test('单张主图（就是 A）：改 A 直接换主图；母单在并行出图
   await AI.setRunning(p.id, true);
   await AI.tick(p.id, d);
   assert.equal(sent.length, 1); assert.equal(sent[0].extra.images[0], mainAbs);
-  single(path.join(H.h3Root(), sent[0].extra.outFile));
+  touch(mainAbs, path.join(H.h3Root(), sent[0].extra.outFile));
   await AI.tick(p.id, d);
   await waitFor(() => (W.loadWork(p.id).items[a.id + '#editA'] || {}).status === 'passed');
   const par = W.loadWork(p.id).items[a.id];
@@ -107,4 +108,38 @@ test('没有定稿图的格、不是 _MV 的行不能局部修改', async () => 
   const { p, a } = setup('L03_MV·门前广场·多视角定义图', single(path.join(tmp, 's2.png')));
   await assert.rejects(AI.cellEdit(p.id, a.id, { note: 'x', step: 'B' }), /还没有定稿图/);
   await assert.rejects(AI.cellEdit(p.id, a.id, { note: 'x', step: 'main' }), /只用于 _MV/);
+});
+
+test('叠图比对：交回的图构图变了（相似度低于 0.80），审图判过也不替换，以原图为底退回再改；审图看得到原图、叠图、差异图', async () => {
+  const { p, a, rel } = setup('L03_MV·门前广场·多视角定义图', single(path.join(tmp, 's3.png')));
+  const r = await AI.cellEdit(p.id, a.id, { note: '路人去掉', step: 'A' });
+  const sent = []; const cps = [];
+  const d = deps(p, sent, ['pass', 'pass']);
+  const rr = d.runReview; d.runReview = async (x) => { cps.push(core.Jobs.get(x.jobId).checkpoint); return rr(x); };
+  await AI.setRunning(p.id, true);
+  await AI.tick(p.id, d);
+  // 交回一张完全不同的图（重新构图）
+  const other = path.join(H.h3Root(), sent[0].extra.outFile); fs.mkdirSync(path.dirname(other), { recursive: true });
+  ff(['-f', 'lavfi', '-i', 'mandelbrot=s=640x360', '-frames:v', '1', other]);
+  await AI.tick(p.id, d);
+  await waitFor(() => sent.length === 2);
+  assert.ok(cps[0].approved.ORIG && cps[0].approved.OVERLAY && cps[0].approved.DIFF, '原图、叠图、差异图都给审图');
+  assert.ok(cps[0].edit_ssim < AI.EDIT_SSIM_MIN);
+  assert.match(sent[1].text, /相似度/); assert.equal(sent[1].extra.images[0], r.src, '还是以原图为底');
+  assert.equal(core.Assets.get(a.id).image_path, rel, '主图没换');
+  // 第二轮交回只改一小块：替换
+  touch(r.src, path.join(H.h3Root(), sent[1].extra.outFile));
+  await AI.tick(p.id, d);
+  await waitFor(() => (W.loadWork(p.id).items[a.id + '#editA'] || {}).status === 'passed');
+  assert.ok(cps[1].edit_ssim >= AI.EDIT_SSIM_MIN);
+  assert.notEqual(core.Assets.get(a.id).image_path, rel);
+  await AI.setRunning(p.id, false);
+});
+
+test('局部修改判过要写「几何对原图」一行，不过就只能退回', () => {
+  const ck = Object.fromEntries(['same_space', 'style_vs_sample', 'ethnicity', 'base_image', 'count_orientation', 'no_text', 'color_temp', 'appearance_vs_desc'].map((k) => [k, { ok: k === 'ethnicity' || k === 'base_image' || k === 'appearance_vs_desc' ? 'na' : true, note: 'x' }]));
+  const rows = [{ item: '墙', expected: 'x', seen: 'x', ok: true }, { item: '窗', expected: 'x', seen: 'x', ok: true }, { item: '门', expected: 'x', seen: 'x', ok: true }];
+  assert.match(RV.validateReview({ verdict: 'pass', checks: ck, checklist: rows }, { step: 'A', isMv: true, edit: true }), /几何对原图/);
+  assert.match(RV.validateReview({ verdict: 'pass', checks: ck, checklist: [...rows, { item: '几何对原图', expected: 'x', seen: '台阶左移', ok: false }] }, { step: 'A', isMv: true, edit: true }), /只能是 return/);
+  assert.equal(RV.validateReview({ verdict: 'pass', checks: ck, checklist: [...rows, { item: '几何对原图', expected: 'x', seen: '只有路人处变了', ok: true }] }, { step: 'A', isMv: true, edit: true }), '');
 });
