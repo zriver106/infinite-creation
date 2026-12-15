@@ -73,9 +73,24 @@ test('接力镜：第3镜接第2镜的片，等第2镜验收落定（含重出�
   assert.match(j.detail, /2 选用/);
 });
 
-test('验收漏答的项不算硬项没过', () => {
-  const r = RF.acceptQa({ verdict: 'fail', items: [{ key: 'crowd', ok: false, note: '验收没给这一项' }, { key: 'blocking', ok: true, note: '' }], failed: ['人数：验收没给这一项'] });
-  assert.equal(r.ok, true);
-  const r2 = RF.acceptQa({ verdict: 'fail', items: [{ key: 'crowd', ok: false, note: '多一人' }], failed: ['人数：多一人'] });
-  assert.equal(r2.ok, false);
+test('验收漏答的项补问一次：答了按答的判，还没答记看不清放行并标出来', async () => {
+  const CQ = await import('../lib/agent/clip-qa.js');
+  const base = { verdict: 'fail', items: [{ key: 'blocking', ok: true, note: '' }, { key: 'crowd', ok: false, note: CQ.MISSING_NOTE }, { key: 'duplicates', ok: false, note: CQ.MISSING_NOTE }], failed: [] };
+  const asked = [];
+  // 补问只答了 crowd（多一人），duplicates 还是没答
+  const chat = async (_cfg, msgs) => { asked.push(JSON.stringify(msgs).includes('补问')); return { content: JSON.stringify({ items: [{ key: 'crowd', ok: false, note: '多一人' }] }) }; };
+  const r = await CQ.reaskMissing({ cfg: {} }, base, '验收', [], { chat });
+  assert.deepEqual(asked, [true], '只补问一次');
+  assert.equal(r.items.find((x) => x.key === 'crowd').note, '多一人');
+  assert.equal(r.items.find((x) => x.key === 'crowd').ok, false, '补问答出的真问题照样不过');
+  const d = r.items.find((x) => x.key === 'duplicates');
+  assert.equal(d.ok, true); assert.equal(d.unanswered, true); assert.match(d.note, /看不清/);
+  assert.deepEqual(r.unanswered, ['duplicates']);
+  assert.equal(r.verdict, 'fail'); assert.equal(RF.acceptQa(r).ok, false);
+  // 补问也调不通：漏答项全记看不清、不拦
+  const r2 = await CQ.reaskMissing({ cfg: {} }, base, '验收', [], { chat: async () => { throw new Error('down'); } });
+  assert.deepEqual(r2.unanswered, ['crowd', 'duplicates']); assert.equal(r2.verdict, 'pass');
+  // 没漏答的不补问
+  let n = 0; const r3 = await CQ.reaskMissing({ cfg: {} }, { verdict: 'pass', items: [{ key: 'crowd', ok: true, note: '' }] }, '验收', [], { chat: async () => { n += 1; return { content: '{}' }; } });
+  assert.equal(n, 0); assert.equal(r3.verdict, 'pass');
 });
