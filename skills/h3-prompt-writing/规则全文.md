@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-5f60cbb0df 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-1c46669ca5 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -45,7 +45,7 @@ compatibility: Portable to any agent that can read local files — no external A
 | G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1555–L1636 | 规划一场时读一次 |
 
 地图结束。下面是基础规则。
-本段校验码：E67BCD19
+本段校验码：6A4DEF49
 
 ## A 铁律与流程
 
@@ -187,7 +187,7 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 
 - 顺序：读完整场剧本 → 定重点、节奏、关系（G-002）→ 按时间顺序写时刻 → 标连续和衔接 → 交系统装生成段。
 - 规划只依据剧本。剧本没有的人、物、事、台词不加。剧本缺了拍不出来的（比如场头漏写换装），先回去把剧本补上、存盘，再接着规划，不在提示词里自己编。
-- 一句台词一个时刻，一个动作一个时刻。一个时刻只有一个镜头：一种景别、一个机位、最多一种运镜。剪切只发生在时刻之间。
+- 一句台词一个时刻，一个动作一个时刻。一个时刻一个镜头：一种景别、一个机位、最多一种运镜。剪切只在时刻之间，剪切处另起生成段，段内变景别只用推拉摇。
 - 剧本两地对切，写成两个场。
 
 ### 〔G-002〕 规划：重点、节奏、景别、机位、运镜
@@ -261,10 +261,10 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 | 声音延续 | 环境声、铃声跨过剪切继续 | 铃声一直响到切过去的特写里 |
 | 快切 | 每格一个时刻，1–2 秒，一组 2–4 格 | 打脸第三拍的众人反应 |
 
-- 正反打保持左右不变；要越轴，用连续时刻写镜头从谁身后绕到哪一侧。
-- 遮挡、甩镜、叠化只在两边画面真对得上时用，不拿来遮错位。
-- 人声台词不跨剪切。一个时刻里只有一种人声：出口台词，或画外声（电话那头、系统声、旁白）。
-- 同一场相邻两次剪切，景别差一级以上或换一侧机位，不连续三个时刻同景别同机位。
+- 正反打左右不变；要越轴，用连续时刻写镜头从谁身后绕到哪侧。
+- 遮挡、甩镜、叠化只在两边画面对得上时用，不遮错位。
+- 人声台词不跨剪切。一个时刻只有一种人声：出口台词，或画外声（电话那头、系统声、旁白）。
+- 同场相邻两次剪切，景别差一级以上或换一侧机位，不连续三个时刻同景别同机位。
 
 ### 〔G-004〕 一镜到底和长戏
 
@@ -274,7 +274,7 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
   - 中间时刻：镜头经过哪个地标、速度怎么变，旧重点怎么退出、新重点怎么进来，人在做什么动作。
   - 最后一个时刻：落幅景别、第几秒停稳，停稳后留 1–2 秒给表情或台词。
   - 例：「1｜3秒｜林远在坡道底，镜头在他身后三米胸口高，远处车旁两人说笑 → 2｜4秒｜他大步走过去，同一镜头继续跟着推进，经过一根水泥柱 → 3｜4秒｜镜头绕到他右前侧减速停稳，三人中近景，他盯着对方。」
-- 镜头不穿墙、穿人、穿桌、穿玻璃；整段一种运动，可以加减速，不中途换成另一种运动。
+- 镜头不穿墙、人、桌、玻璃；整段一种运动，可以加减速，不中途换成另一种运动。
 - 系统会把长镜头切成几个生成段，接缝要看不出来。写手在每 15 秒以内留一个接缝点：
   1. 接缝前后时刻的机位、景别、运镜方向和速度接得上，接缝处不变速；
   2. 接缝落在运镜平稳、一句话说完、一个动作做完的地方；
@@ -372,7 +372,7 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 名字都写资产名，系统换成资产；资产库还没有的照写，系统记下交资产线。
 
 整章一次写完：segments 从第 1 个分镜写到最后一个，每次写入都以本次为准。被拒时按报错把整批改好，再整批重交；不分批交，不单交一段试写。
-本段校验码：732F7893
+本段校验码：26FEA8BF
 
 ## F 一致性（人物、服装、场景、道具、站位、人数）
 

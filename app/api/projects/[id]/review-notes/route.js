@@ -48,7 +48,8 @@ export async function POST(req, { params }) {
   if (action === 'add') {
     if (!Array.isArray(body.notes) || !body.notes.length) return NextResponse.json({ error: 'notes 要是非空数组' }, { status: 400 });
     // 带 time 的意见按交付版时间线对镜号，连同前后各 1 镜一起挂（总导 12-15）
-    const ex = expandTimedNotes(id, body.notes);
+    const { liveDescendants } = await import('@/lib/core/shot-split.js');
+    const ex = expandTimedNotes(id, body.notes, { descendantsOf: (sid) => { const s = Shots.get(sid); return s && s.status === 'obsolete' ? liveDescendants(id, sid) : []; } });
     const r = addReviewNotes(id, ex.items, shots());
     return NextResponse.json({ ...r, errors: [...ex.errors, ...(r.errors || [])] });
   }
@@ -72,7 +73,7 @@ export async function POST(req, { params }) {
   if (action === 'batch') {
     const items = Array.isArray(body.items) ? body.items.slice(0, 200) : [];
     if (!items.length) return NextResponse.json({ error: 'items 要是非空数组：[{ chapter, idxs? }]' }, { status: 400 });
-    const r = addToBatch(id, items.map((x) => ({ ...x, chapter: chapterTitleOf(x.chapter), rule_only: x.rule_only !== undefined ? x.rule_only : body.rule_only, export: x.export !== undefined ? x.export : body.export, no_fallback: x.no_fallback !== undefined ? x.no_fallback : body.no_fallback })), { source: String(body.source || '') });
+    const r = addToBatch(id, items.map((x) => ({ ...x, chapter: chapterTitleOf(x.chapter), rule_only: x.rule_only !== undefined ? x.rule_only : body.rule_only, export: x.export !== undefined ? x.export : body.export, no_fallback: x.no_fallback !== undefined ? x.no_fallback : body.no_fallback, split_cuts: x.split_cuts !== undefined ? x.split_cuts : body.split_cuts })), { source: String(body.source || '') });
     if (!r.added && !r.merged) return NextResponse.json({ error: r.bad.length ? r.bad.join('；') : '这些镜都已在队列里', code: 'DUPLICATE', ...r }, { status: 409 });
     return NextResponse.json(r);
   }
