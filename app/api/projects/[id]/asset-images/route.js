@@ -14,6 +14,8 @@
 // POST { action: 'manual_done', asset_id, reason } → 人工结单：图已人工做好、经 assets/upload 入库，这一行结掉（在途的先 cancel）
 // POST { action: 'drop_unused', asset_id, reason } → 关单：没有现役镜在用的行（作废镜不算），资产归档、这一行标 dropped；有镜在用返回 409 和镜号
 // POST { action: 'revoke', asset_id, reason }  → 撤图：恢复上一版（没有就清空），这一行标需人工
+// POST { action: 'scene_plates', rows:[{name,requirement,location_id}] } → 缺图单加「地点·空场·朝向」行并建槽
+// POST { action: 'bind_scene_plates', plate_ids, scene_asset_id, chapters?, dry? } → 审过的空场图绑到同地点每一镜
 // POST { action: 'broadcast', text }           → 口径变了，给每个线程发一句「之前的 X 作废，以本条为准」
 // GET 里的 ui_masters：系统合成、待审的屏幕字 UI 母版（图、名字、版式、母版字、哪些镜在用）；批准用 approve（asset_id, reason）
 // POST { action: 'reject_ui_master', asset_id, reason, kind? } → 退回合成母版：作废、解绑用它的镜（停在缺图不出片）；kind 给了就按新版式重新合成（待审）
@@ -24,6 +26,7 @@ import { h3Threads, amAlso } from '@/lib/core/h3-thread.js';
 import { getLocations } from '@/lib/core/locations.js';
 import { setRunning, ensureLoop, tick, summary, broadcast, revokeImage, restoreRevoked, setManualD, manualReturn, manualApprove, reReview, cancelInflight, manualDone, rejectUiMaster, dropUnused } from '@/lib/agent/asset-image.js';
 import { pendingUiMasters } from '@/lib/core/ui-master-compose.js';
+import { addScenePlateRows, bindScenePlates } from '@/lib/core/scene-plates.js';
 
 export const dynamic = 'force-dynamic';
 const LANES = ['person', 'scene', 'prop'];
@@ -45,6 +48,15 @@ export async function POST(req, { params }) {
   const body = await req.json().catch(() => ({}));
   const action = String(body.action || '');
   if (action === 'plan') return NextResponse.json({ rows: staleRows(id) });
+  // 场景空场图（总导 12-15）：scene_plates 加缺图单行并建槽（工作台下一拍出图、审图）；bind_scene_plates 审过后绑到同地点每一镜（dry 只列）
+  if (action === 'scene_plates') {
+    try { return NextResponse.json({ rows: withWriteContext('POST /api/projects/:id/asset-images scene_plates', () => addScenePlateRows(id, body.rows)) }); }
+    catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
+  }
+  if (action === 'bind_scene_plates') {
+    try { return NextResponse.json(bindScenePlates(id, { plate_ids: body.plate_ids, scene_asset_id: String(body.scene_asset_id || ''), chapters: body.chapters, dry: body.dry === true })); }
+    catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
+  }
   if (action === 'threads') {
     const t = Array.isArray(body.threads) ? body.threads : null;
     if (!t || !t.length) return NextResponse.json({ error: 'threads 要给数组 [{name, session, lane}]' }, { status: 400 });
