@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-b9a8425d4a 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-7c679a8057 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -45,7 +45,7 @@ compatibility: Portable to any agent that can read local files — no external A
 | G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1546–L1627 | 规划一场时读一次 |
 
 地图结束。下面是基础规则。
-本段校验码：C448B836
+本段校验码：B6CC61A9
 
 ## A 铁律与流程
 
@@ -126,7 +126,7 @@ Every shot's video prompt in this project writes the music section as exactly `n
 - **Speaker IDs follow the speaking order inside this shot**: each IC shot is its own video, and H3 gives `(S1)` to the first voice heard in it and `(S2)` to the next new voice (`references/ref-en.txt` §5.4). So the first voice in this shot, OS included, is `(S1)`; never fix an ID for the whole chapter. The voice-reference line uses the same ID as that character's lines, whatever its REF number (`__MINIMAX_H3_REF_4__ is the lead's voice (S2)` is fine); in the OS fixed sentences `(S1)` means the OS speaker's ID in this shot. Jobs 70f12d2f shot 17 and 231e6bc2 shots 1–2 tagged the shop owner, who spoke first, `(S2)`: both voices came out swapped.
 
 ### 〔B-VIS〕 总规则：只写看得见的
-All fields: write what the frame shows, never `no tie / without glasses / no redness`: `collar open, throat bare`, `even skin tone on both cheeks`; else drop it.
+All fields: write what the frame shows, never `no tie / no redness`: `collar open, throat bare`, `even skin tone`; else drop it. Exception: F-007 `no glasses`.
 
 ### 〔B-003〕 不写画风锁定句，改写实景锁
 
@@ -172,7 +172,7 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 7. 空间：有系统算好的空间段就照抄；没有就按站位和场景写清，不留空。
 
 存盘会查开头画面和最后一帧，缺了提示。
-本段校验码：2A451297
+本段校验码：1573A71C
 
 ## G 规划与拆段（一场：时刻 → 系统装生成段 → 逐段写提示词）
 
