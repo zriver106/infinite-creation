@@ -39,3 +39,12 @@ test('验收核本镜时带上相邻同场镜没解决的意见；不同场、�
   const t = neighborReviewTextsOfShot('p', ch[1], ch, { notes });
   assert.equal(t.length, 1); assert.match(t[0], /第4镜.*女同事坐到了左边/);
 });
+
+test('时间段两头只压进不到 1 秒的镜算邻镜（12-15 第1章 02:34.5 压到第14镜 0.08 秒）', async () => {
+  const { shotsForTime } = await import('../lib/core/export-timeline.js');
+  const tl = { shots: [{ idx: 14, start: 139.7, end: 154.575 }, { idx: 15, start: 154.575, end: 157.408 }, { idx: 16, start: 157.408, end: 162.575 }, { idx: 17, start: 162.575, end: 168.45 }] };
+  const r = shotsForTime(tl, 154.5, 160);
+  assert.deepEqual(r.main.map((x) => x.idx), [15, 16]);
+  assert.deepEqual(r.neighbors.map((x) => x.idx), [14, 17]);
+  assert.deepEqual(shotsForTime(tl, 154.5, 154.5).main.map((x) => x.idx), [14], '单点时间照旧');
+});
