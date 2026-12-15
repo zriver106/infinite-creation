@@ -89,6 +89,9 @@ export async function POST(req, { params }) {
   if (action === 'manual_done') {
     try { return NextResponse.json(await manualDone(id, String(body.asset_id || ''), { reason: String(body.reason || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
+  if (action === 'mv_fill_cells') {
+    try { const { fillMvCells } = await import('@/lib/agent/asset-image.js'); const r = await fillMvCells(id, { asset_ids: Array.isArray(body.asset_ids) ? body.asset_ids : null, dry: !!body.dry }); if (!body.dry) ensureLoop(id); return NextResponse.json(r); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
+  }
   if (action === 'rereview') {
     try { const r = await reReview(id, { asset_ids: Array.isArray(body.asset_ids) ? body.asset_ids : null, scope: String(body.scope || ''), on_fail: String(body.on_fail || 'needs_human') }); ensureLoop(id); return NextResponse.json(r); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
