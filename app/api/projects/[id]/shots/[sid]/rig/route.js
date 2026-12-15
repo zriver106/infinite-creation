@@ -66,14 +66,14 @@ export async function POST(req, { params }) {
         return NextResponse.json(view(id, Shots.get(sid)));
       }
       if (action === 'run') {
-        const seeds = Array.isArray(body.seeds) && body.seeds.length ? body.seeds.map(Number).filter(Number.isFinite).slice(0, 4) : [7, 11];
+        const seeds = Array.isArray(body.seeds) && body.seeds.length ? body.seeds.map(Number).filter(Number.isFinite).slice(0, 4) : null;
         const log = [];
         running.set(sid, { action: 'run', at: Date.now(), log });
         ctx.report = (r) => { log.push((r && r.detail) || String(r)); if (log.length > 50) log.shift(); };
         runKeyframeRig(ctx, sid, { seeds, apply: body.apply !== false })
           .catch((e) => { Shots.setRigFields(sid, { keyframe_review: { verdict: 'error', error: e.message, at: Date.now() } }); })
           .finally(() => running.delete(sid));
-        return NextResponse.json({ started: true, seeds });
+        return NextResponse.json({ started: true, seeds: seeds || '按轮次自动' });
       }
       return NextResponse.json({ error: 'action 只能是 set / clear / plan / run' }, { status: 400 });
     } catch (e) {

@@ -149,7 +149,7 @@ test('整条编排（GPU / LLM 替身）：审过挂首尾帧槽位；承接 22 
     reviewKeyframe: async (ctx, inp) => (inp.imageAbs.endsWith('_s7.png') ? KR.normalizeReview({ items: KR.REVIEW_KEYS.map((k) => ({ key: k, ok: k !== 'openings', note: k === 'openings' ? '多一扇窗' : '' })) }) : KR.normalizeReview({ items: KR.REVIEW_KEYS.map((k) => ({ key: k, ok: true })) })),
   };
   const cfg = { generation: {} };
-  const r1 = await RIG.runKeyframeRig({ projectId: p.id, cfg }, s1.id, { deps });
+  const r1 = await RIG.runKeyframeRig({ projectId: p.id, cfg }, s1.id, { seeds: [7, 11], deps });
   assert.equal(r1.review.lead_in, false); assert.equal(r1.applied, true);
   assert.deepEqual(made.filter((x) => x.startsWith(s1.id)), [s1.id + ':first:7', s1.id + ':first:11', s1.id + ':last:7', s1.id + ':last:11'], 's7 审不过换 s11');
   const g1 = core.Shots.get(s1.id);
@@ -157,7 +157,7 @@ test('整条编排（GPU / LLM 替身）：审过挂首尾帧槽位；承接 22 
   assert.equal(g1.last_frame_source, 'upload'); assert.match(g1.last_frame_path, /last_s11\.png$/);
   assert.equal(CR.keyframeReviewOf(g1).verdict, 'pass');
   // s2：和 s1 同一地点、没写换场 → 自动承接 22 帧：只出、只挂尾帧，首帧字段不动（留给承接）
-  const r2 = await RIG.runKeyframeRig({ projectId: p.id, cfg }, s2.id, { deps });
+  const r2 = await RIG.runKeyframeRig({ projectId: p.id, cfg }, s2.id, { seeds: [7, 11], deps });
   assert.equal(r2.review.lead_in, true);
   assert.ok(!made.some((x) => x.startsWith(s2.id + ':first')), '承接的镜不出首帧');
   const g2 = core.Shots.get(s2.id);

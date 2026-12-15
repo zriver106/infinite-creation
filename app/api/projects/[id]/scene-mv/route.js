@@ -53,7 +53,7 @@ export async function POST(req, { params }) {
         // 「沿用某镜」：{ id, ok:false, reuse_from:<已验收的镜 id> } → 重出时直接复用那张（按焦段推进裁切），不重画（站位 12-04）
         const reuse = Object.fromEntries(body.items.filter((x) => x && x.reuse_from && x.id !== 'overview').map((x) => [String(x.id), String(x.reuse_from)]));
         const ov = r.rejected.some((x) => x.id === 'overview');
-        const { job_id, done } = startSceneMvJob(id, sceneId, loadConfig(), { shotIds, skipOverview: !ov, plan: false, notes, seedBase: 31, engine: ENGINE(body), reuse, ...(views.length ? { views } : {}), ...(anchors.length ? { anchors } : {}) });
+        const { job_id, done } = startSceneMvJob(id, sceneId, loadConfig(), { shotIds, skipOverview: !ov, plan: false, notes, engine: ENGINE(body), reuse, ...(views.length ? { views } : {}), ...(anchors.length ? { anchors } : {}) });
         done.catch(() => {}); rerun = job_id;
       }
       return NextResponse.json({ ...r, rerun });
