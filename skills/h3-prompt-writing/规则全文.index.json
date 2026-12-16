@@ -1,10 +1,10 @@
 {
  "skill": "h3-prompt-writing",
  "set": "写视频提示词",
- "version": "rules-6c798b28e3",
+ "version": "rules-b2bb66360c",
  "file": "规则全文.md",
- "file_md5": "10025E95B4E4FEB9E59A222D3365F49F",
- "total_lines": 1647,
+ "file_md5": "5BEFFF709A01B6B91E12BABB189D1BD4",
+ "total_lines": 1648,
  "base_end_line": 460,
  "base_chars": 38981,
  "base_budget_chars": 40000,
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 3052,
-   "checksum": "44E991EB"
+   "checksum": "77745AB4"
   },
   {
    "id": "A",
@@ -150,21 +150,21 @@
    "title": "F9 一致性细则（待测：前景半截头肩、机位景别、座位姿态、桌面道具、背景人群、视线、开场状态句、关键道具）",
    "tier": "volume",
    "start": 695,
-   "end": 837,
+   "end": 838,
    "when": [
     "multi",
     "prop",
     "scene"
    ],
-   "chars": 12671,
-   "checksum": "B46FCFE1"
+   "chars": 12848,
+   "checksum": "17902F21"
   },
   {
    "id": "P",
    "title": "P 手机（FX-011、FX-012）",
    "tier": "volume",
-   "start": 839,
-   "end": 888,
+   "start": 840,
+   "end": 889,
    "when": [
     "phone"
    ],
@@ -175,8 +175,8 @@
    "id": "PC",
    "title": "PC 通话声音（E-002、E-005）",
    "tier": "volume",
-   "start": 890,
-   "end": 898,
+   "start": 891,
+   "end": 899,
    "when": [
     "call"
    ],
@@ -187,8 +187,8 @@
    "id": "F5V",
    "title": "F5 多人同场多视角定义图（_MV）",
    "tier": "volume",
-   "start": 900,
-   "end": 922,
+   "start": 901,
+   "end": 923,
    "when": [
     "multi"
    ],
@@ -199,8 +199,8 @@
    "id": "F6V",
    "title": "F6 场景多视角总图与机位场景图",
    "tier": "volume",
-   "start": 924,
-   "end": 938,
+   "start": 925,
+   "end": 939,
    "when": [
     "scene_mv"
    ],
@@ -211,8 +211,8 @@
    "id": "H1",
    "title": "H1 镜头、运镜与打戏节奏",
    "tier": "volume",
-   "start": 940,
-   "end": 994,
+   "start": 941,
+   "end": 995,
    "when": [
     "motion"
    ],
@@ -223,8 +223,8 @@
    "id": "H1W",
    "title": "H1W 行进中的戏与静态对话（H1-005）",
    "tier": "volume",
-   "start": 996,
-   "end": 1012,
+   "start": 997,
+   "end": 1013,
    "when": [
     "walk"
    ],
@@ -235,8 +235,8 @@
    "id": "H2C",
    "title": "H2C 表现通用",
    "tier": "volume",
-   "start": 1014,
-   "end": 1023,
+   "start": 1015,
+   "end": 1024,
    "when": [
     "expression_any"
    ],
@@ -247,8 +247,8 @@
    "id": "H2",
    "title": "H2 Q版与特效",
    "tier": "volume",
-   "start": 1025,
-   "end": 1089,
+   "start": 1026,
+   "end": 1090,
    "when": [
     "expression_qv"
    ],
@@ -259,8 +259,8 @@
    "id": "H2L",
    "title": "H2L 流行语与谐音",
    "tier": "volume",
-   "start": 1091,
-   "end": 1103,
+   "start": 1092,
+   "end": 1104,
    "when": [
     "expression_slang"
    ],
@@ -271,8 +271,8 @@
    "id": "H2G",
    "title": "H2G 开场画面与光幕位置（每镜必读）",
    "tier": "volume",
-   "start": 1105,
-   "end": 1118,
+   "start": 1106,
+   "end": 1119,
    "when": [
     "always"
    ],
@@ -283,8 +283,8 @@
    "id": "J",
    "title": "J 资产与绑定",
    "tier": "volume",
-   "start": 1120,
-   "end": 1168,
+   "start": 1121,
+   "end": 1169,
    "when": [
     "binding",
     "scene"
@@ -296,8 +296,8 @@
    "id": "L",
    "title": "L 现实逻辑与剧情",
    "tier": "volume",
-   "start": 1170,
-   "end": 1206,
+   "start": 1171,
+   "end": 1207,
    "when": [
     "logic"
    ],
@@ -308,8 +308,8 @@
    "id": "B2",
    "title": "B2 生成模式、全参考与多段（冷门）",
    "tier": "volume",
-   "start": 1208,
-   "end": 1249,
+   "start": 1209,
+   "end": 1250,
    "when": [
     "rare"
    ],
@@ -320,8 +320,8 @@
    "id": "Q",
    "title": "Q 审片",
    "tier": "volume",
-   "start": 1251,
-   "end": 1378,
+   "start": 1252,
+   "end": 1379,
    "when": [
     "rare"
    ],
@@ -332,8 +332,8 @@
    "id": "X",
    "title": "X 导出、合成与交付",
    "tier": "volume",
-   "start": 1380,
-   "end": 1564,
+   "start": 1381,
+   "end": 1565,
    "when": [
     "rare"
    ],
@@ -344,8 +344,8 @@
    "id": "G9",
    "title": "G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词",
    "tier": "volume",
-   "start": 1566,
-   "end": 1647,
+   "start": 1567,
+   "end": 1648,
    "when": [
     "plan"
    ],
