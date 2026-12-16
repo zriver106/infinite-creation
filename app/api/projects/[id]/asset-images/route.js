@@ -108,6 +108,10 @@ export async function POST(req, { params }) {
   if (action === 'edit_cell') {
     try { return NextResponse.json(await cellEdit(id, String(body.asset_id || ''), { note: String(body.note || ''), step: String(body.step || ''), region: body.region == null ? null : body.region })); } catch (e) { return NextResponse.json({ error: e.message, code: e.code || '' }, { status: 400 }); }
   }
+  // 本机调色（总导 12-15）：几何、内容已审对、只剩光色的格；preset 五档之一，from='lock' 用这一格锁定的底图
+  if (action === 'grade_cell') {
+    try { const { gradeCell } = await import('@/lib/agent/asset-image.js'); return NextResponse.json(await gradeCell(id, String(body.asset_id || ''), { step: String(body.step || ''), preset: String(body.preset || ''), level: Number(body.level || 1), from: String(body.from || '') })); } catch (e) { return NextResponse.json({ error: e.message, code: e.code || '' }, { status: 400 }); }
+  }
   if (action === 'reject_ui_master') {
     try { return NextResponse.json(await rejectUiMaster(id, String(body.asset_id || ''), { reason: String(body.reason || ''), kind: String(body.kind || ''), retract: body.retract === true })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
