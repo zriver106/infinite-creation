@@ -127,3 +127,29 @@ test('人工退回带 lock：B 格最新一轮的图锁成底图，下一轮以�
   assert.match(sent[0].text, /锁定的底图/); assert.match(sent[0].text, /人全部去掉/);
   assert.match(path.basename(sent[0].extra.outFile), /_lockB_r4_/);
 });
+
+test('空场审图附四块放大图 Z1–Z4；人工退回重新给 MAX_ROUNDS 轮，第 6 轮退回一次不直接停在需人工', async () => {
+  const name = 'L09_MV·门前广场·多视角定义图';
+  const p = core.Projects.create({ name: 'tz-' + Math.random().toString(36).slice(2, 6), auto_script: false });
+  const a = core.Assets.create(p.id, { category: 'scene', name, description: '多视角定义图（_MV）：空场不带人' });
+  G.mergeGapList(p.id, { items: [{ kind: 'scene', name, requirement: '多视角' }] });
+  const doc = G.getGapList(p.id); doc.items[0].asset_id = a.id; fs.writeFileSync(path.join(core.projectDir(p.id), 'asset_gaps', 'gaps.json'), JSON.stringify(doc));
+  const A = single(path.join(tmp, 'A3.png')); const last = single(path.join(tmp, 'B_r6.png'), 'testsrc=s=640x360:d=1');
+  const w = W.loadWork(p.id);
+  w.items[a.id] = { name, lane: 'scene', steps: ['A'], stepIdx: 0, step: 'A', round: 1, approved: { A, C: A, D: A }, returns: [], history: [], status: 'parallel', thread: '', children: [a.id + '#B'] };
+  w.items[a.id + '#B'] = { name, lane: 'scene', steps: ['B'], stepIdx: 0, step: 'B', round: 6, file: last, approved: { A }, returns: [], history: [], parent: a.id, status: 'needs_human', thread: '' };
+  W.saveWork(p.id, w);
+  const sent = []; const cps = [];
+  const reviews = [{ verdict: 'return', checklist: [row('方向', false)], return_note: '朝向错' }];
+  const d = { send: async (s, text, extra) => { sent.push({ text, extra }); return { ok: true, confirmed: true }; }, put: async () => ({ ok: true }), list: async (x) => H.h3List(x), get: async (r, l) => H.h3Get(r, l), historyHas: async () => true,
+    runReview: async ({ jobId }) => { const cp = core.Jobs.get(jobId).checkpoint; cps.push(cp); fs.writeFileSync(RV.reviewResultPath(p.id, cp), JSON.stringify({ checks: CHECKS, ...reviews.shift() })); }, agentId: 'claude', cellSpec: async () => ({ text: '' }) };
+  await AI.setRunning(p.id, true);
+  await AI.manualReturn(p.id, a.id + '#B', { note: '从头画，先把方向画对' }, d);
+  assert.equal(sent.length, 1);
+  single(path.join(H.h3Root(), sent[0].extra.outFile), 'mandelbrot=s=640x360');
+  await AI.tick(p.id, d);
+  await waitFor(() => sent.length === 2);
+  for (const k of ['Z1', 'Z2', 'Z3', 'Z4']) assert.ok(cps[0].approved[k] && fs.existsSync(cps[0].approved[k]), k);
+  assert.equal(W.loadWork(p.id).items[a.id + '#B'].round, 8, '退回后接着出第 8 轮，没停在需人工');
+  await AI.setRunning(p.id, false);
+});
