@@ -56,3 +56,9 @@ test('审片意见要求入画的人也补绑（12-16 第5章第12镜：意见�
   const r = castToBind(shot, [near, shot], assets, '女同事一直坐在右边原座位，在画面右边缘露出半身。');
   assert.deepEqual(r.map((x) => x.id), ['nv']);
 });
+
+test('意见以括号开头、写「一直挽着」「一直坐在」也算在画里（12-16 第4章第3、34镜意见没补上）', () => {
+  const shot = { id: 'y', chapter: '第1章', idx: 9, ...sc, character_ids: ['jc'], visual: '江澈坐在工位上看手机。' };
+  assert.deepEqual(castToBind(shot, [near, shot], assets, '（人物消失，总导复审）女同事一直坐在江澈对面的座位上。').map((x) => x.id), ['nv']);
+  assert.deepEqual(castToBind(shot, [near, shot], assets, '（人物消失）全景里女同事一直挽着江澈站在门前。').map((x) => x.id), ['nv']);
+});

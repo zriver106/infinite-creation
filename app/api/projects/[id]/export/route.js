@@ -7,7 +7,7 @@ import { pendingClipQa } from '@/lib/agent/clip-qa.js';
 import { newerUnselected, newerUnselectedText } from '@/lib/core/newer-candidate.js';
 import fs from 'node:fs';
 import { Shots, ShotVideos, Projects, Chapters, Assets, resolveProjectPath, slugify, uid, mergeVideos, resolveSubtitles, deliverChapterExport, chapterMusicForMerge, logSubmitRequest } from '@/lib/core/index.js';
-import { assemblyInputsFor } from '@/lib/core/lead-in.js';
+import { assemblyInputsFor, carryLeadInVoice } from '@/lib/core/lead-in.js';
 import { devoiceSilentShots } from '@/lib/core/silent-voice.js';
 import { runInlineJob } from '@/lib/agent/index.js';
 import { finalizeExport } from '@/lib/core/fps-finalize.js';
@@ -116,6 +116,12 @@ export async function POST(req, { params }) {
         // 无台词镜里模型自带的人声：合成前去掉（与 hAssembleVideo 同一个函数），原片不动
         inputs = (await devoiceSilentShots({ projectId: id, chapter, shots: done, inputs, exportRel: outRel, report: (d) => emit({ phase: '无台词镜去人声', detail: d }) })).inputs;
         inputs = (await applyPanelOverlays({ projectId: id, chapter, shots: done, inputs, report: (d) => emit({ phase: '光幕合成', detail: d }) })).inputs;
+        // 承接帧里说的话挪到上一镜结尾（总导 12-16 第3集第18、20镜）：画面照剪、声音不丢；去人声之后做，免得被当杂声去掉
+        try {
+          const cv = await carryLeadInVoice(done, inputs, { resolve: (rel) => resolveProjectPath(id, rel), leadFramesOf: (s) => ShotVideos.leadInInfoOfShot(s).frames, probe: probeVideoInfo });
+          inputs = cv.inputs;
+          if (cv.moved.length) emit({ phase: '承接帧台词', detail: '第' + cv.moved.map((x) => x.idx).join('、') + '镜开头承接帧里的台词挪到上一镜结尾' });
+        } catch (e) { emit({ phase: '承接帧台词', detail: '没做成（照常导出）：' + String((e && e.message) || e).slice(0, 120) }); }
         // 成片时间线（每镜起止秒），审片按交付版时间挂意见用（总导 12-15）
         if (chapter) await writeExportTimeline({ projectId: id, chapter, exportRel: outRel, shots: done, inputs, probe: probeVideoInfo });
         if (p.enable_subtitles !== false) {
