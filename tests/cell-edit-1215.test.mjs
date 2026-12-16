@@ -65,12 +65,12 @@ test('2×2 的 B 格：定稿格当 <Picture 1>，只改意见；审图退回一
   assert.equal(sent.length, 1);
   assert.equal(sent[0].extra.images.length, 1); assert.equal(sent[0].extra.images[0], r.src, '定稿 B 格当 <Picture 1>');
   assert.match(sent[0].text, /局部修改/); assert.match(sent[0].text, /行人全部去掉/); assert.match(sent[0].text, /空场/);
-  assert.match(path.basename(sent[0].extra.outFile), /_editB_r1_/);
+  assert.match(path.basename(sent[0].extra.outFile), /_editBe1_r1_/);
   touch(r.src, path.join(H.h3Root(), sent[0].extra.outFile));
   await AI.tick(p.id, d);
   // 退回：第 2 轮仍拿原图，带审图意见
   await waitFor(() => sent.length === 2);
-  assert.equal(sent[1].extra.images[0], r.src); assert.match(sent[1].text, /远处还剩一个人/); assert.match(path.basename(sent[1].extra.outFile), /_editB_r2_/);
+  assert.equal(sent[1].extra.images[0], r.src); assert.match(sent[1].text, /远处还剩一个人/); assert.match(path.basename(sent[1].extra.outFile), /_editBe1_r2_/);
   touch(r.src, path.join(H.h3Root(), sent[1].extra.outFile));
   await AI.tick(p.id, d);
   const it = await waitFor(() => { const x = W.loadWork(p.id).items[a.id + '#editB']; return x && x.status === 'passed' ? x : null; });
@@ -146,4 +146,33 @@ test('局部修改判过要写「几何对原图」一行，不过就只能退�
   assert.match(RV.validateReview({ verdict: 'pass', checks: ck, checklist: [...rows, geo] }, { step: 'A', isMv: true, edit: true }), /逐条改动/);
   assert.match(RV.validateReview({ verdict: 'pass', checks: ck, checklist: [...rows, geo, { item: '逐条改动', expected: '去掉候选亭后面的人', seen: 'CMP2 右边新图里那两个人还在', ok: false }] }, { step: 'A', isMv: true, edit: true }), /没改到/);
   assert.equal(RV.validateReview({ verdict: 'pass', checks: ck, checklist: [...rows, geo, { item: '逐条改动', expected: '去掉候选亭后面的人', seen: 'CMP2：原图候选亭后面两个人，新图那里是铺地和树干', ok: true }] }, { step: 'A', isMv: true, edit: true }), '');
+});
+
+test('同一格再局部修改一次：上一次的审图结论挪开，不当成这次的「过」；出图文件名带第几次修改（12-15 广场 A）', async () => {
+  const { p, a } = setup('L03_MV·门前广场·多视角定义图', single(path.join(tmp, 's2.png')));
+  const sent = []; const verdicts = ['pass', 'return', 'pass'];
+  // 像审图 MCP 一样：结论文件已经在就交不上
+  const d = { ...deps(p, sent, []), runReview: async ({ jobId }) => { const cp = core.Jobs.get(jobId).checkpoint; const f = RV.reviewResultPath(p.id, cp);
+    if (!fs.existsSync(f)) fs.writeFileSync(f, JSON.stringify({ verdict: verdicts.shift(), checks: CHECKS, return_note: '候车亭后面那两个人还在' })); } };
+  await AI.cellEdit(p.id, a.id, { note: '候车亭后面的路人去掉', step: 'A' });
+  await AI.setRunning(p.id, true);
+  await AI.tick(p.id, d);
+  const src1 = path.join(core.projectDir(p.id), core.Assets.get(a.id).image_path);
+  touch(src1, path.join(H.h3Root(), sent[0].extra.outFile));
+  await AI.tick(p.id, d);
+  await waitFor(() => (W.loadWork(p.id).items[a.id + '#editA'] || {}).status === 'passed');
+  const r2 = await AI.cellEdit(p.id, a.id, { note: '候车亭玻璃顶正上方远处那两个人去掉', step: 'A' });
+  assert.equal(W.loadWork(p.id).items[a.id + '#editA'].edit.seq, 2);
+  await AI.tick(p.id, d);
+  await waitFor(() => sent.length === 2);
+  assert.match(path.basename(sent[1].extra.outFile), /_editAe2_r1_/);
+  touch(r2.src, path.join(H.h3Root(), sent[1].extra.outFile));
+  await AI.tick(p.id, d);
+  await waitFor(() => sent.length === 3);
+  const it = W.loadWork(p.id).items[a.id + '#editA'];
+  assert.equal(it.round, 2, '这次审图判的是退回，不是读到上一次的过');
+  assert.match(sent[2].text, /那两个人还在/);
+  const dir = path.dirname(RV.reviewResultPath(p.id, { asset_id: a.id, step: 'A', round: 1, edit: true }));
+  assert.ok(fs.readdirSync(dir).some((f) => /^review_edit_A_r1\.old_\d+\.json$/.test(f)), '旧结论留着，没删');
+  await AI.setRunning(p.id, false);
 });
