@@ -112,6 +112,9 @@ export async function POST(req, { params }) {
   if (action === 'grade_cell') {
     try { const { gradeCell } = await import('@/lib/agent/asset-image.js'); return NextResponse.json(await gradeCell(id, String(body.asset_id || ''), { step: String(body.step || ''), preset: String(body.preset || ''), level: Number(body.level || 1), from: String(body.from || '') })); } catch (e) { return NextResponse.json({ error: e.message, code: e.code || '' }, { status: 400 }); }
   }
+  if (action === 'recompose') {
+    try { const { recompose } = await import('@/lib/agent/asset-image.js'); return NextResponse.json(await recompose(id, String(body.asset_id || ''))); } catch (e) { return NextResponse.json({ error: e.message, code: e.code || '' }, { status: 400 }); }
+  }
   if (action === 'reject_ui_master') {
     try { return NextResponse.json(await rejectUiMaster(id, String(body.asset_id || ''), { reason: String(body.reason || ''), kind: String(body.kind || ''), retract: body.retract === true })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }

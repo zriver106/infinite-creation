@@ -191,3 +191,27 @@ test('采用以前轮次：要改的一块面积大、挪位卡不过的，人�
   assert.equal(r.adopted_round, 1); assert.ok(r.drift >= AI.EDIT_DRIFT_MAX);
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'review_A_r1_adopt.json'), 'utf8')).geometry_checked, true);
 });
+
+test('_MV 母单停在拼板核对（需人工）：某格局部修改审过后自动用新格重拼、再核一次；也能人工重拼（12-15 L01 走廊）', async () => {
+  const { p, a } = setup('L15_MV·走廊·多视角定义图', single(path.join(tmp, 'm0.png')));
+  const cells = Object.fromEntries(['A', 'B', 'C', 'D'].map((s, i) => [s, single(path.join(tmp, 'mc' + i + '.png'))]));
+  const w = W.loadWork(p.id);
+  w.items[a.id] = { name: 'L15_MV·走廊·多视角定义图', lane: '场景', steps: ['A', 'B', 'C', 'D'], stepIdx: 3, step: 'compose', round: 1, compose_round: 1, status: 'needs_human', approved: cells, returns: [], history: [], file: path.join(tmp, 'm0.png') };
+  W.saveWork(p.id, w);
+  await assert.rejects(AI.recompose(p.id, 'nope'), /只用于 _MV/);
+  await AI.cellEdit(p.id, a.id, { note: '饮水机挪到侧门前面', step: 'B' });
+  const sent = []; cps.length = 0;
+  const d = deps(p, sent, ['pass', 'return']);
+  await AI.setRunning(p.id, true);
+  await AI.tick(p.id, d);
+  touch(cells.B, path.join(H.h3Root(), sent[0].extra.outFile));
+  await AI.tick(p.id, d);
+  const par = await waitFor(() => { const x = W.loadWork(p.id).items[a.id]; return x && x.round === 2 && x; });
+  assert.ok(par, '重拼了');
+  assert.equal(par.step, 'compose');
+  assert.ok(par.history.some((h) => h.action === 'recompose_after_edit'));
+  assert.notEqual(par.approved.B, cells.B, 'B 换成了改过的格');
+  await waitFor(() => cps.length >= 2);
+  assert.equal(cps[1].step, 'compose');
+  await AI.setRunning(p.id, false);
+});
