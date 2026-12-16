@@ -128,6 +128,27 @@ test('人工退回带 lock：B 格最新一轮的图锁成底图，下一轮以�
   assert.match(path.basename(sent[0].extra.outFile), /_lockB_r4_/);
 });
 
+test('人工退回 lock_round：锁更早一轮（第 5–7 轮方向又错了，锁方向对的第 2 轮）；没有那一轮报错', async () => {
+  const name = 'L10_MV·门前广场·多视角定义图';
+  const p = core.Projects.create({ name: 'tr-' + Math.random().toString(36).slice(2, 6), auto_script: false });
+  const a = core.Assets.create(p.id, { category: 'scene', name, description: '多视角定义图（_MV）：空场不带人' });
+  G.mergeGapList(p.id, { items: [{ kind: 'scene', name, requirement: '多视角' }] });
+  const doc = G.getGapList(p.id); doc.items[0].asset_id = a.id; fs.writeFileSync(path.join(core.projectDir(p.id), 'asset_gaps', 'gaps.json'), JSON.stringify(doc));
+  const A = single(path.join(tmp, 'A4.png')); const last = single(path.join(tmp, 'B_r5.png'), 'testsrc=s=640x360:d=1');
+  const rdir = path.join(core.projectDir(p.id), 'asset_gaps', 'rounds', a.id); fs.mkdirSync(rdir, { recursive: true });
+  fs.copyFileSync(A, path.join(rdir, 'B_r2_' + a.id.slice(0, 8) + '_B_r2_x.png'));
+  const w = W.loadWork(p.id);
+  w.items[a.id] = { name, lane: 'scene', steps: ['A'], stepIdx: 0, step: 'A', round: 1, approved: { A, C: A, D: A }, returns: [], history: [], status: 'parallel', thread: '', children: [a.id + '#B'] };
+  w.items[a.id + '#B'] = { name, lane: 'scene', steps: ['B'], stepIdx: 0, step: 'B', round: 5, file: last, approved: { A }, returns: [], history: [], parent: a.id, status: 'needs_human', thread: '' };
+  W.saveWork(p.id, w);
+  const sent = [];
+  const d = { send: async (s, text, extra) => { sent.push({ text, extra }); return { ok: true, confirmed: true }; }, put: async () => ({ ok: true }), list: async (x) => H.h3List(x), get: async (r, l) => H.h3Get(r, l), historyHas: async () => true, runReview: async () => ({ verdict: 'pass' }) };
+  await assert.rejects(AI.manualReturn(p.id, a.id + '#B', { note: 'x', lock: true, lock_round: 9 }, d), /第 9 轮/);
+  const r = await AI.manualReturn(p.id, a.id + '#B', { note: '西侧补一棵行道树和矮花坛，其余不动', lock: true, lock_round: 2 }, d);
+  assert.equal(path.basename(r.locked_from), 'lock_B_r2.png');
+  assert.equal(sent[sent.length - 1].extra.images[0], r.locked_from);
+});
+
 test('空场审图附四块放大图 Z1–Z4；人工退回重新给 MAX_ROUNDS 轮，第 6 轮退回一次不直接停在需人工', async () => {
   const name = 'L09_MV·门前广场·多视角定义图';
   const p = core.Projects.create({ name: 'tz-' + Math.random().toString(36).slice(2, 6), auto_script: false });

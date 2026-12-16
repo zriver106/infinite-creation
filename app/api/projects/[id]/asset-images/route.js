@@ -9,7 +9,7 @@
 // POST { action: 'rereview', asset_ids? | scope: imported|all, on_fail: needs_human|return } → 重审已写回的图：过了不动，不过标需人工或按原线程退回那一格
 // POST { action: 'approve', asset_id, reason, step? } → 人工审过：停住的这一格人工判过（记人工审核记录），接着下一格 / 拼板 / 写回
 // POST { action: 'set_d', ..., from_version }   → D 取本张旧版本（只改局部重出时）
-// POST { action: 'return', asset_id, note, step? } → 人工退回：在原线程出 rN+1（step 是 A/B/C/D 或空）
+// POST { action: 'return', asset_id, note, step? } → 人工退回：在原线程出 rN+1（step 是 A/B/C/D 或空）；lock:true 锁最新一轮当底图只改细节，lock_round:N 锁第 N 轮
 // POST { action: 'set_d', asset_id, from_asset_id } → 人工指定 D：取同地点那张已定稿 _MV 的 D 格，A/B/C 都审过就拼板写回
 // POST { action: 'manual_done', asset_id, reason } → 人工结单：图已人工做好、经 assets/upload 入库，这一行结掉（在途的先 cancel）
 // POST { action: 'drop_unused', asset_id, reason } → 关单：没有现役镜在用的行（作废镜不算），资产归档、这一行标 dropped；有镜在用返回 409 和镜号
@@ -102,7 +102,7 @@ export async function POST(req, { params }) {
     try { return NextResponse.json(await manualApprove(id, String(body.asset_id || ''), { reason: String(body.reason || ''), step: String(body.step || ''), round: Number(body.round || 0), geometry_checked: body.geometry_checked === true })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
   if (action === 'return') {
-    try { return NextResponse.json(await manualReturn(id, String(body.asset_id || ''), { note: String(body.note || ''), step: String(body.step || ''), to_am: body.to_am === true, lock: body.lock === true })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
+    try { return NextResponse.json(await manualReturn(id, String(body.asset_id || ''), { note: String(body.note || ''), step: String(body.step || ''), to_am: body.to_am === true, lock: body.lock === true, lock_round: Number(body.lock_round || 0) })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
   // 以定稿图为底局部修改某一格（总导 12-15：只去掉人，几何、物件、光线不动）
   if (action === 'edit_cell') {
