@@ -31,10 +31,11 @@ test('还超：本地点照片从最后一张（离朝向最远）删起，至�
   for (const k of ['江澈', '韩志成', '女同事', '沈总', '保安甲', 'L01_MV（场景多视角空间定义图）', '本镜机位场景图', '本镜人物站位图']) assert.ok(r.some((x) => x.label === k), k);
 });
 
-test('删到头还超就留给调用方报错，不删人物', () => {
+test('删到头还超就留给调用方报错，不删人物（12-16 起有本地点照片时先删场景定义图）', () => {
   const r = [...base(), img('甲'), img('乙'), img('丙'), img('丁')];
   trimImageRefs(r);
-  assert.equal(r.filter((x) => x.type === 'image').length, 11);
+  assert.equal(r.filter((x) => x.type === 'image').length, 10);
+  assert.ok(!r.some((x) => /多视角空间定义图/.test(x.label)));
   assert.ok(['甲', '乙', '丙', '丁', '江澈'].every((k) => r.some((x) => x.label === k)));
 });
 
