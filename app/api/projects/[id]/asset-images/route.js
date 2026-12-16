@@ -99,7 +99,7 @@ export async function POST(req, { params }) {
     try { const { fallbackApprove } = await import('@/lib/agent/asset-image.js'); return NextResponse.json(await fallbackApprove(id, String(body.asset_id || ''), { reason: String(body.reason || '') })); } catch (e) { return NextResponse.json({ error: e.message, code: e.code || '' }, { status: 400 }); }
   }
   if (action === 'approve') {
-    try { return NextResponse.json(await manualApprove(id, String(body.asset_id || ''), { reason: String(body.reason || ''), step: String(body.step || '') })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
+    try { return NextResponse.json(await manualApprove(id, String(body.asset_id || ''), { reason: String(body.reason || ''), step: String(body.step || ''), round: Number(body.round || 0) })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }
   }
   if (action === 'return') {
     try { return NextResponse.json(await manualReturn(id, String(body.asset_id || ''), { note: String(body.note || ''), step: String(body.step || ''), to_am: body.to_am === true, lock: body.lock === true })); } catch (e) { return NextResponse.json({ error: e.message }, { status: 400 }); }

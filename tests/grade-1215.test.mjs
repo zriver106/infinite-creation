@@ -138,3 +138,32 @@ test('审图结论：grade 只用在局部修改、要配 return、几何行要�
   assert.match(RV.validateReview({ ...base, verdict: 'pass', checklist: [GEO, chg] }, { step: 'A', isMv: true, isScene: true, edit: true, night: true }) || '', /像夜里吗/);
   assert.equal(RV.validateReview({ ...base, verdict: 'pass', checklist: [GEO, chg, nightRow] }, { step: 'A', isMv: true, isScene: true, edit: true, night: true }) || '', '');
 });
+
+test('采用以前轮次 approve round=N：只认审图判过、轮廓挪位卡也过的那一轮；采用后替换（12-15 龙津小区 C 格被旧卡误退）', async () => {
+  const { p, a, rel } = setup('L13_MV·步道夜·多视角定义图', single(path.join(tmp, 'n5.png')));
+  await AI.cellEdit(p.id, a.id, { note: '改成夜里', step: 'A' });
+  const sent = [];
+  // 第 1 轮审图判过却被（模拟的旧卡）退回：直接把结论写成 pass 再人为退一轮
+  const d = deps(p, sent, ['return', { verdict: 'return', return_note: '还是不行' }]);
+  await AI.setRunning(p.id, true);
+  await AI.tick(p.id, d);
+  touch(single(path.join(tmp, 'n5b.png')), path.join(H.h3Root(), sent[0].extra.outFile));
+  await AI.tick(p.id, d);
+  await waitFor(() => sent.length === 2);
+  touch(single(path.join(tmp, 'n5c.png')), path.join(H.h3Root(), sent[1].extra.outFile));
+  await AI.tick(p.id, d);
+  await waitFor(() => { const x = W.loadWork(p.id).items[a.id + '#editA']; return x && x.round === 3 && x.status === 'sent'; });
+  await AI.setRunning(p.id, false);
+  const key = a.id + '#editA';
+  const w = W.loadWork(p.id); w.items[key].status = 'needs_human'; W.saveWork(p.id, w);
+  const dir = path.join(core.projectDir(p.id), 'asset_gaps', 'rounds', a.id);
+  await assert.rejects(AI.manualApprove(p.id, key, { reason: 'x', step: 'A', round: 2 }), /没有判过/);
+  const r1 = path.join(dir, 'review_edit_A_r1.json'); const j = JSON.parse(fs.readFileSync(r1, 'utf8')); j.verdict = 'pass'; fs.writeFileSync(r1, JSON.stringify(j));
+  await assert.rejects(AI.manualApprove(p.id, key, { reason: 'x', step: 'A', round: 5 }), /要小于/);
+  const r = await AI.manualApprove(p.id, key, { reason: '审图判过，被旧卡误退', step: 'A', round: 1 });
+  assert.equal(r.adopted_round, 1); assert.ok(r.drift < AI.EDIT_DRIFT_MAX);
+  const it = W.loadWork(p.id).items[key];
+  assert.equal(it.status, 'passed'); assert.match(path.basename(it.file), /^A_r1_/);
+  assert.notEqual(core.Assets.get(a.id).image_path, rel);
+  assert.ok(fs.existsSync(path.join(dir, 'review_A_r1_adopt.json')));
+});
