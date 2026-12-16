@@ -98,3 +98,22 @@ test('真数据第28章：报价句和照小票念的句（数字写法、多「
   const segs = [{ start: 24.5, end: 28.3, text: '鞋子三千二,一付一万三千八,一共一万七。' }, { start: 28.3, end: 29.5, text: '鞋子三千二百元' }, { start: 29.5, end: 30.5, text: '衣服一万三千八百元' }, { start: 30.5, end: 31.6, text: '合计一万七千元' }];
   assert.equal(compareAsr(segs, L).dup.length, 0);
 });
+
+test('镜内切景别被退回、分镜里带切：下一轮自动按切点拆；同一批只拆一次（总导 12-16）', () => {
+  const why = '审片意见：改法要求「一条片只用一种景别，本镜里不切」，但 2.3s 中景到 4.3s 近景之间有明显切景别';
+  const deps = { Shots: { get: (id) => ({ id, idx: 25 }) }, pendingLines: () => [{ job: 'j1', shot_id: 'a', why }], planCutSplit: () => ({ cuts: [1] }) };
+  const cp = { items: [{ id: 'i1', chapter: '第1章', state: 'done', no_fallback: true, round: 1, jobs: ['j1'] }] };
+  RB.nextRound('p', cp, cp.items[0], 1, deps);
+  assert.equal(cp.items[1].split_cuts, true); assert.equal(cp.items[1].auto_split_done, true); assert.match(cp.items[0].note, /按切点拆/);
+  // 拆过的下一轮还不过：不再拆
+  const cp2 = { items: [{ ...cp.items[1], state: 'done', jobs: ['j1'] }] };
+  RB.nextRound('p', cp2, cp2.items[0], 1, deps);
+  assert.equal(cp2.items[1].split_cuts, undefined); assert.equal(cp2.items[1].auto_split_done, true);
+  // 退回原因不是切景别，或分镜里没切：不拆
+  const cp3 = { items: [{ id: 'i3', chapter: '第1章', state: 'done', no_fallback: true, round: 1, jobs: ['j1'] }] };
+  RB.nextRound('p', cp3, cp3.items[0], 1, { ...deps, planCutSplit: () => null });
+  assert.equal(cp3.items[1].split_cuts, undefined);
+  const cp4 = { items: [{ id: 'i4', chapter: '第1章', state: 'done', no_fallback: true, round: 1, jobs: ['j1'] }] };
+  RB.nextRound('p', cp4, cp4.items[0], 1, { ...deps, pendingLines: () => [{ job: 'j1', shot_id: 'a', why: '审片意见：女同事消失' }] });
+  assert.equal(cp4.items[1].split_cuts, undefined);
+});
