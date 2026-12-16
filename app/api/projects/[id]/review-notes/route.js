@@ -10,7 +10,7 @@
 //   POST { action:'batch_stop' }                   → 队列跑完当前这章就停
 //   GET  ?batch=1                                  → { batch, recent }；?qa_fails=1 → { shots }（验收不过的镜单，给页面勾）
 import { NextResponse } from 'next/server';
-import { Projects, Shots, Jobs } from '@/lib/core/index.js';
+import { Projects, Shots, Jobs, Assets } from '@/lib/core/index.js';
 import { expandTimedNotes } from '@/lib/core/export-timeline.js';
 import { addReviewNotes, listReviewNotes, updateReviewNote, parseReviewTable, chapterTitleOf, REVIEW_STATUSES } from '@/lib/core/review-notes.js';
 import { startReviewFix, REVIEW_FIX_JOB_TYPE, hardKeys, isClothesClash, listPending } from '@/lib/agent/review-fix.js';
@@ -50,14 +50,15 @@ export async function POST(req, { params }) {
     // 带 time 的意见按交付版时间线对镜号，连同前后各 1 镜一起挂（总导 12-15）
     const { liveDescendants } = await import('@/lib/core/shot-split.js');
     const ex = expandTimedNotes(id, body.notes, { descendantsOf: (sid) => { const s = Shots.get(sid); return s && s.status === 'obsolete' ? liveDescendants(id, sid) : []; } });
-    const r = addReviewNotes(id, ex.items, shots());
+    // 意见和本镜绑定资产的衣着颜色冲突的挂不上；确实要改资产的带 allow_asset_conflict:true（总导 12-15）
+    const r = addReviewNotes(id, ex.items, shots(), { assets: Assets.list(id) });
     return NextResponse.json({ ...r, errors: [...ex.errors, ...(r.errors || [])] });
   }
   if (action === 'import') {
     const chapter = chapterTitleOf(body.chapter);
     if (!chapter || !String(body.markdown || '').trim()) return NextResponse.json({ error: '要 chapter 和 markdown（审片明细表）' }, { status: 400 });
     const items = parseReviewTable(body.markdown, chapter, { levels: Array.isArray(body.levels) && body.levels.length ? body.levels.map((x) => String(x).toUpperCase()) : ['A', 'B'], source: String(body.source || '') });
-    return NextResponse.json({ parsed: items.length, ...addReviewNotes(id, items, shots()) });
+    return NextResponse.json({ parsed: items.length, ...addReviewNotes(id, items, shots(), { assets: Assets.list(id) }) });
   }
   if (action === 'fix') {
     const chapter = chapterTitleOf(body.chapter);
