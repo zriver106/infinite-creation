@@ -36,3 +36,16 @@ test('空跑误判样例：聊天框、那一栏、看着某人、像跟某人�
   assert.equal(inFrame('江澈垂着眼，像跟爷爷拉家常，很轻地说。', '爷爷'), false);
   assert.equal(inFrame('老板站在柜台后，江澈坐在客人椅上端着纸杯。', '江澈'), true);
 });
+
+test('写了画面位置或贴身关系的算在画里（总导 12-16 空跑）；同场近镜绑过服装的补同一套', async () => {
+  const { inFrame, costumeToFill } = await import('../lib/core/cast-autobind.js');
+  assert.equal(inFrame('顾闻山抬起头，目光转向画面右边的韩子骁，脸沉下来。', '韩子骁'), true);
+  assert.equal(inFrame('开场状态：江澈站在花艺台前左侧，何启航在他身边。', '何启航'), true);
+  assert.equal(inFrame('邵廷岳礼貌地一点头，另一只手还牵着程晓棠。', '程晓棠'), true);
+  assert.equal(inFrame('交车专员蹲在门边，抬头对画面右侧的江澈说。', '江澈'), true);
+  assert.equal(inFrame('江澈看了一眼顾闻山的方向，没说话。', '顾闻山'), false);
+  assert.equal(inFrame('画外传来画面右边的韩子骁的声音。', '韩子骁'), false);
+  const shot = { id: 'z', chapter: '第1章', idx: 6, ...sc, character_ids: ['jc', 'nan'], costume_ids: [] };
+  assert.deepEqual(costumeToFill(shot, [near, shot], assets), [{ name: '男同事', costume_ids: ['nan_c'] }]);
+  assert.deepEqual(costumeToFill({ ...shot, costume_ids: ['nan_c'] }, [near, shot], assets), []);
+});
