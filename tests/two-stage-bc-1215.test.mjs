@@ -77,7 +77,7 @@ test('B/C 两段走：方向不对从头重画；方向对了锁成底图，之�
   await AI.tick(p.id, d);
   await waitFor(() => W.loadWork(p.id).items[a.id].approved.B);
   assert.ok(cps[2].edit && cps[2].locked_base, '局部改那一轮按局部修改审'); assert.ok(cps[2].approved.ORIG && cps[2].approved.OVERLAY && cps[2].approved.DIFF);
-  assert.ok(cps[2].edit_ssim >= AI.EDIT_SSIM_MIN);
+  assert.ok(cps[2].edit_drift < AI.EDIT_DRIFT_MAX);
   assert.match(path.basename(W.loadWork(p.id).items[a.id].approved.B), /_lockB_r3_/);
   await AI.setRunning(p.id, false);
 });

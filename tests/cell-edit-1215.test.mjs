@@ -125,14 +125,14 @@ test('叠图比对：交回的图构图变了（相似度低于 0.80），审图
   await waitFor(() => sent.length === 2);
   assert.ok(cps[0].approved.ORIG && cps[0].approved.OVERLAY && cps[0].approved.DIFF, '原图、叠图、差异图都给审图');
   for (const k of ['CMP1', 'CMP2', 'CMP3', 'CMP4']) assert.ok(cps[0].approved[k] && fs.existsSync(cps[0].approved[k]), k + ' 原图新图并排');
-  assert.ok(cps[0].edit_ssim < AI.EDIT_SSIM_MIN);
-  assert.match(sent[1].text, /相似度/); assert.equal(sent[1].extra.images[0], r.src, '还是以原图为底');
+  assert.ok(cps[0].edit_drift >= AI.EDIT_DRIFT_MAX, '重新构图：轮廓挪位超线');
+  assert.match(sent[1].text, /挪了位置/); assert.match(sent[1].text, /【要改的（原要求，照做）】路人去掉/); assert.equal(sent[1].extra.images[0], r.src, '还是以原图为底');
   assert.equal(core.Assets.get(a.id).image_path, rel, '主图没换');
   // 第二轮交回只改一小块：替换
   touch(r.src, path.join(H.h3Root(), sent[1].extra.outFile));
   await AI.tick(p.id, d);
   await waitFor(() => (W.loadWork(p.id).items[a.id + '#editA'] || {}).status === 'passed');
-  assert.ok(cps[1].edit_ssim >= AI.EDIT_SSIM_MIN);
+  assert.ok(cps[1].edit_drift < AI.EDIT_DRIFT_MAX);
   assert.notEqual(core.Assets.get(a.id).image_path, rel);
   await AI.setRunning(p.id, false);
 });
@@ -222,4 +222,18 @@ test('checklist 包成对象、换了字段名也收；收不到时报出收到�
   assert.deepEqual(RV.normalizeReviewArgs({ checklist: { 长椅: { expected: '居中', seen: '居中', ok: true } } }).checklist, [row]);
   assert.match(RV.validateReview({ verdict: 'return', checks: CHECKS, checklist: '长椅：居中' }, { step: 'C', isMv: true }), /收到的是一段文字/);
   assert.match(RV.validateReview({ verdict: 'return', checks: CHECKS }, { step: 'C', isMv: true }), /没有 checklist 这个字段/);
+});
+
+test('只改光：整张压暗偏冷，几何没动，轮廓挪位不超线、不误退；派单开头不再写「天色、光线、色调都不动」（12-15 龙津小区 C 格）', async () => {
+  const base = single(path.join(tmp, 'light.png'));
+  const dark = path.join(tmp, 'light_dark.png'); ff(['-i', base, '-vf', 'curves=all=0/0 0.5/0.15 1/0.6,colortemperature=temperature=12000', '-frames:v', '1', dark]);
+  const moved = path.join(tmp, 'light_moved.png'); ff(['-i', base, '-vf', 'crop=iw*0.8:ih*0.8:iw*0.15:ih*0.1,scale=640:360', '-frames:v', '1', moved]);
+  const d1 = AI.geometryDrift(base, dark); const d2 = AI.geometryDrift(base, moved);
+  assert.ok(d1.drift < AI.EDIT_DRIFT_MAX, '只改光 drift=' + d1.drift.toFixed(2));
+  assert.ok(d2.drift >= AI.EDIT_DRIFT_MAX, '挪了机位 drift=' + d2.drift.toFixed(2));
+  assert.equal(AI.asksLight({ request: '只改一处：天色和光线。照 A 格改成夜八点多：天空深藏青' }), true);
+  assert.equal(AI.asksLight({ request: '前排座椅浅色皮质、白天暖色阳光，保留。后排座椅改回布面' }), false);
+  const row = { name: 'L09_MV·步道·夜', asset_id: 'x' };
+  assert.doesNotMatch(AI.editDispatchText(row, { step: 'C', round: 5, lock: { src: 'a', round: 4, request: '天色和光线改成夜里：天空深藏青' } }, 'o.png'), /天色、光线方向、色调都不动/);
+  assert.match(AI.editDispatchText(row, { step: 'C', round: 5, lock: { src: 'a', round: 4, request: '后排座椅改回布面' } }, 'o.png'), /天色、光线方向、色调都不动/);
 });
