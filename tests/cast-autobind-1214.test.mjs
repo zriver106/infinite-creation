@@ -49,3 +49,10 @@ test('写了画面位置或贴身关系的算在画里（总导 12-16 空跑）�
   assert.deepEqual(costumeToFill(shot, [near, shot], assets), [{ name: '男同事', costume_ids: ['nan_c'] }]);
   assert.deepEqual(costumeToFill({ ...shot, costume_ids: ['nan_c'] }, [near, shot], assets), []);
 });
+
+test('审片意见要求入画的人也补绑（12-16 第5章第12镜：意见写她在画面左边缘露出半身，分镜画面没写，人没绑）', () => {
+  const shot = { id: 'y', chapter: '第1章', idx: 9, ...sc, character_ids: ['jc'], visual: '江澈坐在工位上看手机。' };
+  assert.deepEqual(castToBind(shot, [near, shot], assets), []);
+  const r = castToBind(shot, [near, shot], assets, '女同事一直坐在右边原座位，在画面右边缘露出半身。');
+  assert.deepEqual(r.map((x) => x.id), ['nv']);
+});
