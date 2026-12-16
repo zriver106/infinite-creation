@@ -124,6 +124,7 @@ test('叠图比对：交回的图构图变了（相似度低于 0.80），审图
   await AI.tick(p.id, d);
   await waitFor(() => sent.length === 2);
   assert.ok(cps[0].approved.ORIG && cps[0].approved.OVERLAY && cps[0].approved.DIFF, '原图、叠图、差异图都给审图');
+  for (const k of ['CMP1', 'CMP2', 'CMP3', 'CMP4']) assert.ok(cps[0].approved[k] && fs.existsSync(cps[0].approved[k]), k + ' 原图新图并排');
   assert.ok(cps[0].edit_ssim < AI.EDIT_SSIM_MIN);
   assert.match(sent[1].text, /相似度/); assert.equal(sent[1].extra.images[0], r.src, '还是以原图为底');
   assert.equal(core.Assets.get(a.id).image_path, rel, '主图没换');
@@ -141,5 +142,8 @@ test('局部修改判过要写「几何对原图」一行，不过就只能退�
   const rows = [{ item: '墙', expected: 'x', seen: 'x', ok: true }, { item: '窗', expected: 'x', seen: 'x', ok: true }, { item: '门', expected: 'x', seen: 'x', ok: true }];
   assert.match(RV.validateReview({ verdict: 'pass', checks: ck, checklist: rows }, { step: 'A', isMv: true, edit: true }), /几何对原图/);
   assert.match(RV.validateReview({ verdict: 'pass', checks: ck, checklist: [...rows, { item: '几何对原图', expected: 'x', seen: '台阶左移', ok: false }] }, { step: 'A', isMv: true, edit: true }), /只能是 return/);
-  assert.equal(RV.validateReview({ verdict: 'pass', checks: ck, checklist: [...rows, { item: '几何对原图', expected: 'x', seen: '只有路人处变了', ok: true }] }, { step: 'A', isMv: true, edit: true }), '');
+  const geo = { item: '几何对原图', expected: 'x', seen: '只有路人处变了', ok: true };
+  assert.match(RV.validateReview({ verdict: 'pass', checks: ck, checklist: [...rows, geo] }, { step: 'A', isMv: true, edit: true }), /逐条改动/);
+  assert.match(RV.validateReview({ verdict: 'pass', checks: ck, checklist: [...rows, geo, { item: '逐条改动', expected: '去掉候选亭后面的人', seen: 'CMP2 右边新图里那两个人还在', ok: false }] }, { step: 'A', isMv: true, edit: true }), /没改到/);
+  assert.equal(RV.validateReview({ verdict: 'pass', checks: ck, checklist: [...rows, geo, { item: '逐条改动', expected: '去掉候选亭后面的人', seen: 'CMP2：原图候选亭后面两个人，新图那里是铺地和树干', ok: true }] }, { step: 'A', isMv: true, edit: true }), '');
 });
