@@ -500,7 +500,7 @@ export default function ShotsPage({ projectId, chapters = [], cursorId, onCursor
   async function exportChapter() {
     setBusy('正在导出本章成片…');
     try {
-      // 导出异步（总导 12-13）：先拿任务号，轮询任务行到完成再下载，页面不再挂着一个 8–12 分钟的请求
+      // 导出异步（总导 12-13）：先拿任务号，轮询任务行到完成，页面不再挂着一个 8–12 分钟的请求
       const r = await api.post('/api/projects/' + projectId + '/export', { chapter: chapterTitle, async: true });
       if (r.job_id) {
         for (;;) {
@@ -511,14 +511,8 @@ export default function ShotsPage({ projectId, chapters = [], cursorId, onCursor
           setBusy('正在导出本章成片…' + (j.phase ? '（' + j.phase + (j.detail ? '：' + String(j.detail).slice(0, 40) : '') + '）' : ''));
         }
       }
-      const url = fileUrl(projectId, r.export_path);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = (r.export_path || '').split('/').pop() || 'chapter.mp4';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      toast.success('导出成功，已开始下载。成片可到「成片」页预览和下载。');
+      // 导完不自动下载（Andy 12-16「别弹出下载窗口了」）：要下载到成片页点下载
+      toast.success('导出成功。成片在「成片」页预览，要下载在那里点。');
       onRefresh();
     } catch (e) {
       toast.error(e.message);

@@ -376,3 +376,33 @@ test('D-001：提示词写光幕的退回，否定句不算（总导 12-13 12-21
   assert.deepEqual(PW.panelWords('No system panel is anywhere in the frame. He looks up; the upper part of the frame stays open background.'), []);
   assert.deepEqual(PW.panelWords('eyes down on the glowing screen of his phone.'), []);
 });
+
+test('人工解绑过的道具不再自动绑回；道具没图、本镜已有选用片的不绑（12-16 第9章24镜）', async () => {
+  const PA = await import('../lib/core/prop-autoslot.js');
+  const { withWriteContext } = await import('../lib/core/changelog.js');
+  const p = core.Projects.create({ name: 'unbound' });
+  const ch = core.Chapters.list(p.id)[0];
+  core.Chapters.update(ch.id, { script: '小孟拿着合同站在一旁。' });
+  const xm = core.Assets.create(p.id, { category: 'character', name: '小孟', description: '' });
+  const ht = core.Assets.create(p.id, { category: 'prop', name: '小孟的合同', description: '道具' });
+  core.Assets.update(ht.id, { image_path: 'h.png', status: 'done' });
+  const mk = (idx, prop_ids) => core.Shots.create(p.id, { chapter: ch.title, idx, visual: '小孟在一旁手里捏着合同。', character_ids: [xm.id], prop_ids });
+  const s1 = mk(1, [ht.id]); const s2 = mk(2, []);
+  const patch = (id, prop_ids) => withWriteContext('PATCH /api/projects/:id/shots/:sid', () => core.Shots.update(id, { prop_ids }));
+  patch(s1.id, []);
+  let r = PA.autoPropSlots(p.id, { chapter: ch.title });
+  assert.deepEqual(r.bound.map((x) => x.idx), [2]);
+  assert.ok(r.skipped.some((x) => x.idx === 1 && x.why === '人工解绑过'));
+  // 又绑回过再由别的来源去掉：不算人工解绑
+  patch(s1.id, [ht.id]); core.Shots.update(s1.id, { prop_ids: [] });
+  r = PA.autoPropSlots(p.id, { chapter: ch.title });
+  assert.deepEqual(r.bound.map((x) => x.idx), [1]);
+  // 没图：有选用片的镜不绑，没出过片的照绑（先等图）
+  core.Assets.update(ht.id, { image_path: '' });
+  core.Shots.update(s1.id, { prop_ids: [] }); core.Shots.update(s2.id, { prop_ids: [] });
+  const v = core.ShotVideos.create(p.id, s1.id, { video_path: 'shots/a.mp4' });
+  core.ShotVideos.setSelected(s1.id, v.id);
+  r = PA.autoPropSlots(p.id, { chapter: ch.title });
+  assert.deepEqual(r.bound.map((x) => x.idx), [2]);
+  assert.ok(r.skipped.some((x) => x.idx === 1 && /还没图/.test(x.why)));
+});
