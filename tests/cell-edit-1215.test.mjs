@@ -176,3 +176,41 @@ test('同一格再局部修改一次：上一次的审图结论挪开，不当�
   assert.ok(fs.readdirSync(dir).some((f) => /^review_edit_A_r1\.old_\d+\.json$/.test(f)), '旧结论留着，没删');
   await AI.setRunning(p.id, false);
 });
+
+test('裁块修图：只把框住的一块放大送 H3，改好缩回贴回原图；尺寸不变、框外不动；审图要看 CROP 并排、写「接缝」一行（总导 12-15）', async () => {
+  assert.throws(() => AI.normRegion({ x: 0.9, y: 0.5, w: 0.2, h: 0.1 }), /超出/);
+  assert.throws(() => AI.normRegion({ x: 0.1, y: 0.1, w: 0.7, h: 0.1 }), /太大/);
+  assert.equal(AI.normRegion(null), null);
+  const b = AI.cropBox({ x: 0.85, y: 0.5, w: 0.1, h: 0.06 }, 1536, 864);
+  assert.ok(Math.abs(b.w / b.h - 16 / 9) < 0.02 && b.x + b.w <= 1536 && b.y + b.h <= 864 && b.fr === 0 && b.fl > 0, '贴右边：右侧不留过渡');
+  const { p, a } = setup('L03_MV·门前广场·多视角定义图', single(path.join(tmp, 's3.png')));
+  const r = await AI.cellEdit(p.id, a.id, { note: '候车亭玻璃顶正上方远处那两个人去掉', step: 'A', region: { x: 0.8, y: 0.45, w: 0.12, h: 0.1 } });
+  assert.deepEqual(r.region, { x: 0.8, y: 0.45, w: 0.12, h: 0.1 });
+  const sent = []; const d = deps(p, sent, ['pass']);
+  await AI.setRunning(p.id, true);
+  await AI.tick(p.id, d);
+  assert.equal(sent.length, 1);
+  const img = sent[0].extra.images[0];
+  assert.notEqual(img, r.src); assert.match(path.basename(img), /^crop_A_e1_r1/); assert.deepEqual(AI.imageSize(img), { W: 1280, H: 720 });
+  assert.match(sent[0].text, /裁出来、放大的一小块/); assert.match(sent[0].text, /从左往右 \d+%–\d+%、从上往下 \d+%–\d+%/);
+  // H3 交回改好的放大块：中间涂成灰
+  const out = path.join(H.h3Root(), sent[0].extra.outFile); fs.mkdirSync(path.dirname(out), { recursive: true });
+  ff(['-i', img, '-vf', 'drawbox=x=iw*0.4:y=ih*0.4:w=iw*0.2:h=ih*0.2:c=gray:t=fill', '-frames:v', '1', out]);
+  await AI.tick(p.id, d);
+  const it = await waitFor(() => { const x = W.loadWork(p.id).items[a.id + '#editA']; return x && x.status === 'passed' ? x : null; });
+  assert.ok(it, '审过');
+  assert.match(path.basename(it.file), /_pasted_/); assert.ok(it.raw_file && fs.existsSync(it.raw_file));
+  assert.deepEqual(AI.imageSize(it.file), AI.imageSize(r.src), '贴回后尺寸和原图一样');
+  // 框外不动：左上角一块逐像素一样
+  const px = (f) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', f, '-vf', 'crop=120:80:0:0,format=gray', '-f', 'rawvideo', 'pipe:1']);
+  assert.ok(px(it.file).equals(px(r.src)), '框外像素不变');
+  await AI.setRunning(p.id, false);
+});
+
+test('裁块修图判过要写「接缝」一行', () => {
+  const ck = CHECKS; const rows = [{ item: '空场', expected: '无人', seen: 'Z1–Z4 逐块看过没有人', ok: true }];
+  const base = [...rows, { item: '几何对原图', expected: 'x', seen: '只有框里变了', ok: true }, { item: '逐条改动', expected: '去人', seen: 'CROP：原图两个人，新图是铺地', ok: true }];
+  assert.match(RV.validateReview({ verdict: 'pass', checks: ck, checklist: base }, { step: 'A', isMv: true, edit: true, crop: true }), /接缝/);
+  assert.match(RV.validateReview({ verdict: 'pass', checks: ck, checklist: [...base, { item: '接缝', expected: '看不出', seen: '右上角有一道亮边', ok: false }] }, { step: 'A', isMv: true, edit: true, crop: true }), /看得出来/);
+  assert.equal(RV.validateReview({ verdict: 'pass', checks: ck, checklist: [...base, { item: '接缝', expected: '看不出', seen: 'CROP 右边四周看不出方框和色差', ok: true }] }, { step: 'A', isMv: true, edit: true, crop: true }), '');
+});
