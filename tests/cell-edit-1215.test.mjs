@@ -214,3 +214,12 @@ test('裁块修图判过要写「接缝」一行', () => {
   assert.match(RV.validateReview({ verdict: 'pass', checks: ck, checklist: [...base, { item: '接缝', expected: '看不出', seen: '右上角有一道亮边', ok: false }] }, { step: 'A', isMv: true, edit: true, crop: true }), /看得出来/);
   assert.equal(RV.validateReview({ verdict: 'pass', checks: ck, checklist: [...base, { item: '接缝', expected: '看不出', seen: 'CROP 右边四周看不出方框和色差', ok: true }] }, { step: 'A', isMv: true, edit: true, crop: true }), '');
 });
+
+test('checklist 包成对象、换了字段名也收；收不到时报出收到的是什么（12-15 龙津小区 C 格连交 6 次被拒）', () => {
+  const row = { item: '长椅', expected: '居中', seen: '居中', ok: true };
+  assert.deepEqual(RV.normalizeReviewArgs({ checklist: { rows: [row] } }).checklist, [row]);
+  assert.deepEqual(RV.normalizeReviewArgs({ check_list: [row] }).checklist, [row]);
+  assert.deepEqual(RV.normalizeReviewArgs({ checklist: { 长椅: { expected: '居中', seen: '居中', ok: true } } }).checklist, [row]);
+  assert.match(RV.validateReview({ verdict: 'return', checks: CHECKS, checklist: '长椅：居中' }, { step: 'C', isMv: true }), /收到的是一段文字/);
+  assert.match(RV.validateReview({ verdict: 'return', checks: CHECKS }, { step: 'C', isMv: true }), /没有 checklist 这个字段/);
+});
