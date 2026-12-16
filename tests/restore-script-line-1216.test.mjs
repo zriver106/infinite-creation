@@ -39,3 +39,13 @@ test('剧本说话人带括号说明也认得；已有台词时补在末尾', ()
   assert.equal(r.ok, true, r.errors.join());
   assert.equal(r.patch.dialogue, '赵景程：嗯。\n赵景程：买，当然买。');
 });
+
+test('心声、电话标记照剧本带回，没标记的不加（12-16 第1章第23镜）', () => {
+  const shot = { id: 's1', idx: 23, status: 'done', dialogue: '', duration: 3, character_ids: ['a'] };
+  const script = '江澈（心声）：系统，系统，打开面板！\n江澈（挠头，干笑）：没事了！';
+  const run = (line) => planRestoreScriptLine({ shot, chapterShots: [shot], script, line, duration: 4, assetNameOf: () => '江澈' });
+  for (const line of ['江澈（心声）：系统，系统，打开面板！', '江澈：系统，系统，打开面板！']) {
+    const r = run(line); assert.equal(r.ok, true); assert.equal(r.patch.dialogue, '江澈（心声）：系统，系统，打开面板！'); assert.equal(r.patch.duration, 4);
+  }
+  assert.equal(run('江澈：没事了！').patch.dialogue, '江澈：没事了！');
+});
