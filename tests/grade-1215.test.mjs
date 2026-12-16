@@ -167,3 +167,27 @@ test('采用以前轮次 approve round=N：只认审图判过、轮廓挪位卡�
   assert.notEqual(core.Assets.get(a.id).image_path, rel);
   assert.ok(fs.existsSync(path.join(dir, 'review_A_r1_adopt.json')));
 });
+
+test('采用以前轮次：要改的一块面积大、挪位卡不过的，人工核过几何带 geometry_checked 才能采用，且审图几何行要判过（12-15 后院 C 第 3 轮）', async () => {
+  const { p, a } = setup('L14_MV·后院·多视角定义图', single(path.join(tmp, 'n6.png')));
+  await AI.cellEdit(p.id, a.id, { note: '两盆高树冠改成矮圆冠', step: 'A' });
+  const sent = [];
+  const d = deps(p, sent, ['return', 'return']);
+  await AI.setRunning(p.id, true);
+  await AI.tick(p.id, d);
+  const big = path.join(H.h3Root(), sent[0].extra.outFile); fs.mkdirSync(path.dirname(big), { recursive: true });
+  ff(['-f', 'lavfi', '-i', 'mandelbrot=s=640x360', '-frames:v', '1', big]);
+  await AI.tick(p.id, d);
+  await waitFor(() => sent.length === 2);
+  await AI.setRunning(p.id, false);
+  const key = a.id + '#editA';
+  const w = W.loadWork(p.id); w.items[key].status = 'needs_human'; W.saveWork(p.id, w);
+  const dir = path.join(core.projectDir(p.id), 'asset_gaps', 'rounds', a.id);
+  const r1 = path.join(dir, 'review_edit_A_r1.json'); const j = JSON.parse(fs.readFileSync(r1, 'utf8')); j.verdict = 'pass'; fs.writeFileSync(r1, JSON.stringify(j));
+  await assert.rejects(AI.manualApprove(p.id, key, { reason: 'x', step: 'A', round: 1 }), /geometry_checked/);
+  await assert.rejects(AI.manualApprove(p.id, key, { reason: 'x', step: 'A', round: 1, geometry_checked: true }), /几何对原图/);
+  j.checklist = [GEO]; fs.writeFileSync(r1, JSON.stringify(j));
+  const r = await AI.manualApprove(p.id, key, { reason: '并排核过几何没动', step: 'A', round: 1, geometry_checked: true });
+  assert.equal(r.adopted_round, 1); assert.ok(r.drift >= AI.EDIT_DRIFT_MAX);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'review_A_r1_adopt.json'), 'utf8')).geometry_checked, true);
+});
