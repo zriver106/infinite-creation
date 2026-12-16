@@ -158,6 +158,9 @@ test('采用以前轮次 approve round=N：只认审图判过、轮廓挪位卡�
   const w = W.loadWork(p.id); w.items[key].status = 'needs_human'; W.saveWork(p.id, w);
   const dir = path.join(core.projectDir(p.id), 'asset_gaps', 'rounds', a.id);
   await assert.rejects(AI.manualApprove(p.id, key, { reason: 'x', step: 'A', round: 2 }), /没有判过/);
+  // 越过审图采用（总导 12-15）：要带 geometry_checked 和像样的理由
+  await assert.rejects(AI.manualApprove(p.id, key, { reason: 'x', step: 'A', round: 2, override: true }), /越过审图/);
+  await assert.rejects(AI.manualApprove(p.id, key, { reason: '短', step: 'A', round: 2, override: true, geometry_checked: true }), /越过审图/);
   const r1 = path.join(dir, 'review_edit_A_r1.json'); const j = JSON.parse(fs.readFileSync(r1, 'utf8')); j.verdict = 'pass'; fs.writeFileSync(r1, JSON.stringify(j));
   await assert.rejects(AI.manualApprove(p.id, key, { reason: 'x', step: 'A', round: 5 }), /要小于/);
   const r = await AI.manualApprove(p.id, key, { reason: '审图判过，被旧卡误退', step: 'A', round: 1 });
