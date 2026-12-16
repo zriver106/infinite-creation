@@ -64,6 +64,10 @@ test('衔接时间：被接段最后 1 秒有人声 → 报；接链段 0.92 秒
   assert.equal(C.linkTimingProblems(t, { duration: 12, isHead: true }).length, 1);
   assert.deepEqual(C.linkTimingProblems(t, { duration: 12 }), []);
   assert.deepEqual(C.linkTimingProblems('5-8s: the only spoken line <d>好</d>', { duration: 12, isTail: true, isHead: true }), []);
+  // 12-16：接缝两边各留 1.5 秒（1 秒开口、结尾前 1.2 秒还在说都要报）
+  assert.equal(C.linkTimingProblems('1-4s: Jiang Che says <d>好</d>', { duration: 6, isHead: true }).length, 1);
+  assert.equal(C.linkTimingProblems('1-4.8s: Jiang Che says <d>好</d>', { duration: 6, isTail: true }).length, 1);
+  assert.deepEqual(C.linkTimingProblems('1.5-4.5s: Jiang Che says <d>好</d>', { duration: 6, isTail: true, isHead: true }), []);
 });
 
 test('HTTP：POST /chapters/:cid/link-states auto 补标、GET 列出每镜状态', async () => {

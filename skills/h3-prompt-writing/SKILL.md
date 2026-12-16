@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-a64f5aa90d 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-cd458ceeef 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -45,7 +45,7 @@ compatibility: Portable to any agent that can read local files — no external A
 | G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1565–L1646 | 规划一场时读一次 |
 
 地图结束。下面是基础规则。
-本段校验码：6FED1759
+本段校验码：945CF122
 
 ## A 铁律与流程
 
@@ -293,8 +293,8 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 | 画里的人 | 有台词的时刻画里有名人物最多 3 个；多于 3 人只用于没人开口的全景 |
 | 参考图 | 相邻约 15 秒内人物、服装、场景、道具合计最多 9 张 |
 | 服装和年龄 | 同一个人在相邻约 15 秒内只有一套服装、一种年龄、一种伤情状态 |
-| 承接 | 生成段开头约 1 秒是上一段的结尾，不开口、不开新动作 |
-| 被接段 | 生成段最后 1 秒不说话、不剪切、不开新动作 |
+| 承接 | 生成段开头 1.5 秒是上一段的结尾，不开口、不开新动作 |
+| 被接段 | 生成段最后 1.5 秒不说话、不剪切、不开新动作 |
 
 怎么划才装得好：
 - 时刻秒数按内容定：说完、做完就切，不为凑满 15 秒拉长停顿、加反应或放慢动作；系统按总秒数平均分段，总长不必是 15 的倍数。
@@ -372,7 +372,7 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 名字都写资产名，系统换成资产；资产库还没有的照写，系统记下交资产线。
 
 整章一次写完：segments 从第 1 个分镜写到最后一个，每次写入都以本次为准。被拒时按报错把整批改好，再整批重交；不分批交，不单交一段试写。
-本段校验码：26FEA8BF
+本段校验码：A0D70339
 
 ## F 一致性（人物、服装、场景、道具、站位、人数）
 
@@ -439,10 +439,10 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 ### 〔F-030〕 衔接状态与 22 帧接链（Andy 12-05，取代单帧接链）
 
 - brief 的 `link_state` 写本镜两个状态：首帧（本镜开头是否接上一镜，含上一集末镜）、尾帧（下一镜是否接本镜）。
-- **衔接首帧（接链段）**：开头 0.92 秒（22 帧）是上一镜最后的画面和声音，成片里剪掉。第一句台词从 0.92 秒之后开始，开头 22 帧内不切机位；人物外貌、服装、站位接着上一镜，不另编。机位、背景、客人、座椅照上一镜最后一段写，不另写一套：写得和开头钉的画面不一样，片子会中途化成另一个背景。
-- **衔接尾帧（被接段，brief 有 `link_tail_rule`）**：最后约 0.92 秒会钉到下一镜开头。最后一句台词在结尾前 1.0 秒说完，最后 22 帧里不切机位、不开新动作，动作可以延续。旧规则「末 2 秒静止、只留一人、尾帧状态句」是单帧接链用的，22 帧带着动作和声音过去，不再要求。
+- **衔接首帧（接链段）**：开头 0.92 秒（22 帧）是上一镜最后的画面和声音，成片里剪掉。第一句台词从 1.5 秒之后开始，开头 22 帧内不切机位；人物外貌、服装、站位接着上一镜，不另编。机位、背景、客人、座椅照上一镜最后一段写，不另写一套：写得和开头钉的画面不一样，片子会中途化成另一个背景。
+- **衔接尾帧（被接段，brief 有 `link_tail_rule`）**：最后约 0.92 秒会钉到下一镜开头。最后一句台词在结尾前 1.5 秒说完，最后 22 帧里不切机位、不开新动作，动作可以延续。
 - 没有切换依据（原著或分镜写了换装、换发、受伤）就不写换装、换发；切换点那一镜照新状态的参考图写。
-- 预检报「被接段最后 1 秒有台词」「接链段 0.92 秒内开口」就重写。
+- 预检报「被接段最后 1.5 秒有台词」「接链段 1.5 秒内开口」就重写（模型开口提前、收尾拖后约半秒，一句话跨接缝时最容易被剪掉半句）。
 - 承接段出毛病：上一镜本就要重做才等它；已是终版就不追，本镜改「无需衔接」，直接切，按自己首帧写。
 
 ### 〔F-031〕 一致性（规划一场时）
@@ -456,5 +456,5 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 - dialogue 的说话人必须在这一刻的 characters 或 offscreen 里，名字和资产名一致；旁白除外。
 - 每个场第一个时刻的 visual 开头写开场状态（每人位置和姿势、手里和桌上的东西）；衔接上一场的，和上一场结尾一致，跨集也一样。
 - 资产写名字，系统换成 id。库里没有的起一个名字照写，系统标待建；不借别人的服装、别处的场景顶替。
-本段校验码：EB8480E5
+本段校验码：C14A3F6A
 
