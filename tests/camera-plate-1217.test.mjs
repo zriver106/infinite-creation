@@ -47,6 +47,14 @@ test('没审过不能挂；审过后同机位的镜首帧是同一张图，机�
   assert.match(CP.plateLockLine(p.id, a), /^Opening-frame lock:/); assert.equal(CP.plateLockLine(p.id, core.Shots.get(s4.id)), '');
 });
 
+test('副本从原项目取来源图，图落在副本自己目录', async () => {
+  const { p } = await setup(); const q = core.Projects.create({ name: 'copy' + Math.random() });
+  const o = { name: 'n', camera: CAM, background: BG }; const deps = { ffmpeg: async (a) => fs.copyFileSync(a[a.indexOf('-i') + 1], a[a.length - 1]) };
+  await assert.rejects(CP.createPlate(q.id, { ...o, source: { path: 'assets/a.png' } }, deps), /不在项目目录/);
+  const r = await CP.createPlate(q.id, { ...o, source: { path: 'assets/a.png', project_id: p.id } }, deps);
+  assert.ok(fs.existsSync(path.join(core.projectDir(q.id), r.source.rel)));
+});
+
 test('局部改图：框外贴回原像素；最多 3 次，失败也算一次，第 4 次报错', async () => {
   const { p, plate } = await setup(); let wf = null; let boom = true;
   const deps = { size: { W: 1280, H: 720 }, uploadTaskInput: async (_c, _a, n) => n, downloadTaskOutput: async () => Buffer.from('png'), generateTask: async (_c, w) => { wf = w; if (boom) throw new Error('断了'); return { outputs: [{ filename: 'x.png' }] }; } };

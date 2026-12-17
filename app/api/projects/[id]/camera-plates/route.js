@@ -1,6 +1,6 @@
 // 机位底图：一个机位一张，同机位的镜共用（lib/core/camera-plate.js）。
 //   GET → { plates }（running 里有正在改的）
-//   POST { action:'create', name, camera, background, source:{ path | video, t } }
+//   POST { action:'create', name, camera, background, source:{ path | video, t, project_id? } }
 //   POST { action:'edit', id, prompt, region:[x0,y0,x1,y1], from?, ref_asset_ids? }  后台改一次，存成候选；最多 3 次
 //   POST { action:'approve', id, rel, by }
 //   POST { action:'apply', id, shot_ids, dry? }   挂到同机位的镜；提示词清空待重写
