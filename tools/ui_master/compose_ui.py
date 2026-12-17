@@ -794,13 +794,17 @@ def panel(lines, out):
 def panel_float(lines, out):
     """叠在人物镜头上的光幕卡片：字号固定（标题 100 粗体、正文 96 常规体），不缩字；每行最多 10 字、最多 3 行由调用方拆块（12-13 总导：长句拆块依次浮现，不缩字号）。"""
     PW, PAD = 1120, 70
+    # 可点的选项（12-17）：「@btn:字」画成并排按钮，「@btn*:字」是按下亮起的那个；按钮跟正文同在一块光幕里
+    btns = [(x.split(':', 1)[1], x.startswith('@btn*:')) for x in lines if x.startswith(('@btn:', '@btn*:'))]
+    lines = [x for x in lines if not x.startswith(('@btn:', '@btn*:'))]
+    BH, GAP = (150, 36) if btns else (0, 0)
     # 12-15：正文常规体 96（原粗体 66）。480p 下光幕只有约 350 像素宽，粗体小字「圆」「黄」的内部笔画糊在一起，看着像「圓」「黃」
     tf, bf = font(100), font(96, bold=False)
-    rows = [(lines[0], tf, 100)] + [(ln, bf, 96) for ln in lines[1:]]
+    rows = ([(lines[0], tf, 100)] if lines else []) + [(ln, bf, 96) for ln in lines[1:]]
     if len(lines) == 1:
         rows = [(lines[0], bf if len(lines[0]) > 8 else tf, 96 if len(lines[0]) > 8 else 100)]
     heights = [int(sz * 1.5) for _, _, sz in rows]
-    PH = sum(heights) + 2 * PAD
+    PH = sum(heights) + 2 * PAD + (BH + (GAP if rows else 0))
     img = Image.new('RGBA', (PW + 80, PH + 80), (0, 0, 0, 0))
     bx0, by0, bx1, by1 = 40, 40, 40 + PW, 40 + PH
     glow = Image.new('RGBA', img.size, (0, 0, 0, 0))
@@ -818,6 +822,23 @@ def panel_float(lines, out):
     for (r, f, sz), h in zip(rows, heights):
         center_text(d, cx, ty + int(sz * 0.15), r, f, (245, 255, 255, 255))
         ty += h
+    if btns:
+        ty += GAP if rows else 0
+        bw = (PW - 2 * PAD + 40 - GAP * (len(btns) - 1)) // len(btns)
+        for k, (t, lit) in enumerate(btns):
+            x0 = bx0 + PAD - 20 + k * (bw + GAP)
+            box = [x0, ty, x0 + bw, ty + BH]
+            if lit:
+                halo = Image.new('RGBA', img.size, (0, 0, 0, 0))
+                ImageDraw.Draw(halo).rounded_rectangle([x0 - 8, ty - 8, x0 + bw + 8, ty + BH + 8], radius=34, fill=(150, 255, 250, 255))
+                img.alpha_composite(halo.filter(ImageFilter.GaussianBlur(18)))
+            face = Image.new('RGBA', img.size, (0, 0, 0, 0))
+            ImageDraw.Draw(face).rounded_rectangle(box, radius=28, fill=(205, 255, 250, 255) if lit else (34, 128, 140, 245), outline=(255, 255, 255, 255) if lit else (170, 255, 250, 255), width=6)
+            img.alpha_composite(face)
+            sz = 92
+            while sz > 48 and ImageDraw.Draw(img).textlength(t, font=font(sz, bold=False)) > bw - 40:
+                sz -= 4
+            center_text(ImageDraw.Draw(img), x0 + bw // 2, ty + (BH - int(sz * 0.92)) // 2, t, font(sz, bold=False), (8, 44, 52, 255) if lit else (250, 255, 255, 255))
     img.save(out)
 
 if __name__ == '__main__':
