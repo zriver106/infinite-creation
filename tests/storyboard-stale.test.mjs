@@ -25,9 +25,9 @@ test('比内容：拆镜时剧本和现在不同才算过期；改了又改回�
   assert.equal(S.storyboardStale('p1', { ...ch, script: '再改一版' }, shots, { scriptAt: () => '旧剧本' }).stale, true);
 });
 
-test('开关：auto 看交付标签（480p 提醒、720p 及以上或正式交付拦）；warn/block 强制', () => {
+test('开关：默认强门禁（含 480p 预出片均拦）；仅显式 stale_gate=warn 降级提醒', () => {
   const P = (ctx) => ({ id: 'p', context: ctx });
-  assert.equal(S.staleGateMode(P({ delivery_preview: '480p' })), 'warn');
+  assert.equal(S.staleGateMode(P({ delivery_preview: '480p' })), 'block');
   assert.equal(S.staleGateMode(P({ delivery_preview: '720p' })), 'block');
   assert.equal(S.staleGateMode(P({ delivery_preview: '' })), 'block');
   assert.equal(S.staleGateMode(P({})), 'block');

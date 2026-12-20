@@ -12,7 +12,7 @@ import { loadConfig } from '@/lib/core/config.js';
 import { shiftBlockingForInsert } from '@/lib/core/blocking.js';
 import { mergeAdjacentShots } from '@/lib/core/shot-split.js';
 import { activeJobOfChapter } from '@/lib/agent/index.js';
-import { listPlates, createPlate, approvePlate, applyPlate } from '@/lib/core/camera-plate.js';
+import { listPlates, createPlate, derivePlate, approvePlate, applyPlate } from '@/lib/core/camera-plate.js';
 import { editPlate } from '@/lib/agent/camera-plate-edit.js';
 
 export const dynamic = 'force-dynamic';
@@ -27,6 +27,7 @@ export async function POST(req, { params }) {
   try {
     return await withWriteContext('POST /api/projects/:id/camera-plates#' + String(b.action || ''), async () => {
       if (b.action === 'create') return NextResponse.json(await createPlate(id, b));
+      if (b.action === 'derive') return NextResponse.json(await derivePlate(id, String(b.parent_id || b.id || ''), b));
       if (b.action === 'approve') return NextResponse.json(approvePlate(id, String(b.id || ''), String(b.rel || ''), b.by));
       if (b.action === 'edit') {
         const pid = String(b.id || ''); if (running.get(pid) && !running.get(pid).error) return NextResponse.json({ error: '这张底图正在改' }, { status: 409 });
@@ -46,7 +47,7 @@ export async function POST(req, { params }) {
         let blocking = null; try { blocking = shiftBlockingForInsert(id, r.merged.chapter, Number(r.merged.idx) + 2, { n: -1, why: '第' + r.merged.idx + '镜合并了后一镜' }); } catch (e) { blocking = { shifted: false, error: e.message }; }
         return NextResponse.json({ merged: { id: r.merged.id, idx: r.merged.idx, duration: r.merged.duration }, retired: r.retired, blocking });
       }
-      return NextResponse.json({ error: 'action 只能是 create / edit / approve / apply / merge_shots' }, { status: 400 });
+      return NextResponse.json({ error: 'action 只能是 create / derive / edit / approve / apply / merge_shots' }, { status: 400 });
     });
   } catch (e) { return NextResponse.json({ error: e.message, code: e.code }, { status: e.code === 'NOT_FOUND' ? 404 : 400 }); }
 }

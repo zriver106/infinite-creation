@@ -279,6 +279,27 @@ _SUB_RE = re.compile(r'「([^」]+)」\s*读作\s*「([^」]+)」')
 SLANG_SPOKEN = [('我cy', '我去'), ('卧c', '我去')]
 
 
+_SFX_LEAD_RE = re.compile(r'^(?:[（(\[【]\s*)?(?:叮|滴|嘀|嘟|嗡|咚|嘭|砰|咔嚓|咔嗒|啪|哗|轰)(?:[—\-～~]+|[！!。…]+(?=\s|$)|(?=\s*[）)\]】]?\s*$))(?:\s*[）)\]】])?\s*')
+_CURRENCY_READ_RE = re.compile(r'[¥￥]\s*(\d+(?:,\d{3})*)(?:\.00|(\.\d+))?(?![\d.])')
+
+
+def strip_subtitle_sfx(line):
+    t = (line or '').strip()
+    while t:
+        nxt = _SFX_LEAD_RE.sub('', t).strip()
+        if nxt == t:
+            break
+        t = nxt
+    if not t:
+        return ''
+    t = _CURRENCY_READ_RE.sub(lambda m: m.group(1).replace(',', '') + (m.group(2) or '') + '元', t)
+    t = re.sub(r'^\u3000+|\u3000+$', '', t)
+    t = re.sub(r'\u3000+', '，', t)
+    t = re.sub(r'([\u4e00-\u9fff])\s+(\d)', r'\1\2', t)
+    t = re.sub(r'([，。！？；：、])\s+', r'\1', t).strip()
+    return t
+
+
 def spoken_text(line, voice_text=''):
     t = line or ''
     for vl in str(voice_text or '').splitlines():
@@ -293,7 +314,7 @@ def spoken_text(line, voice_text=''):
                     t = t.replace(a2, b2)
     for a, b in SLANG_SPOKEN:
         t = t.replace(a, b)
-    return t
+    return strip_subtitle_sfx(t)
 
 
 def shot_lines(shot):

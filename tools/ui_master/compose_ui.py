@@ -23,7 +23,7 @@ W, H = 1920, 1080
 MIN_TEXT = 44
 COMFORT = 64   # 不折行能放下、又不小于这个字号时，优先整行不折
 FONT_CANDIDATES = [r'C:\Windows\Fonts\msyhbd.ttc', r'C:\Windows\Fonts\msyh.ttc', r'C:\Windows\Fonts\simhei.ttf', r'C:\Windows\Fonts\NotoSansSC-VF.ttf']
-KINDS = ('panel_float', 'title', 'computer', 'app', 'phone', 'panel', 'paper', 'lock', 'call', 'list', 'memo', 'sign', 'chat', 'chat_loc', 'location', 'chat_me', 'reminder', 'map', 'map_land')
+KINDS = ('panel_float', 'info_bubble', 'title', 'computer', 'app', 'phone', 'panel', 'paper', 'lock', 'call', 'list', 'memo', 'sign', 'chat', 'chat_loc', 'location', 'chat_me', 'reminder', 'map', 'map_land')
 BUTTON_RE = re.compile(r'^(添加|确认|确定|支付|付款|发送|登录|关注|同意|接受|立即|提交|取消|重试|下一步|完成)')
 NUM_RE = re.compile(r'[0-9０-９]|[零〇一二两三四五六七八九十百千万亿]{2,}')
 FAIL_RE = re.compile(r'失败|错误|连接|加载|网络')
@@ -841,6 +841,56 @@ def panel_float(lines, out):
             center_text(ImageDraw.Draw(img), x0 + bw // 2, ty + (BH - int(sz * 0.92)) // 2, t, font(sz, bold=False), (8, 44, 52, 255) if lit else (250, 255, 255, 255))
     img.save(out)
 
+
+def info_bubble(lines, out):
+    """轻量侧边信息气泡卡（透明底磨砂深灰圆角卡片，明显区别于系统青蓝全息光幕）：用于手机/电子秤/单据等非系统【必见】侧边叠字。"""
+    PW, PAD = 860, 44
+    ACCENT_W = 14
+    joined = ' '.join(lines)
+    if re.search(r'来电', joined):
+        accent = (42, 204, 114, 255)
+    elif re.search(r'[¥￥$]|元|到账|转账|付款|支付|扣款|余额', joined):
+        accent = (242, 178, 52, 255)
+    elif re.search(r'^\s*\d{1,2}:\d{2}\s*$', lines[0] if lines else ''):
+        accent = (88, 168, 248, 255)
+    else:
+        accent = (148, 194, 232, 255)
+    # 字体：单行或含数字主行用 84 粗体，辅助行用 68 常规体；按最大宽度复用 textbreak_zh 折行防劈词
+    max_w = PW - 2 * PAD - ACCENT_W - 26
+    probe = ImageDraw.Draw(Image.new('RGBA', (16, 16), (0, 0, 0, 0)))
+    rows = []
+    for idx, ln in enumerate(lines):
+        is_main = (idx == 0) or bool(re.search(r'[¥￥$]\s*\d|\d+(?:\.\d+)?\s*(?:g|克|元|%|％)|\d{1,2}:\d{2}', ln))
+        sz = 84 if (len(lines) == 1 or is_main) else 68
+        f = font(sz, bold=is_main)
+        while sz > 52 and len(wrap(probe, ln, f, max_w)) > 2:
+            sz -= 6
+            f = font(sz, bold=is_main)
+        for r in wrap(probe, ln, f, max_w):
+            rows.append((r, f, sz, is_main))
+    heights = [int(sz * 1.38) for _, _, sz, _ in rows]
+    PH = max(120, sum(heights) + 2 * PAD)
+    img = Image.new('RGBA', (PW + 48, PH + 48), (0, 0, 0, 0))
+    bx0, by0, bx1, by1 = 24, 24, 24 + PW, 24 + PH
+    sh = Image.new('RGBA', img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle([bx0 + 4, by0 + 8, bx1 + 4, by1 + 8], radius=30, fill=(0, 0, 0, 120))
+    img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(10)))
+    body = Image.new('RGBA', img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(body).rounded_rectangle([bx0, by0, bx1, by1], radius=30, fill=(22, 26, 34, 224), outline=(255, 255, 255, 80), width=3)
+    img.alpha_composite(body)
+    d = ImageDraw.Draw(img)
+    # 左侧竖向主题色条（非全息发光，简洁现代信息卡片）
+    d.rounded_rectangle([bx0 + 18, by0 + 22, bx0 + 18 + ACCENT_W, by1 - 22], radius=7, fill=accent)
+    tx = bx0 + 18 + ACCENT_W + 24
+    ty = by0 + (PH - sum(heights)) // 2
+    for (r, f, sz, is_main), h in zip(rows, heights):
+        b = d.textbbox((0, 0), r, font=f)
+        fill = (255, 255, 255, 255) if is_main else (220, 226, 236, 255)
+        d.text((tx - b[0], ty + int(sz * 0.1) - b[1]), r, font=f, fill=fill)
+        ty += h
+    img.save(out)
+
+
 if __name__ == '__main__':
     kind, out = sys.argv[1], sys.argv[2]
     lines = [x for x in sys.argv[3:] if x.strip()]
@@ -849,7 +899,7 @@ if __name__ == '__main__':
     if kind not in KINDS:
         sys.exit('kind 只能是 ' + ' / '.join(KINDS))
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    {'panel_float': panel_float, 'title': title, 'computer': computer, 'app': app, 'phone': phone, 'panel': panel, 'paper': paper, 'lock': lock, 'call': call, 'list': listpage, 'memo': memo, 'sign': sign, 'chat': chat, 'chat_loc': lambda l, o: chat(l, o, card=True), 'location': location, 'chat_me': chat_me, 'reminder': reminder, 'map': map_page, 'map_land': lambda l, o: map_page(l, o, land=True)}[kind](lines, out)
+    {'panel_float': panel_float, 'info_bubble': info_bubble, 'title': title, 'computer': computer, 'app': app, 'phone': phone, 'panel': panel, 'paper': paper, 'lock': lock, 'call': call, 'list': listpage, 'memo': memo, 'sign': sign, 'chat': chat, 'chat_loc': lambda l, o: chat(l, o, card=True), 'location': location, 'chat_me': chat_me, 'reminder': reminder, 'map': map_page, 'map_land': lambda l, o: map_page(l, o, land=True)}[kind](lines, out)
     import json
     with open(out + '.rows.json', 'w', encoding='utf-8') as fh:
         json.dump([{'line': ln, 'rows': LAST_ROWS.get(ln, [ln]), 'size': LAST_SIZE.get(ln, 0), 'canvas_h': H} for ln in lines], fh, ensure_ascii=False)
