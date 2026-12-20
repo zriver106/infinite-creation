@@ -1,12 +1,12 @@
 {
  "skill": "adapt-rules",
  "set": "改编（原著→剧本、分镜）",
- "version": "rules-967e01683a",
+ "version": "rules-2041362fc3",
  "file": "规则全文.md",
- "file_md5": "2055CFFFD759EAE5C15BB60CC18AA7FB",
- "total_lines": 780,
- "base_end_line": 638,
- "base_chars": 38996,
+ "file_md5": "F0E8DB491BA712C6FB9CBC7A120357FE",
+ "total_lines": 772,
+ "base_end_line": 630,
+ "base_chars": 38690,
  "base_budget_chars": 40000,
  "budget_chars": 110000,
  "budget_mode": "total",
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 995,
-   "checksum": "A580AA0A"
+   "checksum": "0FCD88EF"
   },
   {
    "id": "A",
@@ -41,43 +41,43 @@
    "title": "R 剧本（台词读法、心声长短）",
    "tier": "base",
    "start": 95,
-   "end": 276,
+   "end": 268,
    "when": [
     "always"
    ],
-   "chars": 11370,
-   "checksum": "F7FE4B9F"
+   "chars": 10981,
+   "checksum": "EC1FC0DB"
   },
   {
    "id": "S",
    "title": "S 分镜（同场锁、换装、站位、节奏、参考图）",
    "tier": "base",
-   "start": 278,
-   "end": 521,
+   "start": 270,
+   "end": 513,
    "when": [
     "always"
    ],
-   "chars": 15092,
-   "checksum": "4B630613"
+   "chars": 15135,
+   "checksum": "88532F6A"
   },
   {
    "id": "C",
    "title": "C 分镜层心声",
    "tier": "base",
-   "start": 523,
-   "end": 539,
+   "start": 515,
+   "end": 531,
    "when": [
     "always"
    ],
-   "chars": 1641,
-   "checksum": "870A4646"
+   "chars": 1681,
+   "checksum": "4D58E342"
   },
   {
    "id": "J",
    "title": "J 资产与逐镜绑定（每章写分镜必读）",
    "tier": "base",
-   "start": 541,
-   "end": 637,
+   "start": 533,
+   "end": 629,
    "when": [
     "always"
    ],
@@ -88,8 +88,8 @@
    "id": "H2",
    "title": "H2 表现手段（Q 版、特效、谐音；冷门）",
    "tier": "volume",
-   "start": 642,
-   "end": 666,
+   "start": 634,
+   "end": 658,
    "when": [
     "expression"
    ],
@@ -100,8 +100,8 @@
    "id": "J2",
    "title": "J2 资产制作（资产分析、派图、审图时读）",
    "tier": "volume",
-   "start": 668,
-   "end": 761,
+   "start": 660,
+   "end": 753,
    "when": [
     "asset"
    ],
@@ -112,8 +112,8 @@
    "id": "S3",
    "title": "S3 插入镜转人物镜（「插入：」镜读）",
    "tier": "volume",
-   "start": 763,
-   "end": 780,
+   "start": 755,
+   "end": 772,
    "when": [
     "insert"
    ],

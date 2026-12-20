@@ -34,7 +34,7 @@ test('光幕按钮：按下时同一块换亮图、接缝不淡；只有短选�
   assert.match(f, /\[2\]scale=/); assert.equal((f.match(/fade=in/g) || []).length, 1); assert.equal((f.match(/fade=out/g) || []).length, 1);
   for (const t of ['取消交易', '立即领取', '确定', '同意']) assert.ok(PO.isPanelOption(t), t);
   for (const t of ['交易系统', '确认收款成功', '当前累计交易次数：1', '领取完成', '检测到可交易物品']) assert.ok(!PO.isPanelOption(t), t);
-  assert.deepEqual(PO.ownPanelLines('光幕【交易系统】【可交易：黄金】【所需：米饭】【次数：1】【取消】【确定】'), ['交易系统', '可交易：黄金', '所需：米饭']);
+  assert.deepEqual(PO.ownPanelLines('光幕【交易系统】【可交易：黄金】【所需：米饭】【次数：1】【取消】【确定】'), ['交易系统', '可交易：黄金', '所需：米饭', '次数：1']);
   assert.deepEqual(PO.ownPanelButtons('光幕【交易系统】【可交易：黄金】【所需：米饭】【次数：1】【取消】【确定】'), ['取消', '确定']);
 });
 test('光幕按钮：「没点」「不按」不算点', () => {

@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-1d14a38f1d 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-8e079da405 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -19,33 +19,33 @@ compatibility: Portable to any agent that can read local files — no external A
 | A | A 铁律与流程 | 基础（已在上面，必读） | L50–L102 | 每次 |
 | B | B 提示词格式与标签 | 基础（已在上面，必读） | L104–L175 | 每次 |
 | G | G 规划与拆段（一场：时刻 → 生成段 → 逐段写） | 基础（已在上面，必读） | L177–L375 | 每次 |
-| F | F 一致性（人物、服装、场景、道具、站位、人数） | 基础（已在上面，必读） | L377–L459 | 每次 |
-| C | C 心声 | 分册 | L464–L515 | 有心声 |
-| C2 | C2 心声闭嘴嘴形表 | 分册 | L517–L539 | 有心声 |
-| D | D 系统声与光幕 | 分册 | L541–L561 | 每次 |
-| E0 | E0 静默与人声背景（E-009、E-013） | 分册 | L563–L576 | 每次 |
-| E | E 人声与台词 | 分册 | L578–L672 | 有台词 |
-| E2 | E2 多人同镜（开口、视线） | 分册 | L674–L693 | 两人及以上、call |
-| FX | F9 一致性细则（待测：前景半截头肩、机位景别、座位姿态、桌面道具、背景人群、视线、开场状态句、关键道具） | 分册 | L695–L847 | 两人及以上、有道具、桌面、车、绑了场景 |
-| P | P 手机（FX-011、FX-012） | 分册 | L849–L898 | phone |
-| PC | PC 通话声音（E-002、E-005） | 分册 | L900–L908 | call |
-| F5V | F5 多人同场多视角定义图（_MV） | 分册 | L910–L932 | 两人及以上 |
-| F6V | F6 场景多视角总图与机位场景图 | 分册 | L934–L948 | 本镜地点有过审的场景多视角总图 |
-| H1 | H1 镜头、运镜与打戏节奏 | 分册 | L950–L1004 | 有运镜、动作、打戏 |
-| H1W | H1W 行进中的戏与静态对话（H1-005） | 分册 | L1006–L1022 | walk |
-| H2C | H2C 表现通用 | 分册 | L1024–L1033 | 有【表现】行 |
-| H2 | H2 Q版与特效 | 分册 | L1035–L1099 | 【表现】Q版/特效 |
-| H2L | H2L 流行语与谐音 | 分册 | L1101–L1113 | 【表现】流行语/谐音/段子 |
-| H2G | H2G 开场画面与光幕位置（每镜必读） | 分册 | L1115–L1128 | 每次 |
-| J | J 资产与绑定 | 分册 | L1130–L1178 | 绑定、参考图有疑问、绑了场景 |
-| L | L 现实逻辑与剧情 | 分册 | L1180–L1216 | 有交易、冲突、回忆 |
-| B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L1218–L1259 | 用到时再查 |
-| Q | Q 审片 | 分册 | L1261–L1388 | 用到时再查 |
-| X | X 导出、合成与交付 | 分册 | L1390–L1574 | 用到时再查 |
-| G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1576–L1657 | 规划一场时读一次 |
+| F | F 一致性（人物、服装、场景、道具、站位、人数） | 基础（已在上面，必读） | L377–L449 | 每次 |
+| C | C 心声 | 分册 | L454–L505 | 有心声 |
+| C2 | C2 心声闭嘴嘴形表 | 分册 | L507–L529 | 有心声 |
+| D | D 系统声与光幕 | 分册 | L531–L551 | 每次 |
+| E0 | E0 静默与人声背景（E-009、E-013） | 分册 | L553–L566 | 每次 |
+| E | E 人声与台词 | 分册 | L568–L662 | 有台词 |
+| E2 | E2 多人同镜（开口、视线） | 分册 | L664–L683 | 两人及以上、call |
+| FX | F9 一致性细则（待测：前景半截头肩、机位景别、座位姿态、桌面道具、背景人群、视线、开场状态句、关键道具） | 分册 | L685–L840 | 两人及以上、有道具、桌面、车、绑了场景 |
+| P | P 手机（FX-011、FX-012） | 分册 | L842–L891 | phone |
+| PC | PC 通话声音（E-002、E-005） | 分册 | L893–L901 | call |
+| F5V | F5 多人同场多视角定义图（_MV） | 分册 | L903–L925 | 两人及以上 |
+| F6V | F6 场景多视角总图与机位场景图 | 分册 | L927–L941 | 本镜地点有过审的场景多视角总图 |
+| H1 | H1 镜头、运镜与打戏节奏 | 分册 | L943–L997 | 有运镜、动作、打戏 |
+| H1W | H1W 行进中的戏与静态对话（H1-005） | 分册 | L999–L1016 | walk |
+| H2C | H2C 表现通用 | 分册 | L1018–L1027 | 有【表现】行 |
+| H2 | H2 Q版与特效 | 分册 | L1029–L1093 | 【表现】Q版/特效 |
+| H2L | H2L 流行语与谐音 | 分册 | L1095–L1107 | 【表现】流行语/谐音/段子 |
+| H2G | H2G 开场画面与光幕位置（每镜必读） | 分册 | L1109–L1122 | 每次 |
+| J | J 资产与绑定 | 分册 | L1124–L1172 | 绑定、参考图有疑问、绑了场景 |
+| L | L 现实逻辑与剧情 | 分册 | L1174–L1210 | 有交易、冲突、回忆 |
+| B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L1212–L1253 | 用到时再查 |
+| Q | Q 审片 | 分册 | L1255–L1382 | 用到时再查 |
+| X | X 导出、合成与交付 | 分册 | L1384–L1568 | 用到时再查 |
+| G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1570–L1651 | 规划一场时读一次 |
 
 地图结束。下面是基础规则。
-本段校验码：8055CDF7
+本段校验码：30525447
 
 ## A 铁律与流程
 
@@ -239,7 +239,7 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
   4. 对手愣住：近景，固定或极慢推，2 秒，不说话，停在这张脸上。
 - 奇观：先全景把它的大小和分量给出来，停 2–3 秒，再切人的反应近景。例：金条全景 3 秒，再切他瞪眼 1 秒。
 - 钩子：集尾最后一个时刻停在悬念那一拍的脸或物上，近景缓推或固定，2 秒，不再说话。
-- 长对话：一个人连续说超过 10 秒，中间切一次听者反应（1–2 秒）或从中景推到近景；多人轮流说，每两三句给一次反应；单人正反打来回三四次后，用一个侧面双人中景交代两人位置。
+- 长对话：单人连说超 10 秒切听者反应（1–2 秒）或缓推近景；多人轮流说每两三句给反应，正反打三四次后用双人中景交代位置；同机位对话穿插近景/反应镜，不一路闷全景。
 - 反应时刻：反应的人正面或斜正面近景，1–2 秒，写一个具体动作（眉头一跳、喉结一动、手停在半空），不写「震惊」「愤怒」这类词。
 - 特写时刻：关键小动作和证据给特写，至少 1 秒，然后切回人。例：手松开、刀落地、到账数字。
 - 动作有原因：起身、走开、推打要有剧本依据或画面里看得见的原因。回应某事的台词，前面先让观众看到或听到那件事。
@@ -264,7 +264,7 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 - 正反打左右不变；要越轴，用连续时刻写镜头从谁身后绕到哪侧。
 - 遮挡、甩镜、叠化只在两边画面对得上时用，不遮错位。
 - 人声台词不跨剪切。一个时刻只有一种人声：出口台词，或画外声（电话那头、系统声、旁白）。
-- 同场相邻两次剪切，景别差一级以上或换一侧机位，不连续三个时刻同景别同机位。
+- 同场相邻两次剪切景别差一级或换侧，不连三同景别同机位（含底图机位，须穿插近景/反打）。
 
 ### 〔G-004〕 一镜到底和长戏
 
@@ -372,7 +372,7 @@ When `visual` and the prompt disagree, the prompt wins and `visual` is rewritten
 名字都写资产名，系统换成资产；资产库还没有的照写，系统记下交资产线。
 
 整章一次写完：segments 从第 1 个分镜写到最后一个，每次写入都以本次为准。被拒时按报错把整批改好，再整批重交；不分批交，不单交一段试写。
-本段校验码：A0D70339
+本段校验码：2DCCFE47
 
 ## F 一致性（人物、服装、场景、道具、站位、人数）
 
@@ -414,27 +414,13 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 #### 〔F-007〕 **No glasses unless the story gives a reason.** Write `no glasses` into each lock sentence; a character with glasses by design keeps the same pair in every shot.
 
 ### 〔F-008〕 【待测】人物身份：小角色也写服装 ID 和性别（G01、G02）
-
-已并入 F-001 第2条（服装 ID＋性别词，小角色、背影、虚焦都写）和第8条（主角、常驻角色每镜身份锁）。不写会改脸的特写（青筋暴起、疤），除非剧情要、而且有状态图。
+见 F-001 第2、8条；不写会改脸的特写，除非剧情需要且有状态图。
 
 ### 〔F-009〕 【待测】【提示词】正式场合不改服装
-
-- 目的：宴会、酒店、门店、办公室这类场合（adapt-rules S-001 第3条），模型会自己加西装、领带、胸牌、工牌。
-- 做法：每个具名人物的服装 ID 后用正面写法：`<Name> wears exactly the outfit of the reference for the whole shot, with nothing added.` 不写否定列举（B-VIS；出片前检查会自动换成正面写法）。
-- 要求：只从剧本写明换装那一拍起换（F-001 第11条）；资产没有的衣物、配饰不写。
-- 校验：这类场合缺这句，或写了 suit / tie / badge 而资产没有，门禁报警告（只报不拦）。
-- 正例：售车店里主角照资产穿灰 T 恤，加上面那句。
-- 反例：写 `no added jacket, tie, name badge or work badge`，成片胸前多了胸牌。
+宴会、酒店、门店、办公室等场合不加西装、领带、工牌。服装 ID 后正面写：`<Name> wears exactly the outfit of the reference for the whole shot, with nothing added.`（不写否定列举，不写资产没有的衣物；换装只从剧本那一拍起）。缺句或无依据写 suit/tie/badge 门禁报警告。
 
 ### 〔F-010〕 【待测】【提示词】场景状态按剧情时间轴：菜、道具、陈设
-
-- 目的：同一地点切回来时，菜、道具、陈设前后不一样，或者剧情还没到就先出现了。
-- 做法：每个地点有一份状态时间轴（分镜层 adapt-rules S-023 的服装轨迹同一张表，加「陈设与道具」列）。桌上有什么、手里拿什么、墙上挂什么，按镜号区间取；状态场景图（如「宴中满座」）只从剧情那一拍起绑。同一地点前后两镜之间状态没变，就逐字复用上一镜的陈设句。
-- 要求：在两镜以上出现的道具要有道具资产并绑定，不每镜各自生成。印刷品、招牌、屏幕上的字由模型生成就是乱码：写 `the printed page shows only colour blocks and photos, no legible text`，要看清的字走后期贴图。
-- 要求（衣服上的小字）：制服、胸牌、工牌、警号、袖标这类小字，模型画出来也是乱码，和屏幕、印刷品的乱码是同一类。剧情不要求认出字时，写成无字的样式：`a plain metal badge with no numbers or letters on it`，近景再把胸前写成浅景深虚掉；不写「no readable badge number」——否定句里的号码会被画出来（同 F-009）。剧情要求看清的字走插入镜母版或后期贴图。
-- 校验：出片后抽帧验收的「切回同地点」项拿本章前面同一地点的上一镜中帧对比墙面、灯、菜、道具，有剧情没交代的变化就报。
-- 正例：上菜那一拍之前各镜写 `the table holds only empty plates and a fruit platter`，那一拍起绑「宴中满座」并写菜。
-- 反例：整场用同一张「锁定表」，第一镜就把整桌菜写上，几镜后剧情才说上菜。
+同一地点桌菜、道具、陈设按状态时间轴（同 adapt S-023）分段：状态未变逐字复用上镜陈设句，状态场景图只从剧情那一拍起绑；出现两镜以上的道具须绑资产。不需读的印刷品、招牌、屏幕写 `the printed page shows only colour blocks and photos, no legible text`；制服胸牌、工牌小字写 `a plain metal badge with no numbers or letters on it`（近景浅景深虚化，不写否定词）；要看清的字走后期贴图或插入母版。
 
 ### 〔F-030〕 衔接状态与 22 帧接链（Andy 12-05，取代单帧接链）
 
@@ -444,6 +430,10 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 - 没有切换依据（原著或分镜写了换装、换发、受伤）就不写换装、换发；切换点那一镜照新状态的参考图写。
 - 预检报接缝两边 1.5 秒内有台词就重写（模型开口提前、收尾拖后约半秒）。
 - 下面三种，本镜改「无需衔接」直接切，按自己首帧写：承接段出过毛病（上一镜本就要重做就等它）；上一镜末尾站在本镜某人位置的是另一个人（同款衣服会被认成他）；上一镜末尾是本镜第一个开口的人还在说话（模型一开头就接话，被剪掉）。
+
+### 〔F-032〕 指定首帧与机位底图镜
+- 有 `first_frame` 时跳过从零重复全构图，直接从首帧定格姿态、表情、景别演进；0s 头向与表情严对齐首帧，防接头跳变。
+- 同机位连续接续优先承接上镜尾帧，不硬复位母底图；底图镜显式写 1 句后排低幅自然微动；有走位写沿过道绕障不穿家具。
 
 ### 〔F-031〕 一致性（规划一场时）
 
@@ -456,5 +446,5 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 - dialogue 的说话人必须在这一刻的 characters 或 offscreen 里，名字和资产名一致；旁白除外。
 - 每个场第一个时刻的 visual 开头写开场状态（每人位置和姿势、手里和桌上的东西）；衔接上一场的，和上一场结尾一致，跨集也一样。
 - 资产写名字，系统换成 id。库里没有的起一个名字照写，系统标待建；不借别人的服装、别处的场景顶替。
-本段校验码：4A1A8189
+本段校验码：8F0BABE1
 

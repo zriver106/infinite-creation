@@ -39,27 +39,13 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 #### 〔F-007〕 **No glasses unless the story gives a reason.** Write `no glasses` into each lock sentence; a character with glasses by design keeps the same pair in every shot.
 
 ### 〔F-008〕 【待测】人物身份：小角色也写服装 ID 和性别（G01、G02）
-
-已并入 F-001 第2条（服装 ID＋性别词，小角色、背影、虚焦都写）和第8条（主角、常驻角色每镜身份锁）。不写会改脸的特写（青筋暴起、疤），除非剧情要、而且有状态图。
+见 F-001 第2、8条；不写会改脸的特写，除非剧情需要且有状态图。
 
 ### 〔F-009〕 【待测】【提示词】正式场合不改服装
-
-- 目的：宴会、酒店、门店、办公室这类场合（adapt-rules S-001 第3条），模型会自己加西装、领带、胸牌、工牌。
-- 做法：每个具名人物的服装 ID 后用正面写法：`<Name> wears exactly the outfit of the reference for the whole shot, with nothing added.` 不写否定列举（B-VIS；出片前检查会自动换成正面写法）。
-- 要求：只从剧本写明换装那一拍起换（F-001 第11条）；资产没有的衣物、配饰不写。
-- 校验：这类场合缺这句，或写了 suit / tie / badge 而资产没有，门禁报警告（只报不拦）。
-- 正例：售车店里主角照资产穿灰 T 恤，加上面那句。
-- 反例：写 `no added jacket, tie, name badge or work badge`，成片胸前多了胸牌。
+宴会、酒店、门店、办公室等场合不加西装、领带、工牌。服装 ID 后正面写：`<Name> wears exactly the outfit of the reference for the whole shot, with nothing added.`（不写否定列举，不写资产没有的衣物；换装只从剧本那一拍起）。缺句或无依据写 suit/tie/badge 门禁报警告。
 
 ### 〔F-010〕 【待测】【提示词】场景状态按剧情时间轴：菜、道具、陈设
-
-- 目的：同一地点切回来时，菜、道具、陈设前后不一样，或者剧情还没到就先出现了。
-- 做法：每个地点有一份状态时间轴（分镜层 adapt-rules S-023 的服装轨迹同一张表，加「陈设与道具」列）。桌上有什么、手里拿什么、墙上挂什么，按镜号区间取；状态场景图（如「宴中满座」）只从剧情那一拍起绑。同一地点前后两镜之间状态没变，就逐字复用上一镜的陈设句。
-- 要求：在两镜以上出现的道具要有道具资产并绑定，不每镜各自生成。印刷品、招牌、屏幕上的字由模型生成就是乱码：写 `the printed page shows only colour blocks and photos, no legible text`，要看清的字走后期贴图。
-- 要求（衣服上的小字）：制服、胸牌、工牌、警号、袖标这类小字，模型画出来也是乱码，和屏幕、印刷品的乱码是同一类。剧情不要求认出字时，写成无字的样式：`a plain metal badge with no numbers or letters on it`，近景再把胸前写成浅景深虚掉；不写「no readable badge number」——否定句里的号码会被画出来（同 F-009）。剧情要求看清的字走插入镜母版或后期贴图。
-- 校验：出片后抽帧验收的「切回同地点」项拿本章前面同一地点的上一镜中帧对比墙面、灯、菜、道具，有剧情没交代的变化就报。
-- 正例：上菜那一拍之前各镜写 `the table holds only empty plates and a fruit platter`，那一拍起绑「宴中满座」并写菜。
-- 反例：整场用同一张「锁定表」，第一镜就把整桌菜写上，几镜后剧情才说上菜。
+同一地点桌菜、道具、陈设按状态时间轴（同 adapt S-023）分段：状态未变逐字复用上镜陈设句，状态场景图只从剧情那一拍起绑；出现两镜以上的道具须绑资产。不需读的印刷品、招牌、屏幕写 `the printed page shows only colour blocks and photos, no legible text`；制服胸牌、工牌小字写 `a plain metal badge with no numbers or letters on it`（近景浅景深虚化，不写否定词）；要看清的字走后期贴图或插入母版。
 
 ### 〔F-030〕 衔接状态与 22 帧接链（Andy 12-05，取代单帧接链）
 
@@ -69,6 +55,10 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 - 没有切换依据（原著或分镜写了换装、换发、受伤）就不写换装、换发；切换点那一镜照新状态的参考图写。
 - 预检报接缝两边 1.5 秒内有台词就重写（模型开口提前、收尾拖后约半秒）。
 - 下面三种，本镜改「无需衔接」直接切，按自己首帧写：承接段出过毛病（上一镜本就要重做就等它）；上一镜末尾站在本镜某人位置的是另一个人（同款衣服会被认成他）；上一镜末尾是本镜第一个开口的人还在说话（模型一开头就接话，被剪掉）。
+
+### 〔F-032〕 指定首帧与机位底图镜
+- 有 `first_frame` 时跳过从零重复全构图，直接从首帧定格姿态、表情、景别演进；0s 头向与表情严对齐首帧，防接头跳变。
+- 同机位连续接续优先承接上镜尾帧，不硬复位母底图；底图镜显式写 1 句后排低幅自然微动；有走位写沿过道绕障不穿家具。
 
 ### 〔F-031〕 一致性（规划一场时）
 
