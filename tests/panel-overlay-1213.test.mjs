@@ -70,3 +70,17 @@ test('preferStructuredPanelLines：逐行对齐防跨场景剧透与极性翻转
     ['检测到二十件可交易物品'],
   );
 });
+
+test('panelSpecOf：ownPanelLines 写中文大写数字时也自动升级为剧本【必见】阿拉伯数字原文（fix-1221-panel-own-digits）', () => {
+  const shot = sh({
+    id: 'ep3-idx1',
+    idx: 1,
+    duration: 4,
+    visual: '身旁半空光幕一闪【交易冷却时间：二十三小时二十四分钟。】',
+    sub_shots: '0-4s：身旁半空光幕一闪【交易冷却时间：二十三小时二十四分钟。】｜近景',
+  });
+  const groups = [{ lines: ['交易系统', '交易冷却时间：23小时24分钟。'], buttons: [] }];
+  const spec = PO.panelSpecOf(shot, 4, { groups });
+  assert.ok(spec);
+  assert.deepEqual(spec.lines, ['交易冷却时间：23小时24分钟']);
+});
