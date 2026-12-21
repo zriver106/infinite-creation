@@ -264,3 +264,79 @@ test('屏幕字必见带台词：插入镜开关关着时不拦（12-13 对账�
   const errs = validateSegments(segs);
   assert.ok(!errs.some((e) => /单独装成/.test(e)), errs.join('；'));
 });
+
+test('fix-1221-storyboard-speed：统一 spokenDialogueChars 口径、dialoguePreview 报错与超 33 字双时刻拆分闭环', async () => {
+  // 1) 长说话人名 + 括号标注 + 标点换行：原始 length=58 > 44，但真实发音字数=35 <= 44（8秒上限）→ 不再误报超速
+  const longPrefixDialogue = [
+    '许曼宁（视频里）：你看看人家现在过得什么日子，别再装了！',
+    '江澈（自语）：行啊，既然这样，那今天就彻底算清楚。',
+  ].join('\n');
+  assert.ok(longPrefixDialogue.length > 44, '原始长度应大于 44');
+  assert.equal(SP.spokenDialogueChars(longPrefixDialogue), 32);
+
+  const p = core.Projects.create({ name: 'speed-unify' });
+  const ch = core.Chapters.list(p.id)[0];
+  const ep3LongLine = '韩子骁：啧啧啧，我说江澈，现在不是大学了，人得认清现实。你要曼宁跟你一辈子窝在十平的小屋里？';
+  core.Chapters.update(ch.id, {
+    script: [
+      '【第1场｜白天｜商场门前】',
+      '许曼宁（视频里）：你看看人家现在过得什么日子，别再装了！',
+      '江澈（自语）：行啊，既然这样，那今天就彻底算清楚。',
+      ep3LongLine,
+    ].join('\n'),
+  });
+  const ctx = tools.createToolRuntime({ projectId: p.id, jobId: 'jspeed', chapter: ch.title, renderDisabled: true });
+  SG.noteSkillServed(ctx, 'script-rules');
+
+  // 2) set_storyboard(segments) 带长说话人前缀 + 42字长句按标点拆到两个相邻时刻（均带原说话人前缀）→ 一次性通过
+  const out = await tools.runTool(ctx, 'set_storyboard', {
+    chapter: ch.title,
+    segments: [
+      {
+        no: 1, scene_name: '【第1场｜白天｜商场门前】', scene: '商场门前',
+        moments: [
+          mk(4, { characters: ['许曼宁'], dialogue: ['许曼宁（视频里）：你看看人家现在过得什么日子，别再装了！'] }),
+          mk(4, { characters: ['江澈'], dialogue: ['江澈（自语）：行啊，既然这样，那今天就彻底算清楚。'] }),
+        ],
+      },
+      {
+        no: 2, scene_name: '【第1场｜白天｜商场门前】', scene: '商场门前',
+        moments: [
+          mk(4, { characters: ['韩子骁'], dialogue: ['韩子骁：啧啧啧，我说江澈，现在不是大学了，人得认清现实。'] }),
+          mk(4, { characters: ['韩子骁'], dialogue: ['韩子骁：你要曼宁跟你一辈子窝在十平的小屋里？'] }),
+        ],
+      },
+    ],
+  });
+  assert.match(out, /2 个分镜装成 2 个子镜头/);
+
+  // update_shot 同样按 spokenDialogueChars 放行（不再按原始字符串长度误拒）
+  const saved = core.Shots.list(p.id).filter((s) => s.chapter === ch.title);
+  await tools.runTool(ctx, 'update_shot', { shot_id: saved[0].id, duration: 8, dialogue: longPrefixDialogue });
+
+  // 3) 真超速时 set_storyboard 报错JSON必含 dialoguePreview；validateSegments 必含双时刻带说话人拆分引导
+  const p2 = core.Projects.create({ name: 'speed-preview' });
+  const ch2 = core.Chapters.list(p2.id)[0];
+  const fastLine = '韩子骁：一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十';
+  core.Chapters.update(ch2.id, { script: '【第1场｜白天｜商场门前】\n' + fastLine });
+  const ctx2 = tools.createToolRuntime({ projectId: p2.id, jobId: 'jspeed2', chapter: ch2.title, renderDisabled: true });
+  SG.noteSkillServed(ctx2, 'script-rules');
+  await assert.rejects(
+    tools.runTool(ctx2, 'set_storyboard', { chapter: ch2.title, shots: [{ idx: 1, duration: 3, visual: 'a', camera: '近景，平视', sub_shots: '0-3s：a｜近景', dialogue: fastLine }] }),
+    (err) => /dialoguePreview/.test(err.message) && /一二三四五六七八九十/.test(err.message),
+  );
+
+  const vErrs = SP.validateSegments([{
+    no: 1, scene_name: '【第1场｜白天｜商场门前】', scene: '商场门前',
+    moments: [
+      { seconds: 6, visual: '韩子骁冷笑', dialogue: [ep3LongLine] },
+      { seconds: 3, visual: '韩子骁继续说', dialogue: ['你要曼宁跟你一辈子窝在十平的小屋里？'] },
+    ],
+  }]);
+  assert.ok(vErrs.some((e) => /超过 33 字/.test(e) && /相邻两个时刻/.test(e) && /保留原说话人前缀/.test(e)), vErrs.join(' | '));
+  assert.ok(vErrs.some((e) => /续段也必须带原说话人前缀/.test(e)), vErrs.join(' | '));
+
+  // 4) checkDialogueAgainstScript 对拆成两行均带原说话人的同一句剧本长台词 100% 放行
+  const splitTwoLines = '韩子骁：啧啧啧，我说江澈，现在不是大学了，人得认清现实。\n韩子骁：你要曼宁跟你一辈子窝在十平的小屋里？';
+  assert.equal(SG.checkDialogueAgainstScript(splitTwoLines, ep3LongLine).errors.length, 0);
+});
