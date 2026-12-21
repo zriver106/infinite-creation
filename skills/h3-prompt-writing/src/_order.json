@@ -108,7 +108,8 @@
   "when": [
    "multi",
    "prop",
-   "scene"
+   "scene",
+   "expr_pose"
   ],
   "chars": 1613
  },

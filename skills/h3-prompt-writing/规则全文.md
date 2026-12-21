@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-85fc30d5ce 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-c935eb04ed 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -26,7 +26,7 @@ compatibility: Portable to any agent that can read local files — no external A
 | E0 | E0 静默与人声背景（E-009、E-013） | 分册 | L553–L566 | 每次 |
 | E | E 人声与台词 | 分册 | L568–L662 | 有台词 |
 | E2 | E2 多人同镜（开口、视线） | 分册 | L664–L683 | 两人及以上、call |
-| FX | F9 一致性细则（待测：前景半截头肩、机位景别、座位姿态、桌面道具、背景人群、视线、开场状态句、关键道具） | 分册 | L685–L845 | 两人及以上、有道具、桌面、车、绑了场景 |
+| FX | F9 一致性细则（待测：前景半截头肩、机位景别、座位姿态、桌面道具、背景人群、视线、开场状态句、关键道具） | 分册 | L685–L845 | 两人及以上、有道具、桌面、车、绑了场景、expr_pose |
 | P | P 手机（FX-011、FX-012） | 分册 | L847–L896 | phone |
 | PC | PC 通话声音（E-002、E-005） | 分册 | L898–L906 | call |
 | F5V | F5 多人同场多视角定义图（_MV） | 分册 | L908–L930 | 两人及以上 |
@@ -45,7 +45,7 @@ compatibility: Portable to any agent that can read local files — no external A
 | G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1575–L1656 | 规划一场时读一次 |
 
 地图结束。下面是基础规则。
-本段校验码：B0C131AF
+本段校验码：E154314B
 
 ## A 铁律与流程
 
