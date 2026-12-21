@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {
-  CLIP_QUALITY_DEFAULTS, resolveClipQualityOptions, frameStats, sampleTimes, judgeClip, checkClipQuality, guardClipQuality,
+  CLIP_QUALITY_DEFAULTS, resolveClipQualityOptions, frameStats, sampleTimes, judgeClip, checkClipQuality, guardClipQuality, isExpectedBlackShot,
 } from '../lib/core/clip-quality.js';
 
 const W = 160, H = 90;
@@ -80,6 +80,49 @@ describe('clip-quality 纯函数', () => {
     assert.equal(o.samples, 20);
     assert.equal(o.failOpen, false);
     assert.equal(o.watchStd, CLIP_QUALITY_DEFAULTS.watchStd);
+  });
+
+  test('isExpectedBlackShot：仅纯黑场/无画面镜豁免，实景黑场切入与手机黑屏不豁免', () => {
+    assert.equal(isExpectedBlackShot({ camera: '黑场，无画面，固定', visual: '黑场。「叮——」一声清响，画里什么都没有。' }), true);
+    assert.equal(isExpectedBlackShot({ camera: '', visual: '纯黑画面，无画面，画外系统声响起。' }), true);
+    assert.equal(isExpectedBlackShot({ camera: '中近景，江澈工位前方，固定', visual: '黑场切入。开场状态：江澈坐在工位前。' }), false);
+    assert.equal(isExpectedBlackShot({ camera: '黑场，无画面，固定；中近景，江澈工位前方，固定', visual: '黑场。黑场切入。' }), false);
+    assert.equal(isExpectedBlackShot({ camera: '特写，固定', visual: '手机黑屏躺在桌上。' }), false);
+    assert.equal(isExpectedBlackShot({ camera: '近景，固定', visual: '江澈看着屏幕。' }), false);
+  });
+
+  test('judgeClip（纯黑场豁免）：放行纯黑低方差帧，仍拦灰场/亮纯色/噪点；普通镜黑场仍拦', () => {
+    // 复现 EP1 shot 1 实测帧（4 帧纯黑 mean=0 std=0 + 1 帧微亮）
+    const ep1Shot1 = [
+      { mean: 4.55, std: 27.54, adjRatio: 0.06 },
+      { mean: 0, std: 0, adjRatio: 0 },
+      { mean: 0, std: 0, adjRatio: 0 },
+      { mean: 0, std: 0, adjRatio: 0 },
+      { mean: 0, std: 0, adjRatio: 0 },
+    ];
+    const okBlack = judgeClip(ep1Shot1, { allowBlackScreen: true });
+    assert.equal(okBlack.verdict, 'ok');
+    assert.equal(okBlack.kind, 'black_exempt');
+    assert.equal(okBlack.blackFrames, 4);
+    assert.equal(judgeClip(ep1Shot1, { allowBlackScreen: false }).verdict, 'bad');
+
+    // 真正灰场（mean=110, std=2.9）即使标了黑场也必须拦截
+    const grey = [110, 112, 109, 111, 108].map((mean) => ({ mean, std: 2.9, adjRatio: 0.5 }));
+    assert.equal(judgeClip(grey, { allowBlackScreen: true }).verdict, 'bad');
+
+    // 白屏（mean=245, std=0）即使标了黑场也必须拦截
+    const white = [245, 245, 245, 245, 245].map((mean) => ({ mean, std: 0, adjRatio: 0 }));
+    assert.equal(judgeClip(white, { allowBlackScreen: true }).verdict, 'bad');
+
+    // 噪点片（adjRatio>=0.9）即使标了黑场也必须拦截
+    const snowy = [1.1, 1.12, 1.09, 1.1, 1.13].map((adjRatio) => ({ mean: 80, std: 70, adjRatio }));
+    assert.equal(judgeClip(snowy, { allowBlackScreen: true }).verdict, 'bad');
+  });
+
+  test('write-prompts/route.js：透传 ack_script_change 并将 STORYBOARD_STALE 映射为 409', () => {
+    const routeSrc = fs.readFileSync(path.resolve('app/api/projects/[id]/chapters/[cid]/write-prompts/route.js'), 'utf8');
+    assert.match(routeSrc, /ackScriptChange\s*:\s*body\.ack_script_change\s*===\s*true/);
+    assert.match(routeSrc, /e\.code\s*===\s*['"]STORYBOARD_STALE['"][\s\S]{0,120}status\s*:\s*409/);
   });
 });
 
@@ -160,6 +203,7 @@ describe('出片质量闸门接线（generate_chapter_videos）', { concurrency:
       clips[name] = fs.readFileSync(f);
     };
     mk('grey', 'color=c=0x75695c:s=320x180:r=24,noise=alls=4:allf=t');
+    mk('black', 'color=c=black:s=320x180:r=24');
     mk('good', 'testsrc2=s=320x180:r=24');
   });
   after(() => { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {} });
@@ -186,7 +230,7 @@ describe('出片质量闸门接线（generate_chapter_videos）', { concurrency:
     };
     return { calls, restore: () => { globalThis.fetch = origFetch; globalThis.WebSocket = origWS; } };
   }
-  function mkShot(name) {
+  function mkShot(name, extra = {}) {
     const { Projects, Assets, Shots, projectDir } = core;
     const p = Projects.create({ name });
     const rel = 'assets/character/x.png';
@@ -194,7 +238,7 @@ describe('出片质量闸门接线（generate_chapter_videos）', { concurrency:
     fs.writeFileSync(path.join(projectDir(p.id), rel), 'x');
     const ch = Assets.create(p.id, { category: 'character', name: '角色' });
     Assets.update(ch.id, { image_path: rel, status: 'done' });
-    const s = Shots.create(p.id, { chapter: '第1章', visual: '画面' });
+    const s = Shots.create(p.id, { chapter: '第1章', visual: extra.visual || '画面', camera: extra.camera || '' });
     Shots.update(s.id, { video_prompt: '提示词', character_ids: [ch.id], duration: 13 });
     return { p, shot: Shots.get(s.id) };
   }
@@ -208,8 +252,8 @@ describe('出片质量闸门接线（generate_chapter_videos）', { concurrency:
     ctx.report = (x) => { ctx.reports.push(x); };
     return ctx;
   }
-  async function run(bytes, cq) {
-    const { p, shot } = mkShot('质量闸门');
+  async function run(bytes, cq, shotExtra = {}) {
+    const { p, shot } = mkShot('质量闸门', shotExtra);
     const ctx = ctxFor(p, cq);
     const m = mockComfy(bytes);
     let out;
@@ -252,5 +296,21 @@ describe('出片质量闸门接线（generate_chapter_videos）', { concurrency:
     assert.equal(shot.status, 'done');
     const log = fs.readFileSync(path.join(core.projectDir(p.id), 'logs', 'clip-quality.jsonl'), 'utf8');
     assert.match(log, /"verdict":"error"/);
+  });
+
+  test('纯黑场分镜出纯黑片 → 豁免收片（done）；同分镜若出灰场坏片仍拦截（failed）', async () => {
+    const blackMeta = { camera: '黑场，无画面，固定', visual: '黑场。「叮——」一声清响，画里什么都没有。' };
+    const rOk = await run(clips.black, undefined, blackMeta);
+    assert.equal(rOk.out.generated, 1);
+    assert.equal(rOk.shot.status, 'done');
+
+    const rGrey = await run(clips.grey, undefined, blackMeta);
+    assert.equal(rGrey.out.failed, 1);
+    assert.equal(rGrey.shot.status, 'failed');
+
+    // 普通实景分镜若出纯黑片，仍然拦截
+    const rNormalBlack = await run(clips.black, undefined, { camera: '近景，固定', visual: '江澈坐在工位前。' });
+    assert.equal(rNormalBlack.out.failed, 1);
+    assert.equal(rNormalBlack.shot.status, 'failed');
   });
 });

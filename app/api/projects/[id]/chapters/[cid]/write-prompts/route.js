@@ -21,10 +21,11 @@ export async function POST(req, { params }) {
   // 续轮13 R：可带 { requirements: { <shot_id>: "这一镜的修改要求" } }，只能配合 shot_ids 用；写手在 brief 里逐镜看到
   if (body.requirements != null && (typeof body.requirements !== 'object' || Array.isArray(body.requirements))) return NextResponse.json({ error: 'requirements 必须是 { shot_id: 文本 } 对象', code: 'BAD_REQUIREMENTS' }, { status: 400 });
   try {
-    const r = submitPromptWriteJob({ projectId: id, chapter: ch, onProgress: (patch) => broadcast(patch), shotIds: body.shot_ids, requirements: body.requirements, target: body.target, plan: body.plan === true });
+    const r = submitPromptWriteJob({ projectId: id, chapter: ch, onProgress: (patch) => broadcast(patch), shotIds: body.shot_ids, requirements: body.requirements, target: body.target, plan: body.plan === true, ackScriptChange: body.ack_script_change === true });
     return NextResponse.json({ chapter: ch.title, missing: r.missing, missingWithVideo: r.missingWithVideo, total: r.total, rewrite: r.rewrite || 0, requirements: r.requirements || 0, target: body.target === 'visual' ? 'visual' : 'video_prompt', job: r.job });
   } catch (e) {
     if (e && e.code === 'CHAPTER_BUSY') return NextResponse.json({ error: e.message, code: e.code, job: e.job }, { status: 409 });
+    if (e && e.code === 'STORYBOARD_STALE') return NextResponse.json({ error: e.message, code: e.code }, { status: 409 });
     if (e && e.code === 'NOTHING_TO_WRITE') return NextResponse.json({ error: e.message, code: e.code, gap: e.gap }, { status: 409 });
     if (e && e.code === 'BAD_TARGET') return NextResponse.json({ error: e.message, code: e.code }, { status: 400 });
     if (e && e.code === 'BAD_REQUIREMENTS') return NextResponse.json({ error: e.message, code: e.code }, { status: 400 });
