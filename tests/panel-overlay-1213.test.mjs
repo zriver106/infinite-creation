@@ -30,3 +30,43 @@ test('光幕后期合成：光幕那几刻叠带字的光幕；字只取本镜�
   const f = PO.panelFilter(m.get('a2'), 1280, 736);
   assert.match(f, /fade=in:st=3\.00/); assert.match(f, /between\(t,3\.00,6\.00\)/);
 });
+
+test('preferStructuredPanelLines：逐行对齐防跨场景剧透与极性翻转（fix-1221-panel-spoiler）', () => {
+  // 1. 复现 V4 EP2 idx 13：1 行「检测到可交易物品」绝不能命中片尾 L194 整张 5 行冷却卡片
+  const ep2Groups = [
+    {
+      lines: ['交易系统', '当前可交易物品：黄金', '交易所需物品：肥肠盖浇饭', '累计交易100次，便可解锁新的物品！'],
+      buttons: ['取消交易', '立刻交易'],
+    },
+    {
+      lines: ['交易系统', '当前可交易物品：黄金', '交易所需物品：方圆十米暂未检测到可交易物品', '累计交易100次，便可解锁新的物品！', '交易冷却时间：23小时25分钟。'],
+      buttons: [],
+    },
+  ];
+  const ep2Idx13 = PO.preferStructuredPanelLines(['检测到可交易物品'], ep2Groups);
+  assert.deepEqual(ep2Idx13, ['检测到可交易物品']);
+  assert.ok(!ep2Idx13.join('').includes('暂未'));
+  assert.ok(!ep2Idx13.join('').includes('23小时25分钟'));
+
+  // 2. 正例：中文大写数字逐行升级为阿拉伯数字原文，且不拽入同组其它无关行
+  const ep4Groups = [
+    {
+      lines: ['交易系统', '交易冷却时间：22小时18分钟。', '累计交易100次，便可解锁新的物品！'],
+      buttons: [],
+    },
+  ];
+  assert.deepEqual(
+    PO.preferStructuredPanelLines(['交易冷却时间：二十二小时十八分钟'], ep4Groups),
+    ['交易冷却时间：22小时18分钟'],
+  );
+
+  // 3. 极性反例：肯定句绝不替换为含否定词的条目（即使含数字/高长度比）
+  assert.deepEqual(
+    PO.preferStructuredPanelLines(['可交易物品'], [{ lines: ['暂未检测到可交易物品'], buttons: [] }]),
+    ['可交易物品'],
+  );
+  assert.deepEqual(
+    PO.preferStructuredPanelLines(['检测到二十件可交易物品'], [{ lines: ['暂未检测到20件可交易物品'], buttons: [] }]),
+    ['检测到二十件可交易物品'],
+  );
+});
