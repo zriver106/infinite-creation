@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 const PO = await import('../lib/core/panel-overlay.js');
 
 const OPEN = 'He looks up; the upper part of the frame at screen-right stays open background.';
@@ -124,4 +127,119 @@ test('bubbleSpecsOfChapter：看图承接动作与强内容双命中击败早先
   };
   const map3 = PO.bubbleSpecsOfChapter([sChat], undefined, { script });
   assert.equal(map3.size, 0, '无载体无数字纯闲聊绝不误挂气泡');
+});
+
+test('cleanBlackScreenClip：纯黑屏 drawbox 净化 + -c:a copy 保音轨 + 缓存复用（iter-1222-black-screen-guard）', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ic-black-clean-'));
+  try {
+    const src = path.join(tmp, 'shot1.mp4');
+    fs.writeFileSync(src, 'fake-mp4-bytes');
+    const workDir = path.join(tmp, 'post', 'black_clean');
+    const calls = [];
+    const fakeRun = async (args) => {
+      calls.push(args);
+      fs.writeFileSync(args[args.length - 1], 'cleaned-black-mp4');
+    };
+    const r1 = await PO.cleanBlackScreenClip({ input: src, workDir, run: fakeRun });
+    assert.equal(r1.cached, false);
+    assert.match(path.basename(r1.path), /^black_[0-9a-f]{12}\.mp4$/);
+    assert.equal(calls.length, 1);
+    const a = calls[0];
+    assert.ok(a.includes('-vf') && a.includes('drawbox=x=0:y=0:w=iw:h=ih:color=black:t=fill'));
+    assert.ok(a.includes('-c:a') && a[a.indexOf('-c:a') + 1] === 'copy');
+    assert.ok(a.includes('-c:v') && a[a.indexOf('-c:v') + 1] === 'libx264');
+
+    // 第二次命中缓存不再调 ffmpeg
+    const r2 = await PO.cleanBlackScreenClip({ input: src, workDir, run: fakeRun });
+    assert.equal(r2.cached, true);
+    assert.equal(r2.path, r1.path);
+    assert.equal(calls.length, 1);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('applyPanelOverlays：纯黑场无光幕触发净化、实景镜零误杀、单镜失败降级不阻断（iter-1222-black-screen-guard）', async () => {
+  const shots = [
+    sh({ id: 'b1', idx: 1, duration: 5, camera: '黑场', visual: '纯黑场，无画面', dialogue: '系统：检测到宿主处于崩溃边缘，交易系统已激活！' }),
+    sh({ id: 'l2', idx: 2, duration: 5, camera: '中景', visual: '江澈坐在工位前敲键盘。', dialogue: '江澈：今天真忙。' }),
+    sh({ id: 't3', idx: 3, duration: 4, camera: '中景', visual: '黑场切入办公室全景，江澈抬头看门。', dialogue: '' }),
+  ];
+  const inputs = ['/tmp/s1.mp4', '/tmp/s2.mp4', '/tmp/s3.mp4'];
+  const cleanedShots = [];
+  const logs = [];
+  const res = await PO.applyPanelOverlays({
+    projectId: '__no_such_proj__',
+    chapter: '第1章',
+    shots,
+    inputs,
+    listAll: () => shots,
+    workDir: '/tmp/post/panel_overlay',
+    report: (m) => logs.push(m),
+    blackClean: async ({ input, shot, workDir }) => {
+      cleanedShots.push({ id: shot.id, input, workDir });
+      return { path: '/tmp/post/black_clean/black_1.mp4', cached: false };
+    },
+  });
+  assert.deepEqual(cleanedShots.map((x) => x.id), ['b1'], '仅纯黑场镜触发净化，普通实景与黑场切入镜零误杀');
+  assert.equal(res.inputs[0], '/tmp/post/black_clean/black_1.mp4');
+  assert.equal(res.inputs[1], '/tmp/s2.mp4');
+  assert.equal(res.inputs[2], '/tmp/s3.mp4');
+  assert.deepEqual(res.blackCleaned, [1]);
+  assert.ok(logs.some((m) => m.includes('纯黑屏净化 1 镜：第1镜')));
+
+  // 净化失败时优雅降级用原片、不阻断导出
+  const failLogs = [];
+  const resFail = await PO.applyPanelOverlays({
+    projectId: '__no_such_proj__',
+    chapter: '第1章',
+    shots: [shots[0]],
+    inputs: ['/tmp/s1.mp4'],
+    listAll: () => [shots[0]],
+    workDir: '/tmp/post/panel_overlay',
+    report: (m) => failLogs.push(m),
+    blackClean: async () => { throw new Error('ffmpeg boom'); },
+  });
+  assert.equal(resFail.inputs[0], '/tmp/s1.mp4');
+  assert.deepEqual(resFail.blackCleaned, []);
+  assert.ok(failLogs.some((m) => m.includes('纯黑屏净化失败')));
+});
+
+test('applyPanelOverlays：黑场同时含系统光幕时，先净化纯黑底再叠光幕（iter-1222-black-screen-guard）', async () => {
+  const shot = sh({
+    id: 'bp1',
+    idx: 1,
+    duration: 4,
+    camera: '黑场',
+    visual: '纯黑场，无画面，半空光幕亮起【交易系统】【检测到可交易物品】',
+    sub_shots: '0-4s：纯黑场，半空光幕亮起【交易系统】【检测到可交易物品】｜黑场',
+    dialogue: '',
+  });
+  const order = [];
+  let overlayReceivedInput = '';
+  const res = await PO.applyPanelOverlays({
+    projectId: '__no_such_proj__',
+    chapter: '第1章',
+    shots: [shot],
+    inputs: ['/tmp/raw_black.mp4'],
+    listAll: () => [shot],
+    workDir: '/tmp/post/panel_overlay',
+    blackClean: async ({ input }) => {
+      order.push('blackClean:' + input);
+      return { path: '/tmp/post/black_clean/black_clean.mp4', cached: false };
+    },
+    overlay: async ({ input, spec }) => {
+      order.push('overlay:' + input);
+      overlayReceivedInput = input;
+      return { path: '/tmp/post/panel_overlay/panel_on_black.mp4', spec };
+    },
+  });
+  assert.deepEqual(order, [
+    'blackClean:/tmp/raw_black.mp4',
+    'overlay:/tmp/post/black_clean/black_clean.mp4',
+  ], '必须先净化视频底为纯黑，再把净化后的路径交给光幕叠加');
+  assert.equal(overlayReceivedInput, '/tmp/post/black_clean/black_clean.mp4');
+  assert.equal(res.inputs[0], '/tmp/post/panel_overlay/panel_on_black.mp4');
+  assert.deepEqual(res.blackCleaned, [1]);
+  assert.deepEqual(res.overlaid, [1]);
 });
