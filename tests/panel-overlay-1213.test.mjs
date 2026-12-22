@@ -84,3 +84,44 @@ test('panelSpecOf：ownPanelLines 写中文大写数字时也自动升级为剧�
   assert.ok(spec);
   assert.deepEqual(spec.lines, ['交易冷却时间：23小时24分钟']);
 });
+
+test('bubbleSpecsOfChapter：看图承接动作与强内容双命中击败早先仅划开外卖页镜，且不误挂纯闲聊镜（iter-1222-bubble-match）', () => {
+  const script = '【第1场】\n【必见：肥肠盖浇饭 ¥8】\n';
+  // 1) 复现 EP1 idx 19（早先刚划开外卖页，无数字无菜名）vs idx 47（盯着那张图念「八块钱的肥肠……能吃吗？」）
+  const s19 = {
+    id: 'ep1-19', idx: 19, duration: 5, status: 'done',
+    visual: '江澈叹口气，从键盘右侧拿起自己的手机，拇指划开外卖页面，屏幕朝着他自己。',
+    sub_shots: '0-5s：拿起手机划开外卖页面｜中近景',
+    dialogue: '',
+  };
+  const s47 = {
+    id: 'ep1-47', idx: 47, duration: 4, status: 'done',
+    visual: '直接切。江澈盯着那张图，眉毛一挑。江澈小声嘀咕，犹豫地歪了歪头。',
+    sub_shots: '0-4s：江澈盯着那张图小声嘀咕｜近景',
+    dialogue: '江澈：八块钱的肥肠……能吃吗？',
+  };
+  const map1 = PO.bubbleSpecsOfChapter([s19, s47], undefined, { script });
+  assert.ok(!map1.has('ep1-19'), '刚划开外卖页的早先镜不应误抢气泡');
+  assert.ok(map1.has('ep1-47'), '盯着那张图并念出「八块钱的肥肠」的镜应唯一获得气泡');
+  assert.deepEqual(map1.get('ep1-47').lines, ['肥肠盖浇饭', '¥8']);
+
+  // 2) 无显式「手机」也无「盯着图」，但具备低头看动作 + 数字&领域词强双命中（非光幕镜）仍可命中
+  const sDual = {
+    id: 'ep1-dual', idx: 48, duration: 4, status: 'done',
+    visual: '江澈低头看着手里，嘴角抽了抽。',
+    sub_shots: '0-4s：江澈低头看着手里｜近景',
+    dialogue: '江澈：八块钱的肥肠盖浇饭真敢卖？',
+  };
+  const map2 = PO.bubbleSpecsOfChapter([s19, sDual], undefined, { script });
+  assert.ok(map2.has('ep1-dual') && !map2.has('ep1-19'));
+
+  // 3) 纯无载体闲聊（无手机/无看屏看图动作/无数字）绝不误挂气泡
+  const sChat = {
+    id: 'ep1-chat', idx: 2, duration: 4, status: 'done',
+    visual: '两人坐在办公室里闲聊，互相拍了拍肩膀。',
+    sub_shots: '0-4s：两人互相拍肩膀闲聊｜中景',
+    dialogue: '男同事：中午一起吃饭吧，听说肥肠不错。',
+  };
+  const map3 = PO.bubbleSpecsOfChapter([sChat], undefined, { script });
+  assert.equal(map3.size, 0, '无载体无数字纯闲聊绝不误挂气泡');
+});
