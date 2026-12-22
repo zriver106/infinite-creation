@@ -200,3 +200,54 @@ test('Batch 4 #3 & #4: recentSameScenePresent / vanishedFromRecentScene 防主�
   assert.match(fullRules, /FX-034/);
   assert.match(fullRules, /FX-035/);
 });
+
+test('iter-1222-injury-side-lock: 左嘴角/本人左右侧识别 + 伤情服装 description 权威提取 + 镜面方向提醒', () => {
+  // 1) 左嘴角 / 右唇角 / 本人右侧等文本线索识别 + 镜面方向提示
+  const sLeftLip = { id: 'il1', chapter: '第4章', idx: 7, scene_ids: ['sc1'], visual: '韩子骁抬头，左嘴角挂着一小道血丝。', costume_ids: [] };
+  const lkLeftLip = extractInjuryStateLock(sLeftLip, [sLeftLip], new Map());
+  assert.ok(lkLeftLip && lkLeftLip.active);
+  assert.equal(lkLeftLip.side, 'left');
+  assert.equal(lkLeftLip.has_blood, true);
+  assert.match(lkLeftLip.lock_rule, /本人左脸（正面镜头下位于画面右侧/);
+
+  const sRightLip = { id: 'ir1', chapter: '第4章', idx: 8, scene_ids: ['sc1'], visual: '对方右唇角渗血，伤在本人右侧（画面左侧）。', costume_ids: [] };
+  const lkRightLip = extractInjuryStateLock(sRightLip, [sRightLip], new Map());
+  assert.ok(lkRightLip && lkRightLip.active);
+  assert.equal(lkRightLip.side, 'right');
+  assert.equal(lkRightLip.has_blood, true);
+  assert.match(lkRightLip.lock_rule, /本人右脸（正面镜头下位于画面左侧/);
+
+  // 2) 伤情服装资产 description 权威覆盖（即使分镜文本未重复写方向或出现反向干扰词，仍以服装 description 为准）
+  const assetsById = new Map([
+    ['cost-slap-l', {
+      id: 'cost-slap-l',
+      name: '韩子骁·挨耳光后',
+      category: 'costume',
+      description: '我方资产ID：C01；挂在角色：韩子骁；伤在本人左侧（画面右侧）——左嘴角一小道血丝、左脸颊比右脸略鼓。',
+    }],
+    ['cost-slap-r', {
+      id: 'cost-slap-r',
+      name: '反派·脸肿带伤',
+      category: 'costume',
+      description: '右脸颊比左脸略鼓，右嘴角有干涸血迹。',
+    }],
+  ]);
+  const sNoCue = { id: 'ic1', chapter: '第4章', idx: 1, scene_ids: ['sc1'], visual: '韩子骁冷着脸站在人群前。', costume_ids: ['cost-slap-l'] };
+  const lkCostAuth = extractInjuryStateLock(sNoCue, [sNoCue], assetsById);
+  assert.ok(lkCostAuth && lkCostAuth.active);
+  assert.equal(lkCostAuth.side, 'left');
+  assert.equal(lkCostAuth.has_blood, true);
+  assert.match(lkCostAuth.lock_rule, /本人左脸（正面镜头下位于画面右侧/);
+
+  // 即使前镜文本出现误写干扰（右脸），已绑定服装资产 description 的权威单边方向仍优先
+  const sNoisyPrev = { id: 'in1', chapter: '第4章', idx: 2, scene_ids: ['sc1'], visual: '画面写错成右脸红肿。', costume_ids: [] };
+  const sCur = { id: 'in2', chapter: '第4章', idx: 3, scene_ids: ['sc1'], visual: '韩子骁继续争辩。', costume_ids: ['cost-slap-l'] };
+  const lkOverride = extractInjuryStateLock(sCur, [sNoisyPrev, sCur], assetsById);
+  assert.equal(lkOverride.side, 'left', '已绑定伤情服装 description 应优先于分镜文本干扰');
+
+  // 对比句「右脸颊比左脸略鼓」不能被「比左脸」误判成 left
+  const sRightComp = { id: 'ic2', chapter: '第4章', idx: 4, scene_ids: ['sc1'], visual: '他站着不动。', costume_ids: ['cost-slap-r'] };
+  const lkRightComp = extractInjuryStateLock(sRightComp, [sRightComp], assetsById);
+  assert.equal(lkRightComp.side, 'right');
+  assert.equal(lkRightComp.has_blood, true);
+});
