@@ -11,7 +11,8 @@ const { camKey, isCutBetween } = await import('../lib/core/shot-split.js');
 const {
   plateBlocker, savePlate, coreScenePlace, sceneApprovedPlatesForShot, plateCoverageOfChapter,
 } = await import('../lib/core/camera-plate.js');
-const { extractPropScaleLock, propScaleMissing, extractInjuryStateLock } = await import('../lib/core/prop-scale.js');
+const { extractPropScaleLock, propScaleMissing, extractInjuryStateLock, extractMotionPathLock, ANTI_CLIPPING_EN } = await import('../lib/core/prop-scale.js');
+const { qaPrompt } = await import('../lib/agent/clip-qa.js');
 const { propScaleMissing: lintPropScaleMissing } = await import('../lib/core/prompt-lints.js');
 const { recentSameScenePresent, vanishedFromRecentScene } = await import('../lib/agent/prompt-write-mcp.js');
 const { Projects, Shots, projectDir } = await import('../lib/core/index.js');
@@ -269,4 +270,66 @@ test('iter-1223-mirror-and-lcd-rules: 伤情中英文双锚（screen-right / scr
   assert.match(fullRules, /〔FX-036〕/);
   assert.match(fullRules, /精确读数载体避数字冲突/);
   assert.match(fullRules, /机位底图状态匹配硬规/);
+});
+
+test('iter-1223-anti-clipping-rule: extractMotionPathLock 命中家具走动镜并零误杀静态/室外镜', () => {
+  // 1) 办公工位走动 + 挂底图 → 触发 motion_path_rule 且带底图防穿隔板提示与英文禁令
+  const sWalkPlate = {
+    id: 'ac1',
+    scene_name: '办公室工位区',
+    camera: '中景，固定',
+    visual: '韩志成转身离开，走向后景主管室。',
+    sub_shots: '0-3s：韩志成转身离开｜中景',
+    first_frame_path: 'plates/plate-be090b16.png',
+  };
+  const lk1 = extractMotionPathLock(sWalkPlate);
+  assert.ok(lk1 && lk1.active);
+  assert.ok(lk1.scene_cues.includes('办公'));
+  assert.ok(lk1.motion_cues.some((c) => /离开|走向|走/.test(c)));
+  assert.equal(lk1.en_anchor, ANTI_CLIPPING_EN);
+  assert.match(lk1.rule, /FX-037/);
+  assert.match(lk1.rule, /已挂首帧\/机位底图/);
+  assert.match(lk1.rule, /never walk, pass, clip, or phase through desks, monitors, chairs, or cubicle partitions/);
+
+  // 2) 餐厅/金店柜台走动无底图 → 触发但不带底图附加句
+  const sShop = {
+    id: 'ac2',
+    scene_name: '金店柜台区',
+    camera: '中景',
+    visual: '店员绕过柜台出门迎客。',
+    sub_shots: '',
+  };
+  const lk2 = extractMotionPathLock(sShop);
+  assert.ok(lk2 && lk2.active);
+  assert.doesNotMatch(lk2.rule, /已挂首帧\/机位底图/);
+
+  // 3) 静态办公坐着敲键盘（无位移词）→ 返回 null（0 噪音）
+  const sStaticOffice = {
+    id: 'ac3',
+    scene_name: '办公室工位区',
+    camera: '近景',
+    visual: '江澈坐在工位前敲键盘，盯着显示器皱眉。',
+    sub_shots: '0-4s：坐着敲键盘｜近景',
+  };
+  assert.equal(extractMotionPathLock(sStaticOffice), null);
+
+  // 4) 室外街道走路（非实体家具区）→ 返回 null（0 噪音）
+  const sStreet = {
+    id: 'ac4',
+    scene_name: '街头人行道',
+    camera: '中景',
+    visual: '江澈大步走向街口离开。',
+    sub_shots: '0-4s：沿人行道向前走｜中景',
+  };
+  assert.equal(extractMotionPathLock(sStreet), null);
+});
+
+test('iter-1223-anti-clipping-rule: 规则书 FX-037 落点与成片质检 clip-qa 物理穿模硬伤驳回校验', () => {
+  const fullRules = fs.readFileSync(path.resolve('skills/h3-prompt-writing/规则全文.md'), 'utf8');
+  assert.match(fullRules, /〔FX-037〕/);
+  assert.match(fullRules, /物理防穿模与动线避障硬规/);
+  assert.match(fullRules, /never walk, pass, clip, or phase through desks, monitors, chairs, or cubicle partitions/);
+
+  const qa = qaPrompt({ visual: '办公室里韩志成转身离开', frameTimes: [0.3, 2.3, 4.3] });
+  assert.match(qa, /物理穿模：人物躯干、腰腿或四肢直接穿透或穿过办公桌、电脑显示器、工位隔板、柜台、餐桌椅等实心家具/);
 });
