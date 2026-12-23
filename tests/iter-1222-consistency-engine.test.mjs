@@ -208,14 +208,14 @@ test('iter-1222-injury-side-lock: 左嘴角/本人左右侧识别 + 伤情服装
   assert.ok(lkLeftLip && lkLeftLip.active);
   assert.equal(lkLeftLip.side, 'left');
   assert.equal(lkLeftLip.has_blood, true);
-  assert.match(lkLeftLip.lock_rule, /本人左脸（正面镜头下位于画面右侧/);
+  assert.match(lkLeftLip.lock_rule, /本人左侧（正面面对镜头时严格位于画面右侧 screen-right/);
 
   const sRightLip = { id: 'ir1', chapter: '第4章', idx: 8, scene_ids: ['sc1'], visual: '对方右唇角渗血，伤在本人右侧（画面左侧）。', costume_ids: [] };
   const lkRightLip = extractInjuryStateLock(sRightLip, [sRightLip], new Map());
   assert.ok(lkRightLip && lkRightLip.active);
   assert.equal(lkRightLip.side, 'right');
   assert.equal(lkRightLip.has_blood, true);
-  assert.match(lkRightLip.lock_rule, /本人右脸（正面镜头下位于画面左侧/);
+  assert.match(lkRightLip.lock_rule, /本人右侧（正面面对镜头时严格位于画面左侧 screen-left/);
 
   // 2) 伤情服装资产 description 权威覆盖（即使分镜文本未重复写方向或出现反向干扰词，仍以服装 description 为准）
   const assetsById = new Map([
@@ -237,7 +237,7 @@ test('iter-1222-injury-side-lock: 左嘴角/本人左右侧识别 + 伤情服装
   assert.ok(lkCostAuth && lkCostAuth.active);
   assert.equal(lkCostAuth.side, 'left');
   assert.equal(lkCostAuth.has_blood, true);
-  assert.match(lkCostAuth.lock_rule, /本人左脸（正面镜头下位于画面右侧/);
+  assert.match(lkCostAuth.lock_rule, /本人左侧（正面面对镜头时严格位于画面右侧 screen-right/);
 
   // 即使前镜文本出现误写干扰（右脸），已绑定服装资产 description 的权威单边方向仍优先
   const sNoisyPrev = { id: 'in1', chapter: '第4章', idx: 2, scene_ids: ['sc1'], visual: '画面写错成右脸红肿。', costume_ids: [] };
@@ -250,4 +250,23 @@ test('iter-1222-injury-side-lock: 左嘴角/本人左右侧识别 + 伤情服装
   const lkRightComp = extractInjuryStateLock(sRightComp, [sRightComp], assetsById);
   assert.equal(lkRightComp.side, 'right');
   assert.equal(lkRightComp.has_blood, true);
+});
+
+test('iter-1223-mirror-and-lcd-rules: 伤情中英文双锚（screen-right / screen-left）与规则书 FX-036 落点校验', () => {
+  const sL = { id: 'm1', chapter: '第3章', idx: 10, scene_ids: ['sc-m'], visual: '他左脸红肿，左嘴角带血丝。', costume_ids: [] };
+  const lkL = extractInjuryStateLock(sL, [sL], new Map());
+  assert.equal(lkL.side, 'left');
+  assert.match(lkL.lock_rule, /screen-right：his own anatomical left cheek and left mouth corner on the screen-right side when facing the camera, opposite side screen-left completely clean/);
+  assert.match(lkL.lock_rule, /严禁因写 left 而画到画面左侧/);
+
+  const sR = { id: 'm2', chapter: '第3章', idx: 11, scene_ids: ['sc-m'], visual: '他右脸肿胀，右嘴角渗血。', costume_ids: [] };
+  const lkR = extractInjuryStateLock(sR, [sR], new Map());
+  assert.equal(lkR.side, 'right');
+  assert.match(lkR.lock_rule, /screen-left：his own anatomical right cheek and right mouth corner on the screen-left side when facing the camera, opposite side screen-right completely clean/);
+  assert.match(lkR.lock_rule, /严禁因写 right 而画到画面右侧/);
+
+  const fullRules = fs.readFileSync(path.resolve('skills/h3-prompt-writing/规则全文.md'), 'utf8');
+  assert.match(fullRules, /〔FX-036〕/);
+  assert.match(fullRules, /精确读数载体避数字冲突/);
+  assert.match(fullRules, /机位底图状态匹配硬规/);
 });
