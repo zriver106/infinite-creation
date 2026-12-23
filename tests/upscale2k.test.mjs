@@ -61,3 +61,47 @@ test('remoteSnapshot：记状态、进度、去掉 result 的原文', () => {
   assert.equal(m.remoteSnapshot(null).status, '');
   assert.ok(m.remoteSnapshot({ status: 'running', note: 'x'.repeat(1000) }).raw.length <= 300);
 });
+
+test('1080p 与 2K 目标分辨率配置、阈值校验与输出文件名后缀（iter-1223-upscale-1080p）', () => {
+  // 1) 公开设置默认 2k 且含 resolutions 列表
+  const pub0 = m.publicUpscaleSettings();
+  assert.equal(pub0.volc.resolution, '2k');
+  assert.deepEqual(pub0.resolutions, m.UPSCALE_RESOLUTIONS);
+  assert.deepEqual(pub0.resolutions.map((r) => r.id), ['1080p', '2k']);
+
+  // 2) saveUpscaleSettings 支持 1080p / 2k，拒绝非法值
+  const pub1080 = m.saveUpscaleSettings({ volc: { resolution: '1080p' } });
+  assert.equal(pub1080.volc.resolution, '1080p');
+  assert.equal(m.readUpscaleSettings().volc.resolution, '1080p');
+  const pub2k = m.saveUpscaleSettings({ volc: { resolution: '2K' } });
+  assert.equal(pub2k.volc.resolution, '2k');
+  assert.throws(() => m.saveUpscaleSettings({ volc: { resolution: '4k' } }), /不支持的目标分辨率/);
+  assert.throws(() => m.saveUpscaleSettings({ volc: { resolution: '720p' } }), /不支持的目标分辨率/);
+  assert.throws(() => m.saveUpscaleSettings({ volc: { resolution: '' } }), /不支持的目标分辨率/);
+
+  // 3) meetsUpscaleTarget 按目标档位判定（不破坏 resolutionTier(1920, 1080) === ''）
+  assert.equal(m.resolutionTier(1920, 1080), '');
+  assert.equal(m.meetsUpscaleTarget(1280, 720, '1080p'), false);
+  assert.equal(m.meetsUpscaleTarget(854, 480, '1080p'), false);
+  assert.equal(m.meetsUpscaleTarget(1920, 1080, '1080p'), true);
+  assert.equal(m.meetsUpscaleTarget(1080, 1920, '1080p'), true);
+  assert.equal(m.meetsUpscaleTarget(2560, 1440, '1080p'), true);
+  assert.equal(m.meetsUpscaleTarget(1920, 1080, '2k'), false);
+  assert.equal(m.meetsUpscaleTarget(2560, 1440, '2k'), true);
+  assert.equal(m.meetsUpscaleTarget(3840, 2160, '2k'), true);
+  assert.equal(m.meetsUpscaleTarget(0, 0, '1080p'), false);
+
+  // 4) 输出文件名后缀与重名递推
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ic-up-name-'));
+  try {
+    assert.equal(m.targetNameFor(outDir, 'ep1_demo.mp4', '1080p'), 'ep1_demo_1080p.mp4');
+    assert.equal(m.targetNameFor(outDir, 'ep1_demo.mp4', '2k'), 'ep1_demo_2k.mp4');
+    assert.equal(m.targetNameFor(outDir, 'ep1_demo.mp4'), 'ep1_demo_2k.mp4');
+    fs.writeFileSync(path.join(outDir, 'ep1_demo_1080p.mp4'), 'x');
+    assert.equal(m.targetNameFor(outDir, 'ep1_demo.mp4', '1080p'), 'ep1_demo_1080p_2.mp4');
+    fs.writeFileSync(path.join(outDir, 'ep1_demo_2k.mp4'), 'x');
+    assert.equal(m.targetNameFor(outDir, 'ep1_demo.mp4', '2k'), 'ep1_demo_2k_2.mp4');
+  } finally {
+    fs.rmSync(outDir, { recursive: true, force: true });
+  }
+});
