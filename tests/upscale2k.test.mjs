@@ -18,14 +18,21 @@ test('2K 判定按短边：1440 起为 2K，2160 起为 4K，竖屏同理', () =
   assert.equal(m.resolutionTier(0, 0), '');
 });
 
-test('设置：保存 Key 后公开设置只给 configured，不含 Key；本地暂未开放', () => {
+test('设置：保存 Key 后公开设置只给 configured，不含 Key；本地缺模型时拒绝切换', () => {
   const KEY = 'unit-test-key-abcdef123';
   const pub = m.saveUpscaleSettings({ provider: 'volc', volc: { apiKey: KEY } });
   assert.equal(pub.volc.configured, true);
   assert.ok(!JSON.stringify(pub).includes(KEY));
   assert.ok(!JSON.stringify(m.publicUpscaleSettings()).includes(KEY));
   assert.equal(m.readUpscaleSettings().volc.apiKey, KEY);
-  assert.throws(() => m.saveUpscaleSettings({ provider: 'local' }), /暂未开放/);
+  const prevModelEnv = process.env.IC_LOCAL_UPSCALE_MODEL;
+  process.env.IC_LOCAL_UPSCALE_MODEL = path.join(tmp, 'does-not-exist.pth');
+  try {
+    assert.throws(() => m.saveUpscaleSettings({ provider: 'local' }), /暂未就绪|缺少/);
+  } finally {
+    if (prevModelEnv === undefined) delete process.env.IC_LOCAL_UPSCALE_MODEL;
+    else process.env.IC_LOCAL_UPSCALE_MODEL = prevModelEnv;
+  }
   // 留空不覆盖
   m.saveUpscaleSettings({ volc: { apiKey: '' } });
   assert.equal(m.readUpscaleSettings().volc.apiKey, KEY);
