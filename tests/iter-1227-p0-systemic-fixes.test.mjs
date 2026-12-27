@@ -292,6 +292,49 @@ test('Fix 4: castToBind 捕获 sub_shots / dialogue 说话人漏绑并同步补�
   assert.equal(castToBind(shotOff, [shotOff], assets).length, 0);
 });
 
+test('Fix 4b: castToBind POS_AFTER 识别「在他画面右侧」等画面方位词并补齐同场服装，不误伤画外描述', () => {
+  const assets = [
+    { id: 'c-jc', category: 'character', name: '江澈', image_path: 'assets/jc.png' },
+    { id: 'c-hqh', category: 'character', name: '何启航', image_path: 'assets/hqh.png' },
+    { id: 'cos-jc', category: 'costume', parent_id: 'c-jc', name: '江澈·休闲装', image_path: 'assets/cos_jc.png' },
+    { id: 'cos-hqh-party', category: 'costume', parent_id: 'c-hqh', name: '何启航·同学聚会装', image_path: 'assets/cos_hqh_p.png' },
+    { id: 'cos-hqh-suit', category: 'costume', parent_id: 'c-hqh', name: '何启航·深蓝西装', image_path: 'assets/cos_hqh_s.png' },
+  ];
+  const s18 = {
+    id: 'ep16-s18',
+    idx: 18,
+    chapter: '第16章',
+    scene_ids: ['sc-box'],
+    character_ids: ['c-jc', 'c-hqh'],
+    costume_ids: ['cos-jc', 'cos-hqh-party'],
+    visual: '包厢内何启航笑着寒暄',
+  };
+  const s19 = {
+    id: 'ep16-s19-real',
+    idx: 19,
+    chapter: '第16章',
+    scene_ids: ['sc-box'],
+    character_ids: ['c-jc'],
+    costume_ids: ['cos-jc'],
+    visual: '门边那桌，江澈坐在靠门的位子，何启航在他画面右侧，桌上餐前水果盘。',
+    sub_shots: '0-4s：门边那桌，江澈坐在靠门的位子，何启航在他画面右侧，桌上餐前水果盘。',
+    dialogue: '',
+  };
+  const added = castToBind(s19, [s18, s19], assets);
+  assert.equal(added.length, 1);
+  assert.equal(added[0].id, 'c-hqh');
+  assert.deepEqual(added[0].costume_ids, ['cos-hqh-party']);
+
+  // 画外方位绝不误绑
+  const sOffPos = {
+    ...s19,
+    id: 'ep16-s19-off',
+    visual: '门边那桌，江澈独自坐着，何启航在画外右侧。',
+    sub_shots: '0-4s：江澈单人近景，何启航在画面外左侧。',
+  };
+  assert.equal(castToBind(sOffPos, [s18, sOffPos], assets).length, 0);
+});
+
 test('Fix 4: missingBoundCharactersInPrompt 拦截 EP23 #1 代驾无 REF 无描述，放行正常描述', () => {
   const assets = [
     { id: 'c-jc', category: 'character', name: '江澈' },
