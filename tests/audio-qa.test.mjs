@@ -126,3 +126,43 @@ test('分镜外人声单镜复核：固定间隔重复的编造不算；第二�
   assert.equal((await run(one, async () => { throw new Error('起不来'); })).block, true);
 });
 
+test('音轨核对：阿拉伯时间 10:00 与千分位金额 1,000,000.00元 等价匹配中文口语读法（fix-1227-e012-dialogue-gate）', () => {
+  const ep15Shots = [
+    { idx: 2, dialogue: '顾闻山（念）：到账 1,000,000.00元', video_prompt: 'Gu reads <d>[Chinese] 到账一百万</d>' },
+    { idx: 15, dialogue: '江澈（打字）：周三 10:00 过户', video_prompt: 'Jiang types <d>[Chinese] 周三上午十点过户</d>' },
+  ];
+  const lines = expectedLines(ep15Shots);
+
+  // 1) Whisper 识别出口语读法（含带「上午」与省略「元」）→ 零缺句、零分镜外人声
+  const r1 = compareAsr([
+    { start: 1, end: 3, text: '到账一百万' },
+    { start: 5, end: 8, text: '周三上午十点过户' },
+  ], lines);
+  assert.equal(r1.block, false, r1.reasons.join('；'));
+  assert.equal(r1.missing.length, 0);
+  assert.equal(r1.extra.length, 0);
+
+  // 2) Whisper 识别出「到账一百万元」+ 拆段的「周三上午」/「十点过户」→ 零误报
+  const r2 = compareAsr([
+    { start: 1, end: 3, text: '到账一百万元' },
+    { start: 5, end: 6.5, text: '周三上午' },
+    { start: 6.6, end: 8.5, text: '十点过户' },
+  ], lines);
+  assert.equal(r2.block, false, r2.reasons.join('；'));
+  assert.equal(r2.missing.length, 0);
+  assert.equal(r2.extra.length, 0);
+
+  // 3) 即使无 video_prompt（纯比 dialogue 归一化），时间与千分位金额同样能匹配中文读法
+  const noPromptLines = expectedLines([
+    { idx: 2, dialogue: '顾闻山（念）：到账 1,000,000.00元' },
+    { idx: 15, dialogue: '江澈（打字）：周三 10:00 过户' },
+  ]);
+  const r3 = compareAsr([
+    { start: 1, end: 3, text: '到账一百万' },
+    { start: 5, end: 8, text: '周三上午十点过户' },
+  ], noPromptLines);
+  assert.equal(r3.block, false, r3.reasons.join('；'));
+  assert.equal(r3.missing.length, 0);
+  assert.equal(r3.extra.length, 0);
+});
+
