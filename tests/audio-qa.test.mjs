@@ -166,3 +166,108 @@ test('音轨核对：阿拉伯时间 10:00 与千分位金额 1,000,000.00元 �
   assert.equal(r3.extra.length, 0);
 });
 
+test('分镜要求的笑声/拟声：EP23 #1「哈哈笑出声」+ ASR「哈哈哈哈」豁免不拦，无笑声描写或含实义词照常拦（fix-1228-audio-qa-laughter）', async () => {
+  const { isPureVocalSfxText, shotAllowsVocalSfx, verifyExtraByClips } = await import('../lib/core/audio-qa.js');
+  assert.equal(isPureVocalSfxText('哈哈哈哈'), true);
+  assert.equal(isPureVocalSfxText('哈哈哈哈 / 哈哈哈哈'), true);
+  assert.equal(isPureVocalSfxText('哈哈，嘿嘿！'), true);
+  assert.equal(isPureVocalSfxText('哈哈你好啊'), false);
+  assert.equal(isPureVocalSfxText('哈哈哈哈 / 你好'), false);
+  assert.equal(isPureVocalSfxText('哼，别装了'), false);
+
+  const laughShot = {
+    idx: 1,
+    visual: '周明远一拍自己大腿，哈哈笑出声；方芸抬手捂着嘴跟着笑。',
+    sub_shots: '0-3s：周明远一拍自己大腿，哈哈笑出声；方芸抬手捂着嘴跟着笑。\n3-5s：直接切，笑声延续。',
+    dialogue: '周明远：跟你聊天，舒坦。',
+  };
+  const quietShot = {
+    idx: 1,
+    visual: '车在夜路上平稳行驶，两人安静看着窗外。',
+    sub_shots: '0-3s：车内安静行驶',
+    dialogue: '周明远：跟你聊天，舒坦。',
+  };
+  assert.equal(shotAllowsVocalSfx(laughShot), true);
+  assert.equal(shotAllowsVocalSfx(quietShot), false);
+
+  const rows = [{ idx: 1, start: 0, end: 13, lead: 0 }];
+  const cmpLaugh = {
+    extra: [{ start: 0, end: 3, text: '哈哈哈哈 / 哈哈哈哈' }],
+    extraSec: 3,
+    reasons: ['分镜外的人声 3.0 秒（0s「哈哈哈哈 / 哈哈哈哈」）'],
+    block: true,
+    missing: [],
+    dup: [],
+  };
+  // 1) 分镜写了笑声 + 全为纯笑声拟声词 → 豁免移入 sfx_suspect，不拦
+  const okRes = await verifyExtraByClips(
+    cmpLaugh,
+    rows,
+    async () => [{ start: 0, end: 3, text: '哈哈哈哈' }],
+    [],
+    { second: async () => [{ start: 0, end: 3, text: '哈哈哈哈哈哈哈哈' }], shots: [laughShot] },
+  );
+  assert.equal(okRes.block, false);
+  assert.equal(okRes.extra.length, 0);
+  assert.equal(okRes.extraSec, 0);
+  assert.equal(okRes.sfx_suspect.length, 1);
+  assert.match(okRes.sfx_suspect[0].note, /分镜要求的笑声/);
+
+  // 2) 分镜没写笑声 → 照常拦截
+  const blockNoScript = await verifyExtraByClips(
+    cmpLaugh,
+    rows,
+    async () => [{ start: 0, end: 3, text: '哈哈哈哈' }],
+    [],
+    { second: async () => [{ start: 0, end: 3, text: '哈哈哈哈' }], shots: [quietShot] },
+  );
+  assert.equal(blockNoScript.block, true);
+  assert.equal(blockNoScript.extraSec, 3);
+
+  // 3) 分镜写了笑声，但 ASR 或单镜听出实义台词（如「哈哈你好啊」）→ 照常拦截
+  const cmpRealWords = {
+    ...cmpLaugh,
+    extra: [{ start: 0, end: 3, text: '哈哈你好啊 / 哈哈你好啊' }],
+    reasons: ['分镜外的人声 3.0 秒（0s「哈哈你好啊 / 哈哈你好啊」）'],
+  };
+  const blockReal1 = await verifyExtraByClips(
+    cmpRealWords,
+    rows,
+    async () => [{ start: 0, end: 3, text: '哈哈你好啊' }],
+    [],
+    { second: async () => [{ start: 0, end: 3, text: '哈哈你好啊' }], shots: [laughShot] },
+  );
+  assert.equal(blockReal1.block, true);
+
+  const blockReal2 = await verifyExtraByClips(
+    cmpLaugh,
+    rows,
+    async () => [{ start: 0, end: 3, text: '哈哈你好啊' }],
+    [],
+    { second: async () => [{ start: 0, end: 3, text: '哈哈你好啊' }], shots: [laughShot] },
+  );
+  assert.equal(blockReal2.block, true);
+
+  // 4) 单镜 compareAsr 模式同步豁免分镜要求的纯笑声、拦实义台词与无笑声分镜
+  const lines = expectedLines([laughShot]);
+  const singleOk = compareAsr([
+    { start: 0, end: 3, text: '哈哈哈哈' },
+    { start: 8, end: 11, text: '跟你聊天舒坦' },
+  ], lines, { shot: laughShot });
+  assert.equal(singleOk.block, false);
+  assert.equal(singleOk.extra.length, 0);
+
+  const singleBlockQuiet = compareAsr([
+    { start: 0, end: 3, text: '哈哈哈哈' },
+    { start: 8, end: 11, text: '跟你聊天舒坦' },
+  ], lines, { shot: quietShot });
+  assert.equal(singleBlockQuiet.block, true);
+
+  const singleBlockWords = compareAsr([
+    { start: 0, end: 3, text: '哈哈你好啊' },
+    { start: 8, end: 11, text: '跟你聊天舒坦' },
+  ], lines, { shot: laughShot });
+  assert.equal(singleBlockWords.block, true);
+});
+
+
