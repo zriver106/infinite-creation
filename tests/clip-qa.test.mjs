@@ -207,3 +207,50 @@ test('重复项三取二；撞衫（12-14 起）和同一人两次都硬拦；�
   const c2 = { id: 'b', idx: 1, qa: { verdict: 'fail', items: [{ key: 'blocking', ok: false, note: '' }, { key: 'cutback', ok: false, note: '' }], failed: [] } };
   assert.equal(rf.rankCandidates([c1, c2])[0].c.id, 'b');
 });
+
+test('clip-qa：lead_in_frames > 0 接缝跳变记入 hazard 硬项并触发 review-fix / 整章重抽拦截；直接切豁免', async () => {
+  const { qaClip, chapterHardFailures } = await import('../lib/agent/clip-qa.js');
+  const rf = await import('../lib/agent/review-fix.js');
+  const { projectDir } = await import('../lib/core/index.js');
+  const pid = 'p-qa-seam';
+  const dir = projectDir(pid);
+  fs.mkdirSync(path.join(dir, 'shots'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'shots', 'seam.mp4'), 'x');
+  const baseDeps = {
+    probe: async () => ({ duration: 8, fps: 24 }),
+    getVideo: () => ({ lead_in_frames: 22 }),
+    extract: async (src, f) => { fs.writeFileSync(f, Buffer.from([0xff, 0xd8, 0xff, 0xd9])); },
+    getAsset: () => null,
+    listShots: () => [],
+    selectedForShot: () => null,
+    noCache: true,
+    chat: async () => ({ content: JSON.stringify({ items: [{ key: 'blocking', ok: true }, { key: 'landmarks', ok: true }, { key: 'crowd', ok: true }, { key: 'duplicates', ok: true }, { key: 'skin', ok: true }, { key: 'hazard', ok: true }, { key: 'panel', ok: true }], verdict: 'pass' }) }),
+  };
+  // 1) 同一镜头继续且接缝跳变 -> hazard 置 false，硬项拦下
+  const shotCont = { id: 's22', chapter: '第6章', idx: 22, scene_ids: [], costume_ids: [], visual: '同一镜头继续，江澈转身。', duration: 8 };
+  const rBad = await qaClip({ projectId: pid, cfg: {} }, shotCont, 'shots/seam.mp4', 'candBad', [], {
+    ...baseDeps,
+    checkSeam: async () => ({ ok: false, skipped: false, seamMse: 11347.1, motionMse: 12.6, frames: 22, threshold: 2200, ratio: 4, reason: '承接接缝跳变（第21→22帧 MSE=11347.1，正常运动 MSE=12.6，阈值 2200）' }),
+  });
+  assert.equal(rBad.verdict, 'fail');
+  assert.equal(rBad.items.find((x) => x.key === 'hazard').ok, false);
+  assert.match(rBad.items.find((x) => x.key === 'hazard').note, /承接接缝跳变/);
+  assert.equal(rf.acceptQa(rBad).ok, false);
+  assert.ok(chapterHardFailures(rBad).some((x) => x.key === 'hazard'));
+  // 2) 首段明确「直接切」-> 豁免接缝检查
+  let called = false;
+  const shotCut = { ...shotCont, id: 's22c', visual: '直接切。江澈转身。' };
+  const rCut = await qaClip({ projectId: pid, cfg: {} }, shotCut, 'shots/seam.mp4', 'candCut', [], {
+    ...baseDeps,
+    checkSeam: async () => { called = true; return { ok: false, skipped: false, seamMse: 9000, motionMse: 10 }; },
+  });
+  assert.equal(called, false);
+  assert.equal(rCut.verdict, 'pass');
+  // 3) 接缝正常 -> 通过
+  const rOk = await qaClip({ projectId: pid, cfg: {} }, shotCont, 'shots/seam.mp4', 'candOk', [], {
+    ...baseDeps,
+    checkSeam: async () => ({ ok: true, skipped: false, seamMse: 12.1, motionMse: 9.8, frames: 22, threshold: 2200, ratio: 4 }),
+  });
+  assert.equal(rOk.verdict, 'pass');
+  assert.equal(rOk.lead_in_seam.ok, true);
+});

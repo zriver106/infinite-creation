@@ -229,3 +229,76 @@ test('不接上一镜时去掉「开头先带上一镜结尾」那一行，其�
   const line = 'Lead-in: the end of the last shot, he says <d>[Chinese] 好。</d>\n';
   assert.equal(stripLeadInLine(line + b), line + b);
 });
+
+test('衔接状态 head 也校验同地点：换地点不承接 22 帧，同地点与同子区 _MV 照常承接（EP06 #25→#26）', async () => {
+  const { leadInDecision } = await import('../lib/core/lead-in.js');
+  const { sameLeadInPlace } = await import('../lib/agent/lead-in-ctx.js');
+  const head = JSON.stringify({ state: 'head', reason: '承接' });
+  const prev = { chapter: '第6章', idx: 25, scene_ids: ['hr'] };
+  const shot = { chapter: '第6章', idx: 26, scene_ids: ['work'], cut_in: head };
+  // 无 samePlace 注入：scene_ids 不同直接拦截
+  const d1 = leadInDecision(shot, prev);
+  assert.equal(d1.on, false);
+  assert.match(d1.reason, /不在同一地点/);
+  // 同 scene_ids 照常承接（含跨集）
+  assert.equal(leadInDecision({ ...shot, chapter: '第7章', idx: 1, scene_ids: ['hr'] }, prev).on, true);
+  // 注入 sameLeadInPlace：同建筑不同子房间（人事部门 vs 上班满员 / 前院 vs 一楼客厅 / 楼道门口 vs 小屋）拦截
+  const assets = [
+    { id: 'hr', category: 'scene', name: '江澈公司办公室·人事部门' },
+    { id: 'work', category: 'scene', name: '江澈公司办公室·上班满员' },
+    { id: 'noon', category: 'scene', name: '江澈公司办公室·午休人少' },
+    { id: 'mv_office', category: 'scene', name: 'L01_MV·江澈公司办公室·工位区·多视角定义图' },
+    { id: 'yard', category: 'scene', name: '龙津小区1301号别墅·前院·白天' },
+    { id: 'living', category: 'scene', name: '龙津小区1301号别墅·一楼客厅·家具覆膜·白天' },
+    { id: 'plaza_mv', category: 'scene', name: 'L03_MV·中海大厦门口·门前广场·多视角定义图' },
+    { id: 'plaza_c', category: 'scene', name: '中海大厦门口·门前广场·围观一批' },
+    { id: 'walk_mv', category: 'scene', name: 'L03_MV·中海大厦门口·沿街人行道·多视角定义图' },
+    { id: 'lobby_s', category: 'scene', name: '梅园国际酒店·大堂·傍晚零星住客' },
+    { id: 'lobby_mv', category: 'scene', name: '梅园国际酒店·大堂·多视角总图' },
+  ];
+  const byId = new Map(assets.map((a) => [a.id, a]));
+  const mvs = assets.filter((a) => /_MV|多视角/.test(a.name));
+  const samePlace = (a, b) => sameLeadInPlace(a, b, byId, mvs);
+  assert.equal(leadInDecision(shot, prev, { samePlace }).on, false, '人事部门 → 上班满员不承接');
+  assert.equal(leadInDecision({ chapter: '第6章', idx: 2, scene_ids: ['noon'], cut_in: head }, { chapter: '第6章', idx: 1, scene_ids: ['work'] }, { samePlace }).on, true, '上班满员 → 午休人少（同工位区）照常承接');
+  assert.equal(leadInDecision({ chapter: '第26章', idx: 25, scene_ids: ['living'], cut_in: head }, { chapter: '第26章', idx: 24, scene_ids: ['yard'] }, { samePlace }).on, false, '前院 → 一楼客厅不承接');
+  assert.equal(leadInDecision({ chapter: '第3章', idx: 21, scene_ids: ['plaza_c'], cut_in: head }, { chapter: '第3章', idx: 20, scene_ids: ['plaza_mv'] }, { samePlace }).on, true, '门前广场 _MV → 围观一批 照常承接');
+  assert.equal(leadInDecision({ chapter: '第16章', idx: 1, scene_ids: ['lobby_mv'], cut_in: head }, { chapter: '第15章', idx: 36, scene_ids: ['lobby_s'] }, { samePlace }).on, true, '大堂 傍晚零星住客 → 多视角总图 照常承接');
+});
+
+test('checkLeadInSeam：正常衔接通过，接缝跳变拦截，高运动不误杀', async () => {
+  const { checkLeadInSeam } = await import('../lib/core/lead-in.js');
+  const w = 16; const h = 9; const fb = w * h * 3;
+  const frame = (v) => Buffer.alloc(fb, v);
+  // 1) 正常衔接：f21=100, f22=102, f23=104 -> seam=4, motion=4 -> PASS
+  const okRes = await checkLeadInSeam('dummy.mp4', {
+    frames: 22, width: w, height: h,
+    extractFrames: async () => Buffer.concat([frame(100), frame(102), frame(104)]),
+  });
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.skipped, false);
+  assert.equal(okRes.seamMse, 4);
+  assert.equal(okRes.motionMse, 4);
+  // 2) 接缝跳变：f21=20, f22=140, f23=143 -> seam=14400, motion=9 -> FAIL
+  const badRes = await checkLeadInSeam('dummy.mp4', {
+    frames: 22, width: w, height: h,
+    extractFrames: async () => Buffer.concat([frame(20), frame(140), frame(143)]),
+  });
+  assert.equal(badRes.ok, false);
+  assert.equal(badRes.seamMse, 14400);
+  assert.equal(badRes.motionMse, 9);
+  assert.match(badRes.reason, /承接接缝跳变/);
+  // 3) 整体剧烈运动：f21=100, f22=150, f23=200 -> seam=2500, motion=2500 -> PASS（seam <= motion * 4）
+  const fastRes = await checkLeadInSeam('dummy.mp4', {
+    frames: 22, width: w, height: h,
+    extractFrames: async () => Buffer.concat([frame(100), frame(150), frame(200)]),
+  });
+  assert.equal(fastRes.ok, true);
+  // 4) 帧数不足：跳过不拦
+  const skipRes = await checkLeadInSeam('dummy.mp4', {
+    frames: 22, width: w, height: h,
+    extractFrames: async () => frame(100),
+  });
+  assert.equal(skipRes.ok, true);
+  assert.equal(skipRes.skipped, true);
+});

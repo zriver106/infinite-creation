@@ -243,3 +243,40 @@ test('applyPanelOverlays：黑场同时含系统光幕时，先净化纯黑底�
   assert.deepEqual(res.blackCleaned, [1]);
   assert.deepEqual(res.overlaid, [1]);
 });
+
+test('bubbleSpecsOfChapter：时间气泡禁用裸「表」字误撞「表现/表情」并排除闪回背面镜（EP06 14:52 / EP13 16:00）', () => {
+  const ep6Script = '【第2场】\n【必见：14:52】\n';
+  const s7 = {
+    id: 'ep6-7', idx: 7, duration: 11, status: 'done',
+    visual: '【表现：段子——江澈身后长出一整片Q版小树。】闪一下（几分钟前）：唐知夏盯着青年低头在手机上把视频一条条删掉。手机屏幕朝青年自己，只看得到背面。',
+    sub_shots: '0-4s：【表现：段子】Q版小树。｜近景\n8-11s：闪一下（几分钟前）：手机屏幕朝青年自己，只看得到背面。｜中景',
+    dialogue: '',
+  };
+  const s16 = {
+    id: 'ep6-16', idx: 16, duration: 3, status: 'done',
+    visual: '他拿着自己的手机看了一眼，屏幕亮着锁屏，只占画面一部分，字不求读清，时间由后期合成到屏幕上。',
+    sub_shots: '0-3s：江澈拿着自己的手机看了一眼，屏幕亮着锁屏，时间后期合成。｜近景',
+    dialogue: '',
+  };
+  const m6 = PO.bubbleSpecsOfChapter([s7, s16], undefined, { script: ep6Script });
+  assert.ok(!m6.has('ep6-7'), 'Q版表现+闪回背面手机镜绝不能抢贴 14:52');
+  assert.ok(m6.has('ep6-16'), '锁屏看手机镜应唯一获得 14:52 气泡');
+  assert.deepEqual(m6.get('ep6-16').items, ['14:52']);
+
+  const ep13Script = '【第1场】\n【必见：16:00】\n';
+  const e1 = {
+    id: 'ep13-1', idx: 1, duration: 5, status: 'done',
+    visual: '江澈坐在驾驶座，双手捏着手机，回了个「OK」的表情。',
+    sub_shots: '0-5s：江澈看手机回表情。｜近景',
+    dialogue: '',
+  };
+  const e36 = {
+    id: 'ep13-36', idx: 36, duration: 10, status: 'done',
+    visual: '直接切。江澈按了下侧键锁屏，又按亮，看了眼锁屏上的时间。',
+    sub_shots: '8-10s：江澈按亮锁屏看了眼时间。｜中近景',
+    dialogue: '',
+  };
+  const m13 = PO.bubbleSpecsOfChapter([e1, e36], undefined, { script: ep13Script });
+  assert.ok(!m13.has('ep13-1'), '「表情」绝不能误撞时间气泡 16:00');
+  assert.deepEqual(m13.get('ep13-36').items, ['16:00']);
+});
