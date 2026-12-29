@@ -189,6 +189,68 @@ test('finalizeExport：scdet 返回 ghost_in_cleaned 时 note 与进度包含原
   assert.match(r.note, /已防护 3 处切镜防闪（替换 5 帧，净化 1 帧原片鬼影）/);
 });
 
+test('RIFE 切镜保护 v2：贴切点单帧潜空间缝合怪 latent_splice 净化且正常硬切零误伤', async () => {
+  const work = fs.mkdtempSync(path.join(tmp, 'scdet_splice_'));
+  const script = path.join(work, 'test_splice.py');
+  const modPath = F.scdetFixScriptPath().replace(/\\/g, '/');
+  fs.writeFileSync(script, `
+import os, sys, json, tempfile, shutil
+import numpy as np
+from PIL import Image
+sys.path.insert(0, os.path.dirname(${JSON.stringify(modPath)}))
+import rife_scdet_fix as S
+
+def save_arr(p, a):
+    Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), mode='RGB').save(p)
+
+# 1) 复现 EP14 #25 f136：两侧极其平稳，中间插入非线性潜空间缝合怪
+d1 = tempfile.mkdtemp()
+in1, out1 = os.path.join(d1, 'in'), os.path.join(d1, 'out')
+os.makedirs(in1); os.makedirs(out1)
+a = np.full((90, 160, 3), [30, 40, 50], dtype=np.float32)
+b = np.full((90, 160, 3), [220, 210, 200], dtype=np.float32)
+# 缝合怪：上 1/4 与色相剧变区（与 a 的 MAD≈15-25、与 b 的 MAD≈60+、非线性混合）
+splice = a.copy()
+splice[:20, :, :] = [250, 240, 20]
+for i in range(12):
+    if i < 5: arr = a
+    elif i == 5: arr = splice
+    else: arr = b
+    save_arr(os.path.join(in1, f'{i+1:08d}.png'), arr)
+for k in range(15):
+    if k < 6: arr = a
+    elif k == 6: arr = splice
+    else: arr = b
+    save_arr(os.path.join(out1, f'{k+1:08d}.png'), arr)
+r1 = S.fix_rife_cuts(in1, out1)
+assert any(x['kind'] == 'latent_splice' and x['frame'] == 6 for x in r1['ghost_in']), r1
+assert r1['ghost_in_cleaned'] == 1, r1
+for k in range(1, 16):
+    px = np.asarray(Image.open(os.path.join(out1, f'{k:08d}.png')).convert('RGB'), dtype=np.float32)
+    assert min(float(np.mean((px - a)**2)), float(np.mean((px - b)**2))) < 1.0, f'out {k} still splice'
+
+# 2) 正常干净硬切（无中间缝合帧）：ghost_in 必须为 0
+d2 = tempfile.mkdtemp()
+in2, out2 = os.path.join(d2, 'in'), os.path.join(d2, 'out')
+os.makedirs(in2); os.makedirs(out2)
+for i in range(12):
+    save_arr(os.path.join(in2, f'{i+1:08d}.png'), a if i < 6 else b)
+for k in range(15):
+    save_arr(os.path.join(out2, f'{k+1:08d}.png'), a if k < 7 else b)
+r2 = S.fix_rife_cuts(in2, out2)
+assert r2['ghost_in_cleaned'] == 0 and len(r2['ghost_in']) == 0, r2
+
+shutil.rmtree(d1, ignore_errors=True)
+shutil.rmtree(d2, ignore_errors=True)
+print(json.dumps({'ok': True}))
+`, 'utf8');
+  const { execFile } = await import('node:child_process');
+  const { stdout } = await new Promise((resolve, reject) => {
+    execFile('python', ['-X', 'utf8', script], { windowsHide: true }, (e, out, err) => (e ? reject(new Error(err || e.message)) : resolve({ stdout: out })));
+  });
+  assert.equal(JSON.parse(String(stdout).trim()).ok, true);
+});
+
 test('RIFE 切镜保护 Python 脚本端到端：16→20 红切蓝净替换后 0 混色帧', async () => {
   const work = fs.mkdtempSync(path.join(tmp, 'scdet_py_'));
   const inDir = path.join(work, 'in');

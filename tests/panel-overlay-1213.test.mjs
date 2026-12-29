@@ -280,3 +280,34 @@ test('bubbleSpecsOfChapter：时间气泡禁用裸「表」字误撞「表现/�
   assert.ok(!m13.has('ep13-1'), '「表情」绝不能误撞时间气泡 16:00');
   assert.deepEqual(m13.get('ep13-36').items, ['16:00']);
 });
+
+test('bubbleSpecsOfChapter：来电气泡冲突排除与紧随邻镜说话人加分（EP12 银行客服 #28 不抢、#35 程晓棠来电命中、EP22 #16 不退化）', () => {
+  const ep12Script = '【第1场】\n【必见：程晓棠 来电】\n';
+  const s28 = {
+    id: 'ep12-28', idx: 28, duration: 8, status: 'done',
+    visual: '手机又响，来电铃声，他一愣。他拇指一划接听，把手机贴到右耳边。听筒里传来银行客服的声音，江澈闭着嘴听。',
+    sub_shots: '0-8s：手机又响，听筒里传来银行客服的声音。｜近景',
+    dialogue: '银行客服：您好，这里是银行客服中心。\n银行客服：系统显示您的账户近期有连续大额入账。',
+  };
+  const s35 = {
+    id: 'ep12-35', idx: 35, duration: 5, status: 'done',
+    visual: '铃声响着，左出风口支架上他自己的手机亮着来电界面，震个不停，字不求读清，后期合成。',
+    sub_shots: '0-5s：支架上手机亮着来电界面，震个不停。｜近景',
+    dialogue: '',
+  };
+  const s36 = { id: 'ep12-36', idx: 36, duration: 3, status: 'done', visual: '直接切。江澈接听电话。', sub_shots: '', dialogue: '' };
+  const s37 = { id: 'ep12-37', idx: 37, duration: 4, status: 'done', visual: '程晓棠站在收银台旁夹着手机。', sub_shots: '', dialogue: '程晓棠：喂，江澈！在干嘛呢！' };
+  const m12 = PO.bubbleSpecsOfChapter([s28, s35, s36, s37], undefined, { script: ep12Script });
+  assert.ok(!m12.has('ep12-28'), '银行客服来电镜绝不能抢贴「程晓棠 来电」');
+  assert.ok(m12.has('ep12-35'), '紧随程晓棠开口说话前的亮屏来电镜应命中');
+  assert.deepEqual(m12.get('ep12-35').items, ['程晓棠 来电']);
+
+  // EP22 #16 匿名亮屏来电镜（无冲突说话人）保持不退化
+  const ep22Script = '【第1场】\n【必见：「江澈 来电」】\n';
+  const e15 = { id: 'ep22-15', idx: 15, duration: 4, status: 'done', visual: '她低头从小包里摸出手机，屏幕暗着。', sub_shots: '', dialogue: '' };
+  const e16 = { id: 'ep22-16', idx: 16, duration: 4, status: 'done', visual: '回忆：之前一个晚上，手机铃声响，许曼宁拿起手机，屏幕亮起来电。她看了一眼，不太耐烦地接起来。', sub_shots: '', dialogue: '' };
+  const e17 = { id: 'ep22-17', idx: 17, duration: 4, status: 'done', visual: '许曼宁的脸在画面里。', sub_shots: '', dialogue: '许曼宁（回忆，画外）：你能不能别总跟我说这些？' };
+  const m22 = PO.bubbleSpecsOfChapter([e15, e16, e17], undefined, { script: ep22Script });
+  assert.ok(!m22.has('ep22-15'));
+  assert.deepEqual(m22.get('ep22-16').items, ['江澈 来电']);
+});

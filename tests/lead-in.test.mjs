@@ -302,3 +302,32 @@ test('checkLeadInSeam：正常衔接通过，接缝跳变拦截，高运动不�
   assert.equal(skipRes.ok, true);
   assert.equal(skipRes.skipped, true);
 });
+
+test('零角色交集保护：自动衔接/autoLink/系统装段一律不承接 22 帧；人工显式强制、空镜、同角色照常放行', async () => {
+  const { leadInDecision } = await import('../lib/core/lead-in.js');
+  const { autoLink, linkContradictions } = await import('../lib/core/cut-type.js');
+  const prev = { chapter: '第5章', idx: 21, scene_name: '【第1场】', scene_ids: ['s1'], character_ids: ['tang'], segment_no: 1 };
+  const curZero = { chapter: '第5章', idx: 22, scene_name: '【第1场】', scene_ids: ['s1'], character_ids: ['mgr', 'zhao'], segment_no: 1 };
+  // 1) autoLink 即使在同一分镜/同一场次，双方均有角色且交集为 0 → none
+  const al = autoLink(curZero, prev);
+  assert.equal(al.state, 'none');
+  assert.match(al.reason, /无共同角色/);
+  // 2) auto:true 的 cut_in=head → leadInDecision 返回 on:false
+  const autoHead = JSON.stringify({ state: 'head', reason: '自动：同一场戏相邻镜', auto: true });
+  const dAuto = leadInDecision({ ...curZero, cut_in: autoHead }, prev);
+  assert.equal(dAuto.on, false);
+  assert.match(dAuto.reason, /无共同角色/);
+  // 3) 系统装段「同一分镜内连续（系统装段）」→ on:false
+  const packHead = JSON.stringify({ state: 'head', reason: '同一分镜内连续（系统装段）' });
+  assert.equal(leadInDecision({ ...curZero, cut_in: packHead }, prev).on, false);
+  // 4) 人工显式强制承接（非 auto 且非系统装段）→ 尊重人工边界放行；linkContradictions 给出提醒
+  const manualHead = JSON.stringify({ state: 'head', reason: '手动承接：刻意拉镜过渡' });
+  assert.equal(leadInDecision({ ...curZero, cut_in: manualHead }, prev).on, true);
+  assert.ok(linkContradictions(curZero, prev, { state: 'head', reason: '手动承接' }).some((x) => /没有共同角色/.test(x)));
+  // 5) 任一镜为空镜（无 character_ids）→ 不误伤，照常衔接
+  assert.equal(autoLink({ ...curZero, character_ids: [] }, prev).state, 'head');
+  assert.equal(leadInDecision({ ...curZero, character_ids: [], cut_in: autoHead }, prev).on, true);
+  // 6) 有共同角色（如双方含 tang）→ 不误伤，照常衔接
+  assert.equal(autoLink({ ...curZero, character_ids: ['tang', 'mgr'] }, prev).state, 'head');
+  assert.equal(leadInDecision({ ...curZero, character_ids: ['tang', 'mgr'], cut_in: autoHead }, prev).on, true);
+});

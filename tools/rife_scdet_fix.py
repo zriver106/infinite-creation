@@ -134,8 +134,14 @@ def detect_cuts(in_dir, in_files, size, mse_threshold=800.0, hist_threshold=0.35
     return cuts, details, mses
 
 
+def _mad_gray(a, b):
+    ga = 0.299 * a[:, :, 0] + 0.587 * a[:, :, 1] + 0.114 * a[:, :, 2]
+    gb = 0.299 * b[:, :, 0] + 0.587 * b[:, :, 1] + 0.114 * b[:, :, 2]
+    return float(np.mean(np.abs(ga - gb)))
+
+
 def detect_ghost_in(in_dir, in_files, mses, size, rgb_cache):
-    """检测原片孤立单帧烘焙鬼影（如 H3 原生 1 帧跨镜半透明过渡）。"""
+    """检测原片孤立单帧烘焙鬼影与贴近硬切的单帧潜空间缝合怪（如 EP6 #1 f125、EP14 #25 f136）。"""
     n = len(in_files)
     ghost_in = {}
     ghost_details = []
@@ -165,6 +171,7 @@ def detect_ghost_in(in_dir, in_files, mses, size, rgb_cache):
             continue
         d_blend, alpha = _blend_residual(cur_rgb, prev_rgb, next_rgb, alpha_lo=0.10, alpha_hi=0.90)
         ratio = d_blend / (d_min + 1e-6)
+        hit_kind = None
         if ratio < 0.25:
             # 排除连续快速摇镜（如 EP6 #12 local 141，相邻帧均高运动且 ratio 接近 0.25）
             lo = max(0, i - 6)
@@ -172,14 +179,26 @@ def detect_ghost_in(in_dir, in_files, mses, size, rgb_cache):
             neighbors = [mses[j] for j in range(lo, hi) if j not in (i - 1, i)]
             base = max(float(statistics.median(neighbors)) if neighbors else 0.0, 40.0)
             is_isolated_spike = (d0 >= base * 2.5 and d2 >= base * 2.5) or (ratio < 0.15 and span > 1500.0)
-            if not is_isolated_spike:
-                continue
+            if is_isolated_spike:
+                hit_kind = "linear_ghost"
+        # 贴近硬切的单帧潜空间缝合怪（EP14 #25 f136：两侧外邻帧极稳 <5，本帧非线性混合但突跳夹在硬切边）
+        if hit_kind is None and 2 <= i <= n - 3:
+            dp = _mad_gray(prev_rgb, cur_rgb)
+            dn = _mad_gray(cur_rgb, next_rgb)
+            if min(dp, dn) >= 12.0 and max(dp, dn) >= 35.0:
+                dp2 = _mad_gray(get_rgb(i - 2), prev_rgb)
+                dn2 = _mad_gray(next_rgb, get_rgb(i + 2))
+                ds = _mad_gray(prev_rgb, next_rgb)
+                if dp2 < 5.0 and dn2 < 5.0 and ds >= max(dp, dn) * 0.9:
+                    hit_kind = "latent_splice"
+        if hit_kind:
             target_idx = (i - 1) if d0 <= d2 else (i + 1)
             ghost_in[i] = target_idx
             ghost_details.append({
                 "i": i,
                 "frame": i + 1,
                 "target_frame": target_idx + 1,
+                "kind": hit_kind,
                 "span": round(span, 1),
                 "d0": round(d0, 1),
                 "d2": round(d2, 1),

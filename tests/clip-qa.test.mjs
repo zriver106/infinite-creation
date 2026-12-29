@@ -254,3 +254,56 @@ test('clip-qa：lead_in_frames > 0 接缝跳变记入 hazard 硬项并触发 rev
   assert.equal(rOk.verdict, 'pass');
   assert.equal(rOk.lead_in_seam.ok, true);
 });
+
+test('clip-qa：片头旧底板短闪切未裁切记入 hazard 硬项；已裁足量不报；hazard 含参考图/设定板漏入正片一票否决条款且视频提示词清理设定板词', async () => {
+  const { qaClip, qaPrompt, chapterHardFailures } = await import('../lib/agent/clip-qa.js');
+  const { stripSheetTermsForVideoPrompt, fallbackVideoPrompt } = await import('../lib/core/prompts.js');
+  const { projectDir } = await import('../lib/core/index.js');
+  // 1) hazard 验收提示含参考图/设定板/灰白棚拍/身高体重一票否决项
+  const hp = qaPrompt({ visual: '何启航走进大堂' });
+  assert.match(hp, /⑥参考图\/设定板漏入正片/);
+  assert.match(hp, /三视图\/四视图/);
+  assert.match(hp, /灰白纯色棚拍背景/);
+  assert.match(hp, /身高\/体重/);
+  // 2) fallbackVideoPrompt 与 stripSheetTermsForVideoPrompt 绝不往视频提示词注入「三视图/设定板/九宫格/道具板」
+  const dirty = '何启航：服装设定板（左 1/3 面部特写＋右 2/3 正、侧、背三视图，比例一致，白底或浅灰底）。橙色短袖T恤。';
+  const cleaned = stripSheetTermsForVideoPrompt(dirty);
+  assert.doesNotMatch(cleaned, /三视图|四视图|设定板|白底|浅灰底/);
+  assert.match(cleaned, /橙色短袖T恤/);
+  const fp = fallbackVideoPrompt({
+    references: [{ label: '何启航（人物三视图设定板，只作外观参考）' }],
+    characterDesc: dirty,
+    sceneDesc: '酒店大堂',
+    visual: '何启航走进大堂',
+  });
+  assert.doesNotMatch(fp, /三视图|四视图|设定板|九宫格|道具板/);
+  assert.match(fp, /橙色短袖T恤/);
+  // 3) 片头短闪切未裁切 → hazard fail；已裁足量 → pass
+  const pid = 'p-qa-headflash';
+  const dir = projectDir(pid);
+  fs.mkdirSync(path.join(dir, 'shots'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'shots', 'hf.mp4'), 'x');
+  const shot = { id: 's6', chapter: '第5章', idx: 6, scene_ids: [], costume_ids: [], visual: '江澈抬头。', duration: 6 };
+  const baseDeps = {
+    probe: async () => ({ duration: 6, fps: 24 }),
+    extract: async (src, f) => { fs.writeFileSync(f, Buffer.from([0xff, 0xd8, 0xff, 0xd9])); },
+    getAsset: () => null,
+    listShots: () => [],
+    selectedForShot: () => null,
+    noCache: true,
+    detectHeadFlash: async () => ({ found: true, skipped: false, frames: 6, jumpMad: 56.2, hasSpeech: false, reason: '片头残留 6 帧死静态旧底板闪切' }),
+    chat: async () => ({ content: JSON.stringify({ items: [{ key: 'blocking', ok: true }, { key: 'landmarks', ok: true }, { key: 'crowd', ok: true }, { key: 'duplicates', ok: true }, { key: 'skin', ok: true }, { key: 'hazard', ok: true }, { key: 'panel', ok: true }], verdict: 'pass' }) }),
+  };
+  const rFail = await qaClip({ projectId: pid, cfg: {} }, shot, 'shots/hf.mp4', 'cUntrimmed', [], {
+    ...baseDeps,
+    getVideo: () => ({ lead_in_frames: 0, trim_head_frames: 0 }),
+  });
+  assert.equal(rFail.verdict, 'fail');
+  assert.ok(chapterHardFailures(rFail).some((x) => x.key === 'hazard'));
+  assert.equal(rFail.head_flash.frames, 6);
+  const rPass = await qaClip({ projectId: pid, cfg: {} }, shot, 'shots/hf.mp4', 'cTrimmed', [], {
+    ...baseDeps,
+    getVideo: () => ({ lead_in_frames: 0, trim_head_frames: 6 }),
+  });
+  assert.equal(rPass.verdict, 'pass');
+});
