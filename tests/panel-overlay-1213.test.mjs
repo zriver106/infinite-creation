@@ -311,3 +311,33 @@ test('bubbleSpecsOfChapter：来电气泡冲突排除与紧随邻镜说话人加
   assert.ok(!m22.has('ep22-15'));
   assert.deepEqual(m22.get('ep22-16').items, ['江澈 来电']);
 });
+
+test('panelSpecOf：断开多光幕窗口仅部分自带【…】时，禁止把后面窗口文字倒灌到前面无字窗口（EP24 #27）', () => {
+  const shot = sh({
+    id: 'ep24-27',
+    idx: 27,
+    duration: 8,
+    visual: '他手指在桌面一敲，半透明光幕在桌子上方浮出来。快切。三份外卖一闪消失。直接切。光幕朝着他，上面写着【当前累计交易次数：13】。',
+    sub_shots: [
+      '0-3s：他手指在桌面一敲，半透明光幕在桌子上方浮出来。｜中景',
+      '3-6s：快切。三份外卖一闪消失，桌上落下三块金砖。｜特写',
+      '6-8s：直接切。江澈抬头盯住光幕，光幕朝着他，上面写着【当前累计交易次数：13】。｜近景',
+    ].join('\n'),
+  });
+  const spec = PO.panelSpecOf(shot, 8);
+  assert.ok(spec);
+  assert.deepEqual(spec.windows, [{ start: 6, end: 8 }], '仅保留自带【…】的 6-8s 窗口，禁止倒灌到 0-3s');
+  assert.deepEqual(spec.lines, ['当前累计交易次数：13']);
+
+  // 对照：两个断开窗口都无【…】（靠系统台词驱动）时仍保留两段
+  const sysShot = sh({
+    id: 'ep-sys-2win',
+    idx: 28,
+    duration: 8,
+    visual: '光幕闪烁',
+    sub_shots: '0-3s：身旁光幕亮起。｜中景\n3-6s：他低头看桌子。｜近景\n6-8s：他再看向光幕。｜近景',
+    dialogue: '系统：检测到可交易物品',
+  });
+  const sysSpec = PO.panelSpecOf(sysShot, 8);
+  assert.deepEqual(sysSpec.windows, [{ start: 0, end: 3 }, { start: 6, end: 8 }]);
+});
