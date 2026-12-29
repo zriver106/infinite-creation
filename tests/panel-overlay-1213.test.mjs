@@ -341,3 +341,46 @@ test('panelSpecOf：断开多光幕窗口仅部分自带【…】时，禁止把
   const sysSpec = PO.panelSpecOf(sysShot, 8);
   assert.deepEqual(sysSpec.windows, [{ start: 0, end: 3 }, { start: 6, end: 8 }]);
 });
+
+test('panelSpecsOfChapter：跨镜同内容光幕去重（EP04 #10/#11）与无缝接续去淡入淡出闪烁', () => {
+  const OPEN_L = 'He looks up; the upper part of the frame at screen-left stays open background.';
+  const script = '【必见：【交易冷却时间：22小时18分钟】】\n';
+  // 1) EP04 #10 末尾无系统口播提前挂光幕，紧接 #11 0s 系统口播同一块 → 移除 #10 重复窗口，仅保留 #11
+  const s10 = sh({
+    id: 'ep4-10', idx: 10, duration: 9, video_prompt: OPEN_L,
+    visual: '直接切。江澈眼前光幕一闪【交易冷却时间：22小时18分钟】',
+    sub_shots: '0-3s：民警甲说话。｜中近景\n3-6s：韩子骁和解。｜近景\n6-9s：江澈眼前光幕一闪【交易冷却时间：22小时18分钟】。｜近景',
+    dialogue: '民警甲：你们两个当事人怎么说？\n韩子骁：我愿意和解！',
+  });
+  const s11 = sh({
+    id: 'ep4-11', idx: 11, duration: 3, video_prompt: OPEN_L,
+    visual: '直接切。江澈侧头看向身侧光幕，倒计时在跳。',
+    sub_shots: '0-3s：江澈侧头看光幕。｜中近景',
+    dialogue: '系统：交易冷却时间，二十二小时十八分钟。',
+  });
+  const m4 = PO.panelSpecsOfChapter([s10, s11], (s) => s.duration, { script });
+  assert.ok(!m4.has('ep4-10'), '#10 末尾无口播重复光幕应移除，避免提前遮脸和 0.2s 后重复弹出');
+  assert.ok(m4.has('ep4-11'), '#11 系统口播专镜应保留');
+  assert.deepEqual(m4.get('ep4-11').lines, ['交易冷却时间：22小时18分钟']);
+  assert.equal(m4.get('ep4-11').cutInStart, undefined, '首镜已移除时 #11 仍正常淡入');
+
+  // 2) 相邻镜同侧无缝延续同一块光幕（非双口播）→ 接缝处标记 cutOutEnd/cutInStart，panelFilter 跳过淡出/淡入
+  const c1 = sh({ id: 'c1', idx: 1, duration: 3, video_prompt: OPEN_L, visual: '光幕【交易冷却时间：22小时18分钟】', sub_shots: '0-3s：光幕【交易冷却时间：22小时18分钟】｜近景', dialogue: '系统：交易冷却时间，二十二小时十八分钟。' });
+  const c2 = sh({ id: 'c2', idx: 2, duration: 4, video_prompt: OPEN_L, visual: '光幕【交易冷却时间：22小时18分钟】', sub_shots: '0-4s：光幕【交易冷却时间：22小时18分钟】｜近景', dialogue: '江澈：明天再来。' });
+  const mc = PO.panelSpecsOfChapter([c1, c2], (s) => s.duration, { script });
+  assert.equal(mc.get('c1').cutOutEnd, true);
+  assert.equal(mc.get('c2').cutInStart, true);
+  assert.ok(!/fade=out/.test(PO.panelFilter(mc.get('c1'), 1280, 720, 1)));
+  assert.ok(!/fade=in/.test(PO.panelFilter(mc.get('c2'), 1280, 720, 1)));
+
+  // 3) 中间隔着 ui_insert 或 gap > 0.5s → 不去重、不去淡入淡出
+  const g1 = sh({ id: 'g1', idx: 1, duration: 10, video_prompt: OPEN_L, visual: '光幕【交易冷却时间：22小时18分钟】', sub_shots: '0-4s：光幕【交易冷却时间：22小时18分钟】｜近景\n4-10s：转身走。｜中景' });
+  const g2 = sh({ id: 'g2', idx: 2, duration: 3, video_prompt: OPEN_L, visual: '光幕', sub_shots: '0-3s：光幕｜近景', dialogue: '系统：交易冷却时间，二十二小时十八分钟。' });
+  const mg = PO.panelSpecsOfChapter([g1, g2], (s) => s.duration, { script });
+  assert.ok(mg.has('g1') && mg.has('g2'));
+  const ins = { id: 'ins', idx: 2, mode: 'ui_insert', status: 'done', visual: '插入：【其他】' };
+  const s10b = { ...s10, id: 'u1', idx: 1 };
+  const s11b = { ...s11, id: 'u3', idx: 3 };
+  const mu = PO.panelSpecsOfChapter([s10b, ins, s11b], (s) => s.duration, { script });
+  assert.ok(mu.has('u1') && mu.has('u3'), '中间有未作废插入镜时不应误删前一镜光幕');
+});

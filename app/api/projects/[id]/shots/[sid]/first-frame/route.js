@@ -37,7 +37,7 @@ export async function POST(req, { params }) {
         extra = { chained: { prev_shot_id: r.prev_shot_id, prev_idx: r.prev_idx, video_id: r.video_id, reused: r.reused } };
       } else if (action === 'set') {
         if (!body.path) return NextResponse.json({ error: '缺少 path' }, { status: 400 });
-        setUploadedFrame(id, sid, which, String(body.path));
+        setUploadedFrame(id, sid, which, String(body.path), { allowConsecutive: body.allow_consecutive === true });
       } else if (action === 'clear') {
         clearFrame(id, sid, which);
       } else if (action === 'lead_in') {

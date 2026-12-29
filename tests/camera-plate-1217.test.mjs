@@ -86,3 +86,63 @@ test('复制项目可以只带指定镜：内容和绑定带过去（资产换�
   assert.equal(ss[0].video_path, ''); assert.equal(ss[0].video_prompt, ''); assert.equal(ss[0].visual, '直接切。乙走开。');
   assert.equal(core.Assets.get(ss[0].character_ids[0]).project_id, r.project_id);
 });
+
+test('applyPlate：默认禁止相邻镜（同批次连续 4 镜 & 跨次相邻）重复挂同一静态底图；allowConsecutive 可显式覆盖', async () => {
+  const { p, ch, plate } = await setup();
+  CP.approvePlate(p.id, plate.id, plate.source.rel, '审图人');
+  const mk = (idx, o = {}) => core.Shots.create(p.id, { chapter: ch, idx: 10 + idx, scene_name: '公交', duration: 3, status: 'pending', camera: CAM, visual: '直接切。甲看手机。', sub_shots: '0-3s：甲看手机。｜' + CAM, ...o });
+  const a = mk(1); const b = mk(2); const c = mk(3); const d = mk(4); const e = mk(5); const f = mk(6);
+
+  // 同批次连续 4 镜 [a,b,c,d]：仅首镜 a 挂上，b/c/d 全部拦下（不出现 a、c 隔镜偷挂）
+  const r1 = CP.applyPlate(p.id, plate.id, [d.id, b.id, c.id, a.id]);
+  assert.deepEqual(r1.applied.map((x) => x.shot_id), [a.id]);
+  assert.equal(r1.skipped.length, 3);
+  assert.ok(r1.skipped.every((x) => /相邻镜/.test(x.why)));
+  assert.equal(core.Shots.get(a.id).first_frame_path, plate.source.rel);
+  assert.equal(core.Shots.get(b.id).first_frame_path, '');
+  assert.equal(core.Shots.get(c.id).first_frame_path, '');
+
+  // 隔开 e 后的非相邻镜 f 允许挂；随后再单挂与 f 相邻的 e 仍被拦
+  const r2 = CP.applyPlate(p.id, plate.id, [f.id]);
+  assert.deepEqual(r2.applied.map((x) => x.shot_id), [f.id]);
+  const r3 = CP.applyPlate(p.id, plate.id, [e.id]);
+  assert.equal(r3.applied.length, 0);
+  assert.match(r3.skipped[0].why, /第16镜/);
+
+  // 显式 allowConsecutive: true 放行
+  const r4 = CP.applyPlate(p.id, plate.id, [b.id], { allowConsecutive: true });
+  assert.deepEqual(r4.applied.map((x) => x.shot_id), [b.id]);
+});
+
+test('sharedFirstFrameRuns：精准检出连续共用非空静态首帧且未裁头帧的区段，排除已全裁/作废/插入/非相邻', () => {
+  const mk = (id, idx, ffp, o = {}) => ({ id, chapter: '第4章', idx, status: 'done', mode: 'reference', first_frame_source: ffp ? 'upload' : '', first_frame_path: ffp, ...o });
+  const plateA = 'frames/plates/plate-15ecb2c1/source.png';
+  const plateB = 'frames/plates/plate-744bbab7/source.png';
+  const shots = [
+    mk('s26', 26, plateA),
+    mk('s27', 27, plateA),
+    mk('s28', 28, plateA),
+    mk('s29', 29, plateA),
+    mk('s30', 30, '', { mode: 'ui_insert' }),
+    mk('s31', 31, plateA), // 与 s29 被 ui_insert 隔开
+    mk('s32', 32, plateB),
+    mk('s33', 33, plateB),
+    mk('s34', 34, plateB, { status: 'obsolete' }),
+    mk('s35', 35, plateB),
+  ];
+  const trims = { s26: 0, s27: 0, s28: 0, s29: 30, s32: 0, s33: 26, s35: 22 };
+  const runs = CP.sharedFirstFrameRuns(shots, { trimOf: (s) => trims[s.id] || 0 });
+  assert.equal(runs.length, 1);
+  assert.deepEqual(runs[0].idxs, [26, 27, 28, 29]);
+  assert.deepEqual(runs[0].untrimmed_repeat_idxs, [27, 28]);
+  const msg = CP.sharedFirstFrameWarnText(runs);
+  assert.match(msg, /第4章 #26\/#27\/#28\/#29/);
+  assert.match(msg, /plate-15ecb2c1/);
+  assert.match(msg, /未裁头帧：#27、#28/);
+
+  // includeTrimmed: true 可看到已全裁的 plateB 区段（32/33/35，跳过作废 34）
+  const allRuns = CP.sharedFirstFrameRuns(shots, { trimOf: (s) => trims[s.id] || 0, includeTrimmed: true });
+  assert.equal(allRuns.length, 2);
+  assert.deepEqual(allRuns[1].idxs, [32, 33, 35]);
+  assert.deepEqual(allRuns[1].untrimmed_repeat_idxs, []);
+});

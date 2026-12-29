@@ -52,7 +52,7 @@ test('camera-plate：动态 plateLockLine 允许背景微动、有人走入不�
   const sStatic = core.Shots.create(p.id, { chapter: ch, idx: 1, duration: 4, camera: '中近景，固定', visual: '甲坐在工位上看屏幕。', sub_shots: '0-4s：甲坐在工位上看屏幕。｜中近景，固定' });
   const sEnter = core.Shots.create(p.id, { chapter: ch, idx: 2, duration: 5, camera: '中近景，固定', visual: '乙从后排过道走进来，来到甲桌前。', sub_shots: '0-5s：乙从后排过道走进来。｜中近景，固定' });
   const sMove = core.Shots.create(p.id, { chapter: ch, idx: 3, duration: 4, camera: '中景，缓推到近景', visual: '直接切。甲抬头。', sub_shots: '0-4s：直接切。甲抬头。｜中景，缓推到近景' });
-  CP.applyPlate(p.id, plate.id, [sStatic.id, sEnter.id, sMove.id]);
+  CP.applyPlate(p.id, plate.id, [sStatic.id, sEnter.id, sMove.id], { allowConsecutive: true });
   // 恢复 sMove 的 MOVE 机位测试动态锁句
   core.Shots.update(sMove.id, { camera: 'MOVE，中景缓推到近景' });
 

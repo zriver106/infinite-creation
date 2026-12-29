@@ -209,6 +209,22 @@ test('手动上传首帧/尾帧 + 清空（文件保留）；非图片/越界路
   assert.ok(fs.existsSync(path.join(core.projectDir(p.id), rel)), '清空槽位不应删除图片文件');
 });
 
+test('setUploadedFrame：默认禁止相邻镜重复绑定同一张静态首帧；allowConsecutive 与尾帧不受阻', () => {
+  const { p, chapter } = mkProject();
+  const s1 = core.Shots.create(p.id, { chapter, idx: 1, visual: 'v1' });
+  const s2 = core.Shots.create(p.id, { chapter, idx: 2, visual: 'v2' });
+  const s3 = core.Shots.create(p.id, { chapter, idx: 3, visual: 'v3' });
+  const s4 = core.Shots.create(p.id, { chapter, idx: 4, visual: 'v4' });
+  const rel = put(p.id, 'media/same.png', 'PNG');
+  ff.setUploadedFrame(p.id, s1.id, 'first', rel);
+  assert.throws(() => ff.setUploadedFrame(p.id, s2.id, 'first', rel), /相邻镜（第1镜）已使用同一张静态首帧/);
+  ff.setUploadedFrame(p.id, s3.id, 'first', rel); // 非相邻允许
+  assert.throws(() => ff.setUploadedFrame(p.id, s4.id, 'first', rel), /相邻镜（第3镜）/);
+  ff.setUploadedFrame(p.id, s2.id, 'last', rel); // 尾帧不拦截
+  ff.setUploadedFrame(p.id, s2.id, 'first', rel, { allowConsecutive: true });
+  assert.equal(core.Shots.get(s2.id).first_frame_path, rel);
+});
+
 test('image 模式忽略卡片槽位；first_last 历史模式不经过槽位', async () => {
   const { p, chapter } = mkProject();
   const s = core.Shots.create(p.id, { chapter, visual: 'v' });

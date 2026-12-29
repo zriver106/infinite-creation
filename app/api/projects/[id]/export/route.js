@@ -11,6 +11,7 @@ import { assemblyInputsFor, carryLeadInVoice } from '@/lib/core/lead-in.js';
 import { devoiceSilentShots } from '@/lib/core/silent-voice.js';
 import { runInlineJob } from '@/lib/agent/index.js';
 import { finalizeExport } from '@/lib/core/fps-finalize.js';
+import { sharedFirstFrameRuns, sharedFirstFrameWarnText } from '@/lib/core/camera-plate.js';
 import { startExportInterp, exportNeedsInterp } from '@/lib/agent/export-interp.js';
 import path from 'node:path';
 import { staleLeadInsOf, staleLeadInText } from '@/lib/agent/lead-in-ctx.js';
@@ -104,6 +105,13 @@ export async function POST(req, { params }) {
     // 11-28：承接过期的镜只提醒、不拦（要不要重出由出片的人定），导出过程和返回里都写明
     let leadStale = [];
     try { leadStale = staleLeadInsOf(id, done); } catch { /* 提醒失败不影响导出 */ }
+    let sharedPlateRuns = [];
+    let sharedPlateWarn = '';
+    try {
+      sharedPlateRuns = sharedFirstFrameRuns(done, { trimOf: (s) => ShotVideos.leadInInfoOfShot(s).trim });
+      sharedPlateWarn = sharedFirstFrameWarnText(sharedPlateRuns);
+      if (sharedPlateWarn) broadcast({ projectId: id, type: 'export', phase: '首帧底图重复提醒', detail: sharedPlateWarn });
+    } catch { /* 提醒失败不影响导出 */ }
     // 记成一条任务，使其出现在任务列表（识别 + ffmpeg 拼接都可能耗时数分钟）
     logSubmitRequest(req, { route: 'POST /api/projects/:id/export', projectId: id, chapter });
     let delivery = null;
@@ -138,6 +146,7 @@ export async function POST(req, { params }) {
           }
         }
         if (leadStale.length) emit({ phase: '承接过期', detail: staleLeadInText(leadStale) });
+        if (sharedPlateWarn) emit({ phase: '首帧底图重复提醒', detail: sharedPlateWarn });
         if (gateRes.pendingChapters.length) emit({ phase: '待补镜', detail: pendingChaptersText(gateRes.pendingChapters) });
         if (gateRes.warnings.length) emit({ phase: '台词门提醒', detail: assembleGateWarnText(gateRes.warnings) });
         { const nu = newerUnselected(done); if (nu.length) emit({ phase: '选用提醒', detail: newerUnselectedText(nu) }); }
@@ -186,10 +195,10 @@ export async function POST(req, { params }) {
       f.catch((e) => broadcast({ projectId: id, type: 'export', phase: '失败', detail: String((e && e.message) || e) }));
       const job = await Promise.race([jobCreated, f.then(() => null, () => null)]);
       if (!job) return NextResponse.json({ error: '导出任务没登记上' }, { status: 500 });
-      return NextResponse.json({ queued: true, job_id: job.id, export_path: outRel, ...(storyboardStaleWarn ? { storyboard_stale: storyboardStaleWarn } : {}), ...(unverifiedWarn ? { unverified_shots: unverifiedWarn } : {}), ...(leadInStaleWarn ? { lead_in_stale: leadInStaleWarn } : {}) });
+      return NextResponse.json({ queued: true, job_id: job.id, export_path: outRel, ...(storyboardStaleWarn ? { storyboard_stale: storyboardStaleWarn } : {}), ...(unverifiedWarn ? { unverified_shots: unverifiedWarn } : {}), ...(leadInStaleWarn ? { lead_in_stale: leadInStaleWarn } : {}), ...(sharedPlateWarn ? { shared_first_frame_warn: sharedPlateWarn, shared_first_frame_runs: sharedPlateRuns } : {}) });
     }
     const { interpQueued, pruned } = await finish();
-    return NextResponse.json({ ...(storyboardStaleWarn ? { storyboard_stale: storyboardStaleWarn } : {}), ...(unverifiedWarn ? { unverified_shots: unverifiedWarn } : {}), ...(leadInStaleWarn ? { lead_in_stale: leadInStaleWarn } : {}), interp: interpQueued ? 'queued' : 'off', ...(pruned ? { pruned_exports: pruned.deleted, kept_old_exports: pruned.skipped } : {}), export_path: outRel, url: '/files/projects/' + id + '/' + outRel, shots: done.length, chapter, music: !!music, subtitled: !!subtitles, nosub_path: subtitles ? nosubRel : '', srt_path: subtitles ? srtRel : '', delivery, ...(leadStale.length ? { lead_in_stale: leadStale.map((x) => ({ chapter: x.chapter, idx: x.idx, shot_id: x.shot_id })) } : {}), ...(gateRes.warnings.length ? { dialogue_gate_warnings: gateRes.warnings.map((w) => ({ chapter: w.chapter, idx: w.idx, shot_id: w.shot_id })) } : {}), ...(gateRes.pendingChapters.length ? { pending_chapters: gateRes.pendingChapters.map((p) => ({ chapter: p.chapter, count: p.count, idx: p.shots.map((b) => b.idx) })) } : {}), ...(gateReportRel ? { dialogue_gate_report: gateReportRel } : {}) });
+    return NextResponse.json({ ...(storyboardStaleWarn ? { storyboard_stale: storyboardStaleWarn } : {}), ...(unverifiedWarn ? { unverified_shots: unverifiedWarn } : {}), ...(leadInStaleWarn ? { lead_in_stale: leadInStaleWarn } : {}), ...(sharedPlateWarn ? { shared_first_frame_warn: sharedPlateWarn, shared_first_frame_runs: sharedPlateRuns } : {}), interp: interpQueued ? 'queued' : 'off', ...(pruned ? { pruned_exports: pruned.deleted, kept_old_exports: pruned.skipped } : {}), export_path: outRel, url: '/files/projects/' + id + '/' + outRel, shots: done.length, chapter, music: !!music, subtitled: !!subtitles, nosub_path: subtitles ? nosubRel : '', srt_path: subtitles ? srtRel : '', delivery, ...(leadStale.length ? { lead_in_stale: leadStale.map((x) => ({ chapter: x.chapter, idx: x.idx, shot_id: x.shot_id })) } : {}), ...(gateRes.warnings.length ? { dialogue_gate_warnings: gateRes.warnings.map((w) => ({ chapter: w.chapter, idx: w.idx, shot_id: w.shot_id })) } : {}), ...(gateRes.pendingChapters.length ? { pending_chapters: gateRes.pendingChapters.map((p) => ({ chapter: p.chapter, count: p.count, idx: p.shots.map((b) => b.idx) })) } : {}), ...(gateReportRel ? { dialogue_gate_report: gateReportRel } : {}) });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 500 });
   }

@@ -44,7 +44,7 @@ export async function POST(req, { params }) {
       if (b.action === 'apply') {
         const busy = (b.shot_ids || []).map((x) => Shots.get(x)).find((s) => s && activeJobOfChapter(id, s.chapter));
         if (busy && !b.dry) return NextResponse.json({ error: busy.chapter + '正在运行任务，等结束再挂' }, { status: 409 });
-        return NextResponse.json(tx(() => applyPlate(id, String(b.id || ''), b.shot_ids, { dry: b.dry === true })));
+        return NextResponse.json(tx(() => applyPlate(id, String(b.id || ''), b.shot_ids, { dry: b.dry === true, allowConsecutive: b.allow_consecutive === true })));
       }
       if (b.action === 'merge_shots') {
         const a = Shots.get((b.shot_ids || [])[0]); if (a && activeJobOfChapter(id, a.chapter)) return NextResponse.json({ error: '本章正在运行任务，等结束再合' }, { status: 409 });

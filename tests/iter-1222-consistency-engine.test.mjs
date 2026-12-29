@@ -77,24 +77,30 @@ test('Batch 4 #1b: sceneApprovedPlatesForShot 与 plateCoverageOfChapter 精准�
     chapter: '第1章', idx: 5, scene_name: '【第4场｜夜晚｜出租屋】',
     camera: '中景，固定', visual: '无关场景', scene_ids: ['sc-home'],
   });
+  const s6 = Shots.create(p.id, {
+    chapter: '第1章', idx: 6, scene_name: '【第5场｜白天｜江澈公司办公室·工位区】',
+    camera: '中近景，江澈工位前方，朝南对着江澈，小幅缓推', visual: '切回工位', scene_ids: ['sc-off'],
+  });
 
   savePlate(p.id, {
     id: 'plate-off1', name: 'EP1_甲机位_工位区', camera: '中近景，江澈工位前方，朝南对着江澈，固定',
     background: '后排固定同事若干', source: { rel: plateRel }, approved: plateRel, shots: [s1.id], at: Date.now(),
   });
 
-  // 已挂底图的 s1 默认返回空；未挂底图的 s2 返回同场景底图；不同场景 s5 返回空
+  // 已挂底图的 s1 默认返回空；未挂底图的 s2/s6 返回同场景底图；不同场景 s5 返回空
   assert.equal(sceneApprovedPlatesForShot(p.id, Shots.get(s1.id)).length, 0);
   assert.equal(sceneApprovedPlatesForShot(p.id, Shots.get(s2.id)).length, 1);
   assert.equal(sceneApprovedPlatesForShot(p.id, Shots.get(s5.id)).length, 0);
+  assert.equal(sceneApprovedPlatesForShot(p.id, Shots.get(s6.id)).length, 1);
 
   const cov = plateCoverageOfChapter(p.id, '第1章');
-  assert.equal(cov.total, 5);
+  assert.equal(cov.total, 6);
   assert.equal(cov.anchored, 1);
-  assert.equal(cov.unanchored.length, 3);
-  assert.equal(cov.unanchored.find((u) => u.idx === 2).reason, 'direct_plate');
+  assert.equal(cov.unanchored.length, 4);
+  assert.equal(cov.unanchored.find((u) => u.idx === 2).reason, 'neighbor_same_plate');
   assert.equal(cov.unanchored.find((u) => u.idx === 3).reason, 'split_then_plate');
   assert.equal(cov.unanchored.find((u) => u.idx === 4).reason, 'other_angle');
+  assert.equal(cov.unanchored.find((u) => u.idx === 6).reason, 'direct_plate');
 
   // 确认 route.js 接入了 action: 'coverage'
   const routeSrc = fs.readFileSync(path.resolve('app/api/projects/[id]/camera-plates/route.js'), 'utf8');
