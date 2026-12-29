@@ -1,18 +1,26 @@
 #!/usr/bin/env python3
 """
-RIFE 24->30fps 切镜防闪保护（纯确定性 CPU 检测 + 跨切镜输出帧净替换）。
+RIFE 24->30fps 切镜防闪保护 v2（纯确定性 CPU 检测 + 双公式映射 + 光流畸变兜底 + 原片单帧鬼影净化）。
 
-根因：rife-ncnn-vulkan 无切镜检测，按 t = k * (N - 1) / (M - 1) 跨硬切 (i, i+1)
-强行光流融帧，导致镜头硬切与镜内子镜硬切出现 1-2 帧融脸/鬼影闪屏。
+根因修复记录：
+- Bug A（切前最后 1 帧拉远/光流畸变跳闪）：rife-ncnn-vulkan 实际按 t = k * N / M 插值，
+  v1 仅用 t = k * (N - 1) / (M - 1) 在长视频中后段漂移 0.08~0.19 帧，跨过整数切点边界漏换；
+  且 v1 兜底只查线性混合（d_blend < 0.6 * d_min），漏掉 RIFE 光流几何扭曲（ratio = 0.90~1.17）。
+- Bug B（原片自带孤立单帧烘焙鬼影）：H3 24fps 原片偶发 1 帧跨镜半透明过渡帧，
+  若不标记净化会被原样保留/复制到 30fps 成片。
 
 做法：
-1. 将 in_dir/%08d.png 下采样到 width x height RGB，计算相邻帧像素 MSE 与 RGB/HSV 直方图 L1 差，
+1. 下采样 in_dir/%08d.png（默认 160x90 RGB/HSV），计算相邻帧像素 MSE 与 RGB/HSV 直方图 L1 差，
    结合局部滑动中位数自适应阈值检出硬切对 (i, i+1)（0-based）。
-2. 对输出 out_dir/%08d.png（M 帧，k = 0..M-1），按 t = k * (N - 1) / (M - 1)：
-   若 floor(t) 命中硬切且 1e-4 < frac < 1 - 1e-4，直接用干净输入帧覆盖输出帧
-   （frac < 0.5 复制 in[i]，frac >= 0.5 复制 in[i+1]）。
-3. 兜底鬼影校验：对每个硬切附近的输出帧（含 k-1, k, k+1 边界），若其到 in[i] 与 in[i+1]
-   均差极大而到两者线性混合明显更近，同样替换成更近的干净输入帧。
+2. 同步检测原片孤立单帧烘焙鬼影 ghost_in：mse(i-1, i+1) > 800 且 d0 > 200 且 d2 > 200
+   且线性混合残差 d_blend / min(d0, d2) < 0.25；将 ghost_in 两侧纳入切点保护，绝不当干净替换源。
+3. 第 1 步映射替换：同时计算 t_nm = k * N / M 与 t_nm1 = k * (N - 1) / (M - 1)，
+   无盲区（取消 1e-4 豁免），只要 [min(t_nm, t_nm1) - 1e-3, max(t_nm, t_nm1) + 1e-3]
+   跨过任一硬切 (cut_i, cut_i + 1) 或触及 ghost_in，即替换为最近的干净源帧。
+4. 第 2 步兜底校验：对每个切点 k_center ± 3 内的未替换输出帧，同时执行：
+   (a) 线性混合鬼影校验（d_blend < 0.60 * d_min 且 d_min > 150 且 d_min > 0.12 * cut_mse）；
+   (b) 光流畸变/突跳校验（到邻近干净输入帧的最小 MSE 均 > max(200, s_motion * 4) 且 d_min > 0.04 * cut_mse）。
+   命中则净替换为更近的干净源帧。
 """
 import argparse
 import json
@@ -60,10 +68,24 @@ def _hist_l1_dist(h0, h1):
     return float(np.abs(h0 - h1).sum() / (2.0 * 6.0))
 
 
+def _mse(a, b):
+    diff = a - b
+    return float(np.mean(diff * diff))
+
+
+def _blend_residual(target, a, b, alpha_lo=0.15, alpha_hi=0.85):
+    delta = b - a
+    denom = float(np.sum(delta * delta)) + 1e-6
+    alpha = float(np.sum((target - a) * delta) / denom)
+    alpha = max(alpha_lo, min(alpha_hi, alpha))
+    blend = a + alpha * delta
+    return _mse(target, blend), alpha
+
+
 def detect_cuts(in_dir, in_files, size, mse_threshold=800.0, hist_threshold=0.35, window=6):
     n = len(in_files)
     if n < 2:
-        return [], []
+        return [], [], []
 
     mses = []
     hists = []
@@ -73,11 +95,8 @@ def detect_cuts(in_dir, in_files, size, mse_threshold=800.0, hist_threshold=0.35
     for i in range(1, n):
         cur_rgb, cur_hsv = _load_small(os.path.join(in_dir, in_files[i]), size)
         cur_hist = _hist_vec(cur_rgb, cur_hsv)
-        diff = cur_rgb - prev_rgb
-        mse = float(np.mean(diff * diff))
-        hd = _hist_l1_dist(prev_hist, cur_hist)
-        mses.append(mse)
-        hists.append(hd)
+        mses.append(_mse(cur_rgb, prev_rgb))
+        hists.append(_hist_l1_dist(prev_hist, cur_hist))
         prev_rgb, prev_hist = cur_rgb, cur_hist
 
     cuts = []
@@ -112,7 +131,80 @@ def detect_cuts(in_dir, in_files, size, mse_threshold=800.0, hist_threshold=0.35
                 "local_med": round(local_med, 1),
             })
 
-    return cuts, details
+    return cuts, details, mses
+
+
+def detect_ghost_in(in_dir, in_files, mses, size, rgb_cache):
+    """检测原片孤立单帧烘焙鬼影（如 H3 原生 1 帧跨镜半透明过渡）。"""
+    n = len(in_files)
+    ghost_in = {}
+    ghost_details = []
+    if n < 3:
+        return ghost_in, ghost_details
+
+    def get_rgb(idx):
+        if idx not in rgb_cache:
+            rgb_cache[idx] = _load_small(os.path.join(in_dir, in_files[idx]), size)[0]
+        return rgb_cache[idx]
+
+    for i in range(1, n - 1):
+        if (i - 1) in ghost_in:
+            continue
+        if mses[i - 1] <= 200.0 or mses[i] <= 200.0:
+            continue
+        prev_rgb = get_rgb(i - 1)
+        cur_rgb = get_rgb(i)
+        next_rgb = get_rgb(i + 1)
+        span = _mse(prev_rgb, next_rgb)
+        if span <= 800.0:
+            continue
+        d0 = _mse(cur_rgb, prev_rgb)
+        d2 = _mse(cur_rgb, next_rgb)
+        d_min = min(d0, d2)
+        if d0 <= 200.0 or d2 <= 200.0:
+            continue
+        d_blend, alpha = _blend_residual(cur_rgb, prev_rgb, next_rgb, alpha_lo=0.10, alpha_hi=0.90)
+        ratio = d_blend / (d_min + 1e-6)
+        if ratio < 0.25:
+            # 排除连续快速摇镜（如 EP6 #12 local 141，相邻帧均高运动且 ratio 接近 0.25）
+            lo = max(0, i - 6)
+            hi = min(len(mses), i + 7)
+            neighbors = [mses[j] for j in range(lo, hi) if j not in (i - 1, i)]
+            base = max(float(statistics.median(neighbors)) if neighbors else 0.0, 40.0)
+            is_isolated_spike = (d0 >= base * 2.5 and d2 >= base * 2.5) or (ratio < 0.15 and span > 1500.0)
+            if not is_isolated_spike:
+                continue
+            target_idx = (i - 1) if d0 <= d2 else (i + 1)
+            ghost_in[i] = target_idx
+            ghost_details.append({
+                "i": i,
+                "frame": i + 1,
+                "target_frame": target_idx + 1,
+                "span": round(span, 1),
+                "d0": round(d0, 1),
+                "d2": round(d2, 1),
+                "d_blend": round(d_blend, 1),
+                "alpha": round(alpha, 3),
+                "ratio": round(ratio, 3),
+            })
+
+    return ghost_in, ghost_details
+
+
+def _clean_source(idx, n, ghost_in):
+    """确保替换源帧绝不是原片鬼影帧。"""
+    idx = max(0, min(n - 1, int(idx)))
+    if idx not in ghost_in:
+        return idx
+    tgt = ghost_in[idx]
+    if tgt not in ghost_in:
+        return max(0, min(n - 1, int(tgt)))
+    for step in range(1, n):
+        if idx - step >= 0 and (idx - step) not in ghost_in:
+            return idx - step
+        if idx + step < n and (idx + step) not in ghost_in:
+            return idx + step
+    return idx
 
 
 def fix_rife_cuts(
@@ -122,7 +214,7 @@ def fix_rife_cuts(
     height=90,
     mse_threshold=800.0,
     hist_threshold=0.35,
-    eps=1e-4,
+    eps=1e-3,
     dry_run=False,
 ):
     in_files = _list_pngs(in_dir)
@@ -136,79 +228,128 @@ def fix_rife_cuts(
             "out_frames": m,
             "cuts": [],
             "cuts_protected": 0,
+            "cuts_replaced": 0,
+            "ghost_in": [],
+            "ghost_in_cleaned": 0,
             "replaced": [],
             "ghost_replaced": [],
             "total_replaced": 0,
         }
 
     size = (width, height)
-    cuts, cut_details = detect_cuts(in_dir, in_files, size, mse_threshold=mse_threshold, hist_threshold=hist_threshold)
-    cut_set = set(cuts)
-    replaced = []
-    replaced_k = set()
-    protected_cuts = set()
-
-    # 第 1 步：按 RIFE 精确公式 t = k * (N - 1) / (M - 1) 替换跨切输出帧
-    for k in range(m):
-        t = k * (n - 1) / (m - 1)
-        i = int(math.floor(t))
-        if i >= n - 1:
-            i = n - 2
-        frac = t - i
-        if i in cut_set and eps < frac < 1.0 - eps:
-            src_idx = i if frac < 0.5 else i + 1
-            if not dry_run:
-                shutil.copyfile(os.path.join(in_dir, in_files[src_idx]), os.path.join(out_dir, out_files[k]))
-            replaced_k.add(k)
-            protected_cuts.add(i)
-            replaced.append({
-                "k": k,
-                "out_frame": k + 1,
-                "cut_i": i,
-                "frac": round(frac, 4),
-                "src_frame": src_idx + 1,
-            })
-
-    # 第 2 步：硬切附近鬼影兜底校验（防极少数浮点舍入或边界融帧漏网）
-    ghost_replaced = []
+    cuts, cut_details, mses = detect_cuts(in_dir, in_files, size, mse_threshold=mse_threshold, hist_threshold=hist_threshold)
     rgb_cache = {}
+    ghost_in, ghost_details = detect_ghost_in(in_dir, in_files, mses, size, rgb_cache)
+
+    # 把原片孤立鬼影帧两侧都纳入硬切保护集合，避免 RIFE 从鬼影帧插出更多污染帧
+    cut_set = set(cuts)
+    for g_idx in ghost_in:
+        if g_idx - 1 >= 0:
+            cut_set.add(g_idx - 1)
+        if g_idx <= n - 2:
+            cut_set.add(g_idx)
+    all_cuts = sorted(cut_set)
 
     def get_in_rgb(idx):
         if idx not in rgb_cache:
             rgb_cache[idx] = _load_small(os.path.join(in_dir, in_files[idx]), size)[0]
         return rgb_cache[idx]
 
-    for i in cuts:
-        k_center = int(round((i + 0.5) * (m - 1) / (n - 1)))
+    replaced = []
+    replaced_k = set()
+    protected_cuts = set()
+    cleaned_ghost_in = set()
+
+    # 第 1 步：双公式（t_nm = k * N / M 与 t_nm1 = k * (N - 1) / (M - 1)）无盲区净替换
+    for k in range(m):
+        t_nm = (k * n) / m
+        t_nm1 = (k * (n - 1)) / (m - 1)
+        t_lo = min(t_nm, t_nm1) - eps
+        t_hi = max(t_nm, t_nm1) + eps
+        i_lo = max(0, int(math.floor(t_lo)))
+        i_hi = min(n - 2, int(math.floor(t_hi)))
+
+        hit_cut = None
+        for ci in range(i_lo, i_hi + 1):
+            if ci in cut_set:
+                hit_cut = ci
+                break
+        if hit_cut is None:
+            continue
+
+        # 鬼影两侧优先直接映射到干净前/后帧，其余按 RIFE 主公式 t_nm 就近选干净端点
+        if hit_cut in ghost_in:
+            src_idx = _clean_source(hit_cut if t_nm < hit_cut + 0.5 else hit_cut + 1, n, ghost_in)
+            cleaned_ghost_in.add(hit_cut)
+        elif (hit_cut + 1) in ghost_in:
+            g_idx = hit_cut + 1
+            src_idx = _clean_source(hit_cut if t_nm < hit_cut + 0.5 else g_idx, n, ghost_in)
+            cleaned_ghost_in.add(g_idx)
+        else:
+            raw_src = hit_cut if t_nm < hit_cut + 0.5 else hit_cut + 1
+            src_idx = _clean_source(raw_src, n, ghost_in)
+
+        if not dry_run:
+            shutil.copyfile(os.path.join(in_dir, in_files[src_idx]), os.path.join(out_dir, out_files[k]))
+        replaced_k.add(k)
+        protected_cuts.add(hit_cut)
+        replaced.append({
+            "k": k,
+            "out_frame": k + 1,
+            "cut_i": hit_cut,
+            "t_nm": round(t_nm, 4),
+            "t_nm1": round(t_nm1, 4),
+            "src_frame": src_idx + 1,
+        })
+
+    # 第 2 步：硬切附近二次兜底（线性混合鬼影 + 光流扭曲/拉远跳闪）
+    ghost_replaced = []
+    for i in all_cuts:
+        k_center = int(round(((i + 0.5) * m) / n))
         cand_ks = sorted({
-            k for k in (k_center - 1, k_center, k_center + 1)
+            k for k in range(k_center - 3, k_center + 4)
             if 0 < k < m - 1 and k not in replaced_k
         })
         if not cand_ks:
             continue
-        in0 = get_in_rgb(i)
-        in1 = get_in_rgb(i + 1)
-        delta = in1 - in0
-        denom = float(np.sum(delta * delta)) + 1e-6
-        cut_mse = float(np.mean(delta * delta))
+
+        left_idx = _clean_source(i, n, ghost_in)
+        right_idx = _clean_source(i + 1, n, ghost_in)
+        in0 = get_in_rgb(left_idx)
+        in1 = get_in_rgb(right_idx)
+        cut_mse = _mse(in0, in1)
         if cut_mse < 450.0:
             continue
+
+        prev_idx = _clean_source(max(0, left_idx - 1), n, ghost_in)
+        next_idx = _clean_source(min(n - 1, right_idx + 1), n, ghost_in)
+        s_motion = max(_mse(in0, get_in_rgb(prev_idx)), _mse(in1, get_in_rgb(next_idx)), 40.0)
+        warp_floor = max(200.0, s_motion * 4.0)
+
         for k in cand_ks:
             out_rgb = _load_small(os.path.join(out_dir, out_files[k]), size)[0]
-            diff0 = out_rgb - in0
-            diff1 = out_rgb - in1
-            d0 = float(np.mean(diff0 * diff0))
-            d1 = float(np.mean(diff1 * diff1))
+            d0 = _mse(out_rgb, in0)
+            d1 = _mse(out_rgb, in1)
             d_min = min(d0, d1)
-            if d_min <= 150.0 or d_min <= 0.12 * cut_mse:
-                continue
-            alpha = float(np.sum(diff0 * delta) / denom)
-            alpha = max(0.15, min(0.85, alpha))
-            blend = in0 + alpha * delta
-            diff_b = out_rgb - blend
-            d_blend = float(np.mean(diff_b * diff_b))
-            if d_blend < d_min * 0.60:
-                src_idx = i if d0 <= d1 else i + 1
+            d_blend, alpha = _blend_residual(out_rgb, in0, in1, alpha_lo=0.15, alpha_hi=0.85)
+            is_linear_ghost = d_min > 150.0 and d_min > 0.12 * cut_mse and d_blend < d_min * 0.60
+
+            is_flow_warp = False
+            min_neigh = d_min
+            if not is_linear_ghost and d_min > 0.04 * cut_mse and d_min > warp_floor:
+                t_est = (k * n) / m
+                near_lo = max(0, int(math.floor(t_est)) - 1)
+                near_hi = min(n - 1, int(math.ceil(t_est)) + 1)
+                for j in range(near_lo, near_hi + 1):
+                    if j in ghost_in:
+                        continue
+                    dj = _mse(out_rgb, get_in_rgb(j))
+                    if dj < min_neigh:
+                        min_neigh = dj
+                is_flow_warp = min_neigh > warp_floor
+
+            if is_linear_ghost or is_flow_warp:
+                src_idx = left_idx if d0 <= d1 else right_idx
                 if not dry_run:
                     shutil.copyfile(os.path.join(in_dir, in_files[src_idx]), os.path.join(out_dir, out_files[k]))
                 replaced_k.add(k)
@@ -217,9 +358,11 @@ def fix_rife_cuts(
                     "k": k,
                     "out_frame": k + 1,
                     "cut_i": i,
+                    "kind": "linear_ghost" if is_linear_ghost else "flow_warp",
                     "d0": round(d0, 1),
                     "d1": round(d1, 1),
                     "d_blend": round(d_blend, 1),
+                    "min_neigh": round(min_neigh, 1),
                     "alpha": round(alpha, 3),
                     "src_frame": src_idx + 1,
                 })
@@ -229,8 +372,10 @@ def fix_rife_cuts(
         "in_frames": n,
         "out_frames": m,
         "cuts": cut_details,
-        "cuts_protected": len(cuts),
+        "cuts_protected": len(all_cuts),
         "cuts_replaced": len(protected_cuts),
+        "ghost_in": ghost_details,
+        "ghost_in_cleaned": len(cleaned_ghost_in),
         "replaced": replaced,
         "ghost_replaced": ghost_replaced,
         "total_replaced": len(replaced) + len(ghost_replaced),
@@ -238,7 +383,7 @@ def fix_rife_cuts(
 
 
 def main():
-    parser = argparse.ArgumentParser(description="RIFE cross-cut frame protection")
+    parser = argparse.ArgumentParser(description="RIFE cross-cut frame protection v2")
     parser.add_argument("--in-dir", required=True, help="Input 24fps PNG frames directory")
     parser.add_argument("--out-dir", required=True, help="Output 30fps RIFE PNG frames directory")
     parser.add_argument("--width", type=int, default=160)

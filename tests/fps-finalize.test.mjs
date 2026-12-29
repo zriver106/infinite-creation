@@ -56,7 +56,7 @@ test('裁边按标准档：736→720、1088→1080、496→480；标准档和差
   assert.equal((await F.probe(f)).height, 720);
 });
 
-test('RIFE 切镜保护：精确映射公式与跨切输出帧净替换规划', () => {
+test('RIFE 切镜保护：双公式映射覆盖 k*N/M 与 k*(N-1)/(M-1) 漂移边界及跨切替换', () => {
   const map = F.rifeOutputFrameMap(16, 20);
   assert.equal(map.length, 20);
   assert.equal(map[0].t, 0);
@@ -66,8 +66,127 @@ test('RIFE 切镜保护：精确映射公式与跨切输出帧净替换规划', 
   const plan = F.planRifeCutReplacements([7], 16, 20);
   assert.equal(plan.cutsProtected, 1);
   assert.deepEqual(plan.replacements.map((x) => [x.k, x.srcIdx]), [[9, 7], [10, 8]]);
-  // 非切点位置不替换
   assert.deepEqual(F.planRifeCutReplacements([2], 16, 20).cutsProtected, 1);
+
+  // 复现 EP6 Bug A 漂移边界（N=7702, M=9628）：
+  // k=3759 时 t_nm1=3006.9657 < 3007 < t_nm=3007.0438；
+  // k=6708 时 t_nm1=5365.9819 < 5366 < t_nm=5366.1213；
+  // k=4664 时 t_nm1=3730.9093 < 3731 < t_nm=3731.0062（frac 仅 0.0062）。
+  const ep6Plan = F.planRifeCutReplacements([3007, 3731, 5366], 7702, 9628);
+  const byK = new Map(ep6Plan.replacements.map((x) => [x.k, x.srcIdx]));
+  assert.equal(byK.get(3759), 3007, 'f3759 必须被映射到干净帧 3007');
+  assert.equal(byK.get(4664), 3731, 'f4664 (frac=0.0062) 必须被映射到干净帧 3731');
+  assert.equal(byK.get(6708), 5366, 'f6708 必须被映射到干净帧 5366');
+});
+
+test('RIFE 切镜保护 v2 Python：光流畸变兜底、正常高运动零误伤、原片孤立鬼影 ghost_in 净化', async () => {
+  const work = fs.mkdtempSync(path.join(tmp, 'scdet_v2_'));
+  const script = path.join(work, 'test_v2.py');
+  const modPath = F.scdetFixScriptPath().replace(/\\/g, '/');
+  fs.writeFileSync(script, `
+import os, sys, json, tempfile, shutil
+import numpy as np
+from PIL import Image
+sys.path.insert(0, os.path.dirname(${JSON.stringify(modPath)}))
+import rife_scdet_fix as S
+
+def save_arr(path, arr):
+    Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode='RGB').save(path)
+
+def make_stripe(shift, color_a, color_b, w=160, h=90):
+    arr = np.zeros((h, w, 3), dtype=np.float32)
+    xs = (np.arange(w) + shift) % 40
+    mask = xs < 20
+    arr[:, mask, :] = color_a
+    arr[:, ~mask, :] = color_b
+    return arr
+
+# 1) 验证原片孤立单帧鬼影 ghost_in 净化（绝不当干净替换源）
+d1 = tempfile.mkdtemp()
+in1, out1 = os.path.join(d1, 'in'), os.path.join(d1, 'out')
+os.makedirs(in1); os.makedirs(out1)
+img_a = np.full((90, 160, 3), [240, 20, 20], dtype=np.float32)
+img_b = np.full((90, 160, 3), [20, 20, 240], dtype=np.float32)
+img_ghost = 0.4 * img_a + 0.6 * img_b
+for i in range(16):
+    if i < 7: arr = img_a
+    elif i == 7: arr = img_ghost
+    else: arr = img_b
+    save_arr(os.path.join(in1, f'{i+1:08d}.png'), arr)
+for k in range(20):
+    if k < 9: arr = img_a
+    elif k in (9, 10): arr = img_ghost
+    else: arr = img_b
+    save_arr(os.path.join(out1, f'{k+1:08d}.png'), arr)
+r1 = S.fix_rife_cuts(in1, out1)
+assert r1['ghost_in_cleaned'] == 1, r1
+assert len(r1['ghost_in']) == 1 and r1['ghost_in'][0]['frame'] == 8, r1
+for k in range(1, 21):
+    px = np.asarray(Image.open(os.path.join(out1, f'{k:08d}.png')).convert('RGB'), dtype=np.float32).mean(axis=(0, 1))
+    assert (px[0] > 230 and px[2] < 30) or (px[2] > 230 and px[0] < 30), f'frame {k} still ghost: {px}'
+
+# 2) 验证非线性的光流畸变兜底（d_blend/d_min ≈ 0.95，线性校验抓不到但 flow_warp 能抓住）
+d2 = tempfile.mkdtemp()
+in2, out2 = os.path.join(d2, 'in'), os.path.join(d2, 'out')
+os.makedirs(in2); os.makedirs(out2)
+a2 = make_stripe(0, [200, 180, 160], [40, 50, 60])
+b2 = np.full((90, 160, 3), [20, 160, 220], dtype=np.float32)
+# 制造仅改动 1/4 区域的强几何畸变（与 a2 的 MSE ~ 1500，与 b2 的 MSE ~ 10000，d_blend 接近 d_min）
+warp2 = a2.copy()
+warp2[:30, :, :] = [10, 240, 10]
+for i in range(16):
+    save_arr(os.path.join(in2, f'{i+1:08d}.png'), a2 if i < 8 else b2)
+for k in range(20):
+    if k == 8:
+        arr = warp2
+    else:
+        arr = a2 if k < 9 else b2
+    save_arr(os.path.join(out2, f'{k+1:08d}.png'), arr)
+r2 = S.fix_rife_cuts(in2, out2)
+assert any(x['k'] == 8 and x['kind'] == 'flow_warp' for x in r2['ghost_replaced']), r2
+fixed8 = np.asarray(Image.open(os.path.join(out2, '00000009.png')).convert('RGB'), dtype=np.float32)
+assert float(np.mean((fixed8 - a2) ** 2)) < 1.0, 'warped frame 8 should be replaced with clean a2'
+
+# 3) 验证正常连续高运动零误杀
+d3 = tempfile.mkdtemp()
+in3, out3 = os.path.join(d3, 'in'), os.path.join(d3, 'out')
+os.makedirs(in3); os.makedirs(out3)
+for i in range(16):
+    save_arr(os.path.join(in3, f'{i+1:08d}.png'), make_stripe(i * 4, [200, 190, 180], [60, 70, 80]))
+for k in range(20):
+    save_arr(os.path.join(out3, f'{k+1:08d}.png'), make_stripe(int(round(k * 4 * 16 / 20)), [200, 190, 180], [60, 70, 80]))
+r3 = S.fix_rife_cuts(in3, out3)
+assert r3['cuts_protected'] == 0 and r3['ghost_in_cleaned'] == 0 and r3['total_replaced'] == 0, r3
+
+shutil.rmtree(d1, ignore_errors=True)
+shutil.rmtree(d2, ignore_errors=True)
+shutil.rmtree(d3, ignore_errors=True)
+print(json.dumps({'ok': True, 'r1': r1['ghost_in_cleaned'], 'r2': len(r2['ghost_replaced']), 'r3': r3['total_replaced']}))
+`, 'utf8');
+  const { execFile } = await import('node:child_process');
+  const { stdout } = await new Promise((resolve, reject) => {
+    execFile('python', ['-X', 'utf8', script], { windowsHide: true }, (e, out, err) => (e ? reject(new Error(err || e.message)) : resolve({ stdout: out })));
+  });
+  const j = JSON.parse(String(stdout).trim());
+  assert.equal(j.ok, true);
+  assert.equal(j.r1, 1);
+  assert.ok(j.r2 >= 1);
+  assert.equal(j.r3, 0);
+});
+
+test('finalizeExport：scdet 返回 ghost_in_cleaned 时 note 与进度包含原片鬼影净化数', async () => {
+  const p = core.Projects.create({ name: 'fps-ghost-note' });
+  const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+  delete cfg.rife;
+  fs.writeFileSync(cfgPath, JSON.stringify(cfg));
+  if (!F.rifeAvailable()) return;
+  const f = path.join(tmp, 'ghost_note.mp4');
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=red:s=320x180:r=24:d=0.5', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', f]);
+  const r = await F.finalizeExport(p.id, f, {
+    scdetFix: async () => ({ ok: true, cuts_protected: 3, total_replaced: 5, ghost_in_cleaned: 1 }),
+  });
+  assert.equal(r.interp, true);
+  assert.match(r.note, /已防护 3 处切镜防闪（替换 5 帧，净化 1 帧原片鬼影）/);
 });
 
 test('RIFE 切镜保护 Python 脚本端到端：16→20 红切蓝净替换后 0 混色帧', async () => {
