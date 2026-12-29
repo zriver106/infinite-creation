@@ -25,6 +25,22 @@ FRAME = int(SR * 0.05)
 MIN_VOICE = 10       # 一段里响着的帧数（0.5 秒）：点屏、敲击这类短促音效也会被分到人声里，不算
 # 只有语气声（笑、叹气、哼）不算说话，留着
 INTERJ = re.compile(r"^(?:[啊呃嗯哦喔噢呵哈嘿嘻唉哎诶欸呀哇呜哼嘶噗咳呼唔噓嘘\W_]|\b(?:wo+w|o+h+|a+h+|u+h+|u+m+|h+m+|m{2,}|s*h{2,}|phew|sigh|gasp|hu+h|ha+|he+y)\b)*$", re.I)
+EXCL_DB = -20.0      # 分离人声峰值响过此值的明确多音节惊呼（如「哎呀」「哇哦」）交由双模型复核，防漏掉响亮幻觉喊叫（EP15 #29）
+EXCL_CHARS = r"[哎唉诶欸哇啊哦喔噢呀哟塞豁]"
+EXCL_ONLY = re.compile(r"^" + EXCL_CHARS + r"[\W_" + EXCL_CHARS[1:-1] + r"]*$")
+
+
+def peak_db_of(v):
+    if v is None or v.shape[1] < FRAME:
+        return None
+    return float(frames_db(v).max())
+
+
+def is_loud_excl(text, peak_db):
+    if peak_db is None or peak_db <= EXCL_DB:
+        return False
+    t = str(text or "")
+    return bool(EXCL_ONLY.match(t)) and len(set(re.findall(EXCL_CHARS, t))) >= 2
 
 
 # whisper 在非人声上常编出的话（和 audio-qa.js 的 WHISPER_HALLUCINATION 同类）
@@ -147,8 +163,13 @@ def cut(x, a, b, pad=0.15):
     return x[:, max(0, int((a - pad) * SR)):int((b + pad) * SR)]
 
 
-def is_speech(segs):
-    return any(s["lp"] >= LP_MIN and not INTERJ.match(s["text"]) and not FAKE.search(s["text"]) for s in drop_loops(segs))
+def is_speech(segs, peak_db=None):
+    return any(
+        s["lp"] >= LP_MIN
+        and not FAKE.search(s["text"])
+        and (not INTERJ.match(s["text"]) or is_loud_excl(s["text"], peak_db))
+        for s in drop_loops(segs)
+    )
 
 
 def write_wav(p, y):
@@ -177,12 +198,14 @@ def make_second(o):
 
 
 def confirm(v, wins, asr):
-    """每段分离出的人声单独识别：是一句话才去；叹气、喘气、笑声留着。返回 (要去的窗, 听到的话, 有没有拿不准的)。"""
+    """每段分离出的人声单独识别：是一句话（或响亮多音节惊呼）才去；轻叹、喘气、笑声留着。返回 (要去的窗, 听到的话, 有没有拿不准的)。"""
     keep = []; heard = []; unsure = False
     for a, b in wins:
-        segs = drop_loops(asr(cut(v, a, b, 0)))
-        t = [s for s in segs if s["lp"] >= LP_MIN and not INTERJ.match(s["text"])]
-        if is_speech(segs):
+        clip = cut(v, a, b, 0)
+        pk = peak_db_of(clip)
+        segs = drop_loops(asr(clip))
+        t = [s for s in segs if s["lp"] >= LP_MIN and (not INTERJ.match(s["text"]) or is_loud_excl(s["text"], pk))]
+        if is_speech(segs, pk):
             keep.append([a, b]); heard += [{**s, "start": round(a + s["start"], 2), "end": round(min(b, a + s["end"]), 2)} for s in t]
         elif t:
             unsure = True
@@ -208,9 +231,11 @@ def process(x, asr, sep, second=None):
     try:
         if second is None:
             raise RuntimeError("第二个识别没装")
-        got = second([cut(v if v is not None else x, a, b, 0) for a, b in wins])
-        one = [{"at": w, "second": " ".join(s["text"] for s in t)} for w, t in zip(wins, got) if not is_speech(t)]
-        wins = [w for w, t in zip(wins, got) if is_speech(t)]
+        parts = [cut(v if v is not None else x, a, b, 0) for a, b in wins]
+        pks = [peak_db_of(p) if v is not None else None for p in parts]
+        got = second(parts)
+        one = [{"at": w, "second": " ".join(s["text"] for s in t)} for w, t, pk in zip(wins, got, pks) if not is_speech(t, pk)]
+        wins = [w for w, t, pk in zip(wins, got, pks) if is_speech(t, pk)]
     except Exception as e:  # noqa: BLE001
         err = str(e)[-300:]; wins, one = [], [{"at": w} for w in wins]
     if not wins:

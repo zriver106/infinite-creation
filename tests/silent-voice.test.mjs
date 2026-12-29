@@ -153,3 +153,35 @@ test('只有一个模型听出话、第二个没装或起不来 → 保留原音
   const one = [false, true, null, false, true];
   assert.deepEqual(runProcess([[['我去找你'], []], [['我去找你'], ['呼']], [['我去找你'], Array(3).fill('我可以做的')], [['我去找你'], null], [['我去找你'], ['ERR']]]), [one, one, one, one, one]);
 });
+
+test('响亮多音节惊呼（EP15 #29「哎呀」-11.6dB）：双模型复核后去掉；轻声/单字/重复笑声/叹气保留', (t) => {
+  if (!fs.existsSync(PY)) { t.skip('没有字幕环境'); return; }
+  const code = `
+import sys, json, numpy as np
+sys.path.insert(0, sys.argv[1]); import silent_voice as s
+def run_one(amp, a, b):
+    n = s.SR * 4; v = np.zeros((2, n), np.float32); v[:, s.SR:2 * s.SR] = amp * np.sin(np.arange(s.SR) * 0.06); amb = np.full((2, n), 1e-4, np.float32)
+    sep = lambda x: x - amb if np.abs(x - amb).max() > 0.01 else np.zeros_like(x)
+    seg = lambda t: [{"start": 0.0, "end": 0.8, "text": t, "lp": -0.96}]
+    r, y = s.process(v + amb, lambda x: seg(a), sep, lambda parts: [seg(b) for _ in parts])
+    return [r["voice"], r.get("clean"), y is not None]
+out = {
+    "loud_excl_mixed": run_one(0.35, "哎呀", "阿妞"),
+    "loud_excl_same": run_one(0.35, "哇哦", "哇哦"),
+    "soft_excl": run_one(0.03, "哎呀", "阿妞"),
+    "loud_single_sigh": run_one(0.35, "呼", "呼"),
+    "loud_repeat_laugh": run_one(0.35, "哈哈哈", "哈哈哈"),
+    "loud_repeat_ah": run_one(0.35, "啊啊", "啊啊"),
+    "loud_excl_one_model": run_one(0.35, "哎呀", ""),
+}
+print(json.dumps(out))
+`;
+  const r = JSON.parse(String(execFileSync(PY, ['-c', code, path.resolve('scripts/subtitle')])));
+  assert.deepEqual(r.loud_excl_mixed, [true, true, true]);
+  assert.deepEqual(r.loud_excl_same, [true, true, true]);
+  assert.deepEqual(r.soft_excl, [false, null, false]);
+  assert.deepEqual(r.loud_single_sigh, [false, null, false]);
+  assert.deepEqual(r.loud_repeat_laugh, [false, null, false]);
+  assert.deepEqual(r.loud_repeat_ah, [false, null, false]);
+  assert.deepEqual(r.loud_excl_one_model, [false, null, false]);
+});
