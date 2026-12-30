@@ -3,8 +3,8 @@
 // POST { asset_id, from_asset_id?, overwrite? } → 给一个人物导入（可指定来源人物；overwrite=true 覆盖已有音色）
 import { NextResponse } from 'next/server';
 import path from 'node:path';
-import { Projects, projectDir, withWriteContext } from '@/lib/core/index.js';
-import { importVoice, importMissingVoices, checkVoiceSingleSpeaker } from '@/lib/core/voice-import.js';
+import { Assets, Projects, projectDir, withWriteContext } from '@/lib/core/index.js';
+import { importVoice, importMissingVoices, checkVoiceSingleSpeaker, checkVoiceRefOverlap } from '@/lib/core/voice-import.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +13,10 @@ async function attachVoiceWarnings(projectId, results) {
   for (const r of results || []) {
     if (r && r.imported && r.voice_ref) {
       const chk = await checkVoiceSingleSpeaker(path.join(projectDir(projectId), r.voice_ref));
-      out.push(chk && !chk.singleSpeaker ? { ...r, voice_warning: chk.warning, voice_check: chk } : r);
+      const asset = r.asset_id ? Assets.get(r.asset_id) : null;
+      const ov = checkVoiceRefOverlap({ voiceRef: r.voice_ref, voiceDesc: asset ? asset.voice_desc : '' });
+      const warns = [chk && !chk.singleSpeaker ? chk.warning : '', ov && !ov.ok ? ov.warning : ''].filter(Boolean);
+      out.push(warns.length ? { ...r, voice_warning: warns.join('；'), ...(chk && !chk.singleSpeaker ? { voice_check: chk } : {}), ...(ov && !ov.ok ? { voice_overlap: ov } : {}) } : r);
     } else {
       out.push(r);
     }

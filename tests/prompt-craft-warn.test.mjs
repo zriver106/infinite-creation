@@ -41,3 +41,26 @@ test('规则 9a/9b (H1-007): 双开门单推风险与单镜 >=4 次重复动作�
   const repGood = 'He pulls two gold bars out and stacks them calmly beside his knee.';
   assert.ok(!promptCraftWarnings(repGood).some((x) => /动作重复上限/.test(x)));
 });
+
+test('规则 12/13 (FX-039 / E-016 / H1-007): 铃声/未要求关门与静音 nod 提醒；单字句号与单人过长时长预算提醒', () => {
+  const ringBad = 'overall_soundscape: Quiet serene room, no connecting chimes or ringtone.';
+  assert.ok(promptCraftWarnings(ringBad).some((x) => /E-016/.test(x)));
+
+  const doorUnscr = 'He waits inside; the front door closes softly.';
+  assert.ok(promptCraftWarnings(doorUnscr, { storyboard: '他在大厅里站着等候。' }).some((x) => /大门自关砸响/.test(x)));
+  assert.ok(!promptCraftWarnings(doorUnscr, { storyboard: '他摔门出去，门关上了。' }).some((x) => /大门自关砸响/.test(x)));
+  assert.ok(!promptCraftWarnings('The double door leaves never close.', { storyboard: '他在大厅里等候。' }).some((x) => /大门自关砸响/.test(x)));
+
+  const nodBad = 'She listens with her lips closed and gives a small nod.';
+  assert.ok(promptCraftWarnings(nodBad, { storyboard: '她静静听着。' }).some((x) => /无必要点头/.test(x)));
+  assert.ok(!promptCraftWarnings(nodBad, { storyboard: '她轻轻点头。' }).some((x) => /无必要点头/.test(x)));
+
+  const oneChar = 'He says <d>[Chinese] 行。我马上办。</d>';
+  assert.ok(promptCraftWarnings(oneChar).some((x) => /单字句号停顿/.test(x)));
+  assert.ok(!promptCraftWarnings('He says <d>[Chinese] 行，我马上办。</d>').some((x) => /单字句号停顿/.test(x)));
+
+  const overDur = 'He says <d>[Chinese] 好，今晚就做。</d>';
+  assert.ok(promptCraftWarnings(overDur, { duration: 11, dialogue: '江澈：好，今晚就做。', storyboard: '江澈站在桌边平静说话。' }).some((x) => /时长-语速预算/.test(x)));
+  assert.ok(!promptCraftWarnings(overDur, { duration: 4, dialogue: '江澈：好，今晚就做。', storyboard: '江澈站在桌边平静说话。' }).some((x) => /时长-语速预算/.test(x)));
+  assert.ok(!promptCraftWarnings(overDur, { duration: 11, dialogue: '江澈：好，今晚就做。', storyboard: '江澈推开大门走进房间，看向光幕。' }).some((x) => /时长-语速预算/.test(x)));
+});

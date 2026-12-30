@@ -37,3 +37,15 @@ test('各入口都把 visual / sub_shots 带给台词门：渲染前硬拦、写
   const bad = validateShotContent({ video_prompt: PR.replace('我去', '我cy') }, { dialogue: DLG, visual: 'x', duration: 8 });
   assert.ok(bad.some((e) => /DIALOGUE_NOT_IN_D/.test(e)));
 });
+
+test('Rule 13: 重复多余 <d>（EP26 #34 / EP9 #10）报 DIALOGUE_D_DUPLICATE；dialogue 本身重复两次则放行', () => {
+  const dup = checkDialogueInD('江澈：嗯，还没呢。', 'a <d>[Chinese] 嗯，还没呢。</d> b <d>[Chinese] 嗯，还没呢。</d>');
+  assert.deepEqual(codes(dup), ['DIALOGUE_D_DUPLICATE']);
+  assert.match(dup.errors[0].msg, /重复的多余 <d>/);
+
+  const okRepeat = checkDialogueInD('甲：好。\n乙：好。', 'a <d>[Chinese] 好。</d> b <d>[Chinese] 好。</d>');
+  assert.deepEqual(codes(okRepeat), []);
+
+  const okSplit = checkDialogueInD('江澈：今天风真大，我们进去坐吧。', 'a <d>[Chinese] 今天风真大，</d> b <d>[Chinese] 我们进去坐吧。</d>');
+  assert.deepEqual(codes(okSplit), []);
+});

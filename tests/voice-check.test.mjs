@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { analyzeVoiceConsistency, checkVoiceSingleSpeaker } from '../lib/core/voice-check.js';
+import { analyzeVoiceConsistency, checkVoiceSingleSpeaker, checkVoiceRefOverlap } from '../lib/core/voice-check.js';
 
 const SR = 16000;
 function makeTone(freqHz, durSec, amp = 0.35) {
@@ -63,4 +63,29 @@ test('Rule 10 (checkVoiceSingleSpeaker): 文件不存在跳过，注入 decode �
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('Rule 11 (checkVoiceRefOverlap): 禁止原台词片段或文本重叠作为全局 voice_ref', () => {
+  const clipHit = checkVoiceRefOverlap({ voiceRef: 'assets/voice/shot12_abc123.wav', voiceDesc: '自然男声' });
+  assert.equal(clipHit.ok, false);
+  assert.equal(clipHit.suspiciousSource, true);
+  assert.match(clipHit.warning, /E-006/);
+
+  const ovHit = checkVoiceRefOverlap({
+    voiceRef: 'assets/voice/heqihang_dry.wav',
+    voiceText: '那你接下来有什么打算？要不来魔都吧。',
+    shotDialogues: ['何启航：那你接下来有什么打算？咱哥俩一起做。'],
+  });
+  assert.equal(ovHit.ok, false);
+  assert.equal(ovHit.overlapped, true);
+  assert.ok(ovHit.matched.length > 0);
+
+  const clean = checkVoiceRefOverlap({
+    voiceRef: 'assets/voice/heqihang_clean.wav',
+    voiceDesc: '自然中音区纯净干声',
+    voiceText: '今天天气不错，窗外风很轻。',
+    shotDialogues: ['何启航：那你接下来有什么打算？'],
+  });
+  assert.equal(clean.ok, true);
+  assert.equal(clean.warning, '');
 });

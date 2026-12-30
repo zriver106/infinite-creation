@@ -360,3 +360,22 @@ test('Rule 6: 跨门内外切换自动不承接；上镜末段人声活跃发出
   assert.equal(prevTailVoiceActive(prevQuiet), false);
   assert.deepEqual(leadInRiskWarnings(curSame, prevQuiet), []);
 });
+
+test('Rule 14: 双人过肩/中景或 180° 反打与上镜单人特写构图冲突时警示清掉 prev_shot 与关闭 lead_in', async () => {
+  const { leadInRiskWarnings } = await import('../lib/core/lead-in.js');
+  const { framingConflictWithPrev, linkContradictions } = await import('../lib/core/cut-type.js');
+
+  const prevClose = { chapter: '第16章', idx: 1, duration: 5, scene_ids: ['s1'], character_ids: ['jc'], camera: '特写', visual: '江澈单人特写看手机。' };
+  const curTwo = { chapter: '第16章', idx: 2, duration: 6, scene_ids: ['s1'], character_ids: ['jc', 'hq'], camera: '双人中景', visual: '两人隔桌对谈。', first_frame_source: 'prev_shot' };
+  const curRev = { chapter: '第26章', idx: 25, duration: 5, scene_ids: ['s1'], character_ids: ['jc'], camera: '180°反打', visual: '反向看江澈。', first_frame_source: 'prev_shot' };
+  const curSame = { chapter: '第16章', idx: 2, duration: 5, scene_ids: ['s1'], character_ids: ['jc'], camera: '中近景', visual: '江澈继续看手机。' };
+
+  assert.ok(framingConflictWithPrev(curTwo, prevClose));
+  assert.ok(framingConflictWithPrev(curRev, prevClose));
+  assert.equal(framingConflictWithPrev(curSame, prevClose), '');
+
+  assert.ok(leadInRiskWarnings(curTwo, prevClose).some((x) => /first_frame_source=prev_shot/.test(x)));
+  assert.ok(linkContradictions(curTwo, prevClose, null).some((x) => /首帧槽位冲突/.test(x)));
+  assert.ok(linkContradictions({ ...curRev, first_frame_source: '' }, prevClose, { state: 'head', reason: '手动承接' }).some((x) => /180° 反打/.test(x)));
+  assert.ok(!linkContradictions(curSame, prevClose, { state: 'head', reason: '手动承接' }).some((x) => /构图|反打/.test(x)));
+});

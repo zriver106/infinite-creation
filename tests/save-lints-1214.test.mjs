@@ -212,3 +212,19 @@ test('Rule 7 (FX-039): 拦截 subject_definitions 中无 REF 手写已建档具�
   ].join('\n');
   assert.deepEqual(unboundNamedCharInDefs(ok, { character_ids: ['c-han'] }, assets, [], { 许曼宁: 'Xu Manning' }), []);
 });
+
+test('Rule 12 (pinkElephantRisks): 拦截 zero mouth opening before、no ringing/connecting chimes 及负向 door slam/closes；放行正向描述', () => {
+  const badMouth = pinkElephantRisks('0-2s: zero mouth opening before 2.5s while he looks at her.');
+  assert.ok(badMouth.some((x) => /静音提前大张嘴/.test(x)), JSON.stringify(badMouth));
+
+  const badRing = pinkElephantRisks('overall_soundscape: quiet office, no ringing or connecting chimes.');
+  assert.ok(badRing.some((x) => /电信铃声/.test(x)), JSON.stringify(badRing));
+
+  const badDoor1 = pinkElephantRisks('No door slam or sudden sound.');
+  const badDoor2 = pinkElephantRisks('The double door leaves never move or close.');
+  assert.ok(badDoor1.some((x) => /大门自关/.test(x)), JSON.stringify(badDoor1));
+  assert.ok(badDoor2.some((x) => /大门自关/.test(x)), JSON.stringify(badDoor2));
+
+  // 正向描述与无关否定句放行
+  assert.deepEqual(pinkElephantRisks('0-2s: lips resting naturally together and still. Both double door leaves rest completely still and wide open. overall_soundscape: quiet serene room tone. (no dialogue: nobody says a word): the ringtone fades.'), []);
+});
