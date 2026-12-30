@@ -14,3 +14,9 @@ test('否定句点名衣服又写窗外、玻璃：提醒', () => {
   assert.ok(w.some((x) => /点名了衣服/.test(x)), JSON.stringify(w));
   assert.ok(!promptCraftWarnings('[Shot 1] Jiang Che in a white T-shirt sits by the wall. The window shows only the grey courtyard; no person is reflected.').some((x) => /点名了衣服/.test(x)));
 });
+
+test('never a second <Name> 降为非阻断 warn_craft 提醒（FX-039）', () => {
+  const w = promptCraftWarnings('[Shot 1] There is never a second Jiang Che in the room.');
+  assert.ok(w.some((x) => /FX-039/.test(x) && /never a second Jiang/.test(x)), JSON.stringify(w));
+  assert.ok(!promptCraftWarnings('[Shot 1] Only Jiang Che stands in the center of the room.').some((x) => /FX-039/.test(x)));
+});

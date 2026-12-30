@@ -331,3 +331,32 @@ test('零角色交集保护：自动衔接/autoLink/系统装段一律不承接 
   assert.equal(autoLink({ ...curZero, character_ids: ['tang', 'mgr'] }, prev).state, 'head');
   assert.equal(leadInDecision({ ...curZero, character_ids: ['tang', 'mgr'], cut_in: autoHead }, prev).on, true);
 });
+
+test('Rule 6: 跨门内外切换自动不承接；上镜末段人声活跃发出风险提示（EP08 #34 / EP14 #14）', async () => {
+  const { leadInDecision, leadInRiskWarnings } = await import('../lib/core/lead-in.js');
+  const { autoLink, linkContradictions, leadInDoorCross, prevTailVoiceActive } = await import('../lib/core/cut-type.js');
+
+  const prevOut = { chapter: '第8章', idx: 33, duration: 6, scene_name: '【第2场｜门外】', scene_ids: ['s1'], character_ids: ['jc'], visual: '江澈站在门外台阶上。' };
+  const curIn = { chapter: '第8章', idx: 34, duration: 5, scene_name: '【第2场｜店内大厅】', scene_ids: ['s1'], character_ids: ['jc'], visual: '江澈推门走进大厅。' };
+  assert.equal(leadInDoorCross(curIn, prevOut), true);
+  assert.equal(autoLink(curIn, prevOut).state, 'none');
+  const autoHead = JSON.stringify({ state: 'head', reason: '自动：同一场戏相邻镜', auto: true });
+  assert.equal(leadInDecision({ ...curIn, cut_in: autoHead }, prevOut).on, false);
+  assert.ok(leadInRiskWarnings(curIn, prevOut).some((x) => /跨门内外/.test(x)));
+
+  const prevSpeaking = {
+    chapter: '第14章', idx: 13, duration: 6, scene_name: '【第1场｜办公室】', scene_ids: ['s2'], character_ids: ['jc'],
+    dialogue: '江澈：等一下', video_prompt: '0-4s: quiet.\n4-6s: Jiang Che (S1) says <d>[Chinese] 等一下</d>',
+  };
+  const curSame = { chapter: '第14章', idx: 14, duration: 5, scene_name: '【第1场｜办公室】', scene_ids: ['s2'], character_ids: ['jc'], visual: '江澈抬头看过来。' };
+  assert.equal(prevTailVoiceActive(prevSpeaking), true);
+  assert.ok(leadInRiskWarnings(curSame, prevSpeaking).some((x) => /活跃人声/.test(x)));
+  assert.ok(linkContradictions(curSame, prevSpeaking, { state: 'head', reason: '手动承接' }).some((x) => /活跃人声/.test(x)));
+
+  const prevQuiet = {
+    chapter: '第14章', idx: 13, duration: 6, scene_name: '【第1场｜办公室】', scene_ids: ['s2'], character_ids: ['jc'],
+    dialogue: '江澈：等一下', video_prompt: '0-4s: Jiang Che (S1) says <d>[Chinese] 等一下</d>\n4-6s: quiet, nobody speaks.',
+  };
+  assert.equal(prevTailVoiceActive(prevQuiet), false);
+  assert.deepEqual(leadInRiskWarnings(curSame, prevQuiet), []);
+});
