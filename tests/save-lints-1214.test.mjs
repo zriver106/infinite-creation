@@ -156,6 +156,19 @@ test('Rule 5 (H1-007): H3 口型律拦截子秒开口/短停顿、双人静默�
     '6-7s: Both nod calmly.',
   ].join('\n');
   assert.deepEqual(h3LipSyncTimingRisks(ok, { duration: 7, isTwoSpeaker: true }), []);
+
+  // 规则 9c (EP14 #14): 10s 内双人短对白（<=50 字）拆近景硬切 → 提示改单镜双人固定中景
+  const cutTwo = [
+    '0-4s: Close-up on Xiao Meng. Xiao Meng (S1) says <d>[Chinese] 顾太太周三能来。</d>',
+    '4-9s: Hard cut to close-up on Gu Wenshan. Gu Wenshan (S2) says <d>[Chinese] 把付款时点写清楚。</d>',
+  ].join('\n');
+  assert.ok(h3LipSyncTimingRisks(cutTwo, { duration: 10, isTwoSpeaker: true }).some((x) => /单镜双人固定中景/.test(x)));
+  // 改为单镜双人固定中景（无硬切）→ 放行
+  const fixedTwo = [
+    '0-4s: Fixed medium two-shot. Xiao Meng (S1) says <d>[Chinese] 顾太太周三能来。</d>',
+    '4-9s: Gu Wenshan (S2) replies <d>[Chinese] 把付款时点写清楚。</d>',
+  ].join('\n');
+  assert.deepEqual(h3LipSyncTimingRisks(fixedTwo, { duration: 10, isTwoSpeaker: true }), []);
 });
 
 test('Rule 7 (FX-039): 拦截 subject_definitions 中无 REF 手写已建档具名角色（EP03 #28 Xu Manning），放行 Room/画外/音色/已绑 REF', () => {

@@ -20,3 +20,24 @@ test('never a second <Name> 降为非阻断 warn_craft 提醒（FX-039）', () =
   assert.ok(w.some((x) => /FX-039/.test(x) && /never a second Jiang/.test(x)), JSON.stringify(w));
   assert.ok(!promptCraftWarnings('[Shot 1] Only Jiang Che stands in the center of the room.').some((x) => /FX-039/.test(x)));
 });
+
+test('规则 8 (E-016): 安静 overall_soundscape 含否定噪音或金属/机械诱发词时提醒；纯正向轻柔环境音放行', () => {
+  const bad1 = 'overall_soundscape: Quiet sunlit garden, no heavy electric gate rumble or gate latch sound.';
+  assert.ok(promptCraftWarnings(bad1).some((x) => /E-016/.test(x)));
+  const bad2 = 'overall_soundscape:\nWhisper-quiet bedroom tone, soft metallic thud and clunk.\n\nnon_diegetic_music: N/A';
+  assert.ok(promptCraftWarnings(bad2).some((x) => /E-016/.test(x)));
+  const clean = 'overall_soundscape:\nWhisper-quiet, peaceful bedroom air ambience, delicate cotton cloth rustle only. Zero speech, no background music.\n\nnon_diegetic_music: N/A';
+  assert.ok(!promptCraftWarnings(clean).some((x) => /E-016/.test(x)));
+});
+
+test('规则 9a/9b (H1-007): 双开门单推风险与单镜 >=4 次重复动作提醒；对称双推与 <=3 次放行', () => {
+  const doorBad = 'He approaches the glass double doors and pushes only one leaf while the other leaf stays closed.';
+  assert.ok(promptCraftWarnings(doorBad).some((x) => /双开门单推/.test(x)));
+  const doorGood = 'He pushes both leaves of the glass double doors open symmetrically with both hands.';
+  assert.ok(!promptCraftWarnings(doorGood).some((x) => /双开门单推/.test(x)));
+
+  const repBad = 'He pulls four gold bars out one by one and stacks them beside his knee.';
+  assert.ok(promptCraftWarnings(repBad).some((x) => /动作重复上限/.test(x)));
+  const repGood = 'He pulls two gold bars out and stacks them calmly beside his knee.';
+  assert.ok(!promptCraftWarnings(repGood).some((x) => /动作重复上限/.test(x)));
+});
