@@ -1,12 +1,12 @@
 {
  "skill": "script-rules",
  "set": "编剧（原著→剧本）",
- "version": "rules-228c475fb2",
+ "version": "rules-7ed317be55",
  "file": "规则全文.md",
- "file_md5": "D4C8E212D90890948DF2856F0B38E8DE",
+ "file_md5": "8FD54C5BB1336F8193FF3A5AEA53452A",
  "total_lines": 173,
  "base_end_line": 173,
- "base_chars": 5953,
+ "base_chars": 5996,
  "base_budget_chars": 40000,
  "budget_chars": 110000,
  "budget_mode": "total",
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 356,
-   "checksum": "8055329F"
+   "checksum": "77842D35"
   },
   {
    "id": "W",
@@ -33,8 +33,8 @@
    "when": [
     "always"
    ],
-   "chars": 5596,
-   "checksum": "0E2AEA40"
+   "chars": 5639,
+   "checksum": "A7355B78"
   }
  ]
 }

@@ -51,11 +51,7 @@ IC 装配参考素材的顺序固定为：人物图 → 场景图 → 道具图 
   4. 说话人是背景里或邻桌的小角色：他说这句的时候让他入画、看得见（E-003），用位置把他和主要人物分开（`the guest at the table behind <Name>`）；画面放不下就把这句单独切成一镜。
   5. 说话人不在 brief 的绑定里：不把这句话写给在画的别人，不写一个没绑定的人让模型自己配声；在报告里写明，退回分镜补绑（adapt-rules S-017）。
   6. 交稿前逐句列：`<d>` → `dialogue` 说话人 → 绑定人物 → 音色句，四项对得上才交。
-- 可用短句：
-  - `<Name B> (S2), the guest at the table behind <Name A>, leans forward and says <d>[Chinese] …</d>; <Name A> says nothing in this window and only turns his head to look.`
-  - `Only <Name B> speaks in this shot; every other person in the frame stays silent and listens.`
-  - 报告句：`Speaker check: every <d> speaker equals the dialogue speaker, is a bound character of this shot, and has the matching voice line.`
-  - 报告句：`Shot <n>: speaker <name> is not bound; returned to storyboard, line not reassigned.`
+- 可用短句：`<Name B> (S2) leans forward and says <d>[Chinese] …</d>; <Name A> says nothing and only turns to look.` / `Only <Name B> speaks in this shot; every other person stays silent.`
 - 错误案例：见 `C:\Users\usazr\Documents\moviePro\docs\通用规则_错误案例.md` CASE-023
 
 #### 〔E-012〕 【待测】`<d>` 里的数字写汉字口语读法；关键词要念得清（TR-V14，txt L18、L23）
@@ -94,3 +90,6 @@ IC 装配参考素材的顺序固定为：人物图 → 场景图 → 道具图 
 - 超过 20 字的句子不同时写「轻声」和「快」，模型会改词、吞字。
 - 正例：`3-4s: cut to Xiao Meng, mouth closed. 4-6s: <d>…</d>`；反例：`3s: cut to Xiao Meng; 3-5s: <d>…</d>`（台词出在上一格江澈脸上）。
 - 静音窗/无 `<d>` 镜禁张嘴/欲言又止（`mouth hangs open`/`as if to retort`/`lips part halfway`/`opens it again`）；改闭唇（`jaw clenched, lips pressed tightly shut`/`bites lower lip tightly`/`lips sealed`）或补 `<d>` 气音。
+
+#### 〔E-017〕 多人镜禁当众自语，OS 必写闭口 narrates（C-006）
+- ≥2 人在画禁写 `mutters/murmurs/under his breath/to himself` 当众自语；私密心理/系统秘密改 `（OS）` 按 `inner-monologue voice ... narrates <d>` + 显式闭唇约束；真对旁人轻语须写明对象（`speaking quietly to <Name>`）。
