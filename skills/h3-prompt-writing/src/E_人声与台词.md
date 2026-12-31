@@ -33,7 +33,7 @@ IC 装配参考素材的顺序固定为：人物图 → 场景图 → 道具图 
 - 原则：导出时字幕文字只取 `dialogue`（导出合成通用规则 X-001）。`dialogue` 里的错字会原样上屏；`dialogue` 和 `<d>` 不一致，成片就是语音和字幕不符。本条是 E-004 第 1 条的补充，不改 E-004。
 - 适用条件：每个有台词的镜；写稿、改稿、批量修改后交稿前；写稿的人。
 - 正确写法：
-  1. 交稿前把每句 `dialogue` 对照剧本原句逐字读一遍，重点查同音字、近音字和漏字、多字；错字改 `dialogue`，同时按 E-004 改 `<d>` 和 `sub_shots`。
+  1. 交稿前逐字核对 `dialogue` 与剧本（查同音/漏多字），同步改 `<d>` 和 `sub_shots`；相邻镜同人≥6字重复子句须核对。
   3. 已经出过片或导出过的镜改了台词，在报告里写明「台词已改，该集字幕需重新导出」，旧字幕不能沿用（X-003 第 6 条）。
 - 可用短句：
   - 报告句：`Dialogue proofread: every dialogue line matches the script character for character; dialogue = <d> in every shot.`

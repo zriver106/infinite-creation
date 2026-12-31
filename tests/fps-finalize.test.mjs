@@ -294,3 +294,112 @@ test('finalizeExport：RIFE 完成后调用切镜防闪保护并写入 note/scde
     assert.ok(reports.some((x) => /已防护 1 处切镜防闪/.test(x.detail)));
   }
 });
+
+test('Rule 15A: 先对无字幕母带 _nosub.mp4 跑 RIFE，再在 30fps 编码压硬字幕（CPU 端到端，零 GPU）', async () => {
+  const p = core.Projects.create({ name: 'fps-clean-sub' });
+  const fake = path.join(tmp, 'fake_rife_r15');
+  fs.mkdirSync(path.join(fake, 'rife-v4.6'), { recursive: true });
+  fs.writeFileSync(path.join(fake, 'rife-ncnn-vulkan.exe'), 'stub');
+  const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+  cfg.rife = { root: fake };
+  fs.writeFileSync(cfgPath, JSON.stringify(cfg));
+
+  const dir = path.join(tmp, 'r15_exp');
+  fs.mkdirSync(dir, { recursive: true });
+  const mainAbs = path.join(dir, 'ep26.mp4');
+  const nosubAbs = path.join(dir, 'ep26_nosub.mp4');
+  const srtAbs = path.join(dir, 'ep26.srt');
+  assert.deepEqual(F.sidecarPathsFor(mainAbs), { isNosub: false, nosubAbs, srtAbs });
+  assert.deepEqual(F.sidecarPathsFor(nosubAbs), { isNosub: true, nosubAbs, srtAbs });
+
+  // ep26_nosub.mp4: 纯红底（无字幕）；ep26.mp4: 红底+底部绿条（模拟旧版 24fps 已烧字幕画面）
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', 'color=c=0x101010:s=640x360:r=24:d=0.5',
+    '-f', 'lavfi', '-i', 'sine=frequency=440:duration=0.5',
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', nosubAbs]);
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', 'color=c=0x101010:s=640x360:r=24:d=0.5',
+    '-f', 'lavfi', '-i', 'sine=frequency=440:duration=0.5',
+    '-vf', 'drawbox=x=120:y=290:w=400:h=50:color=0x00ff00:t=fill',
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', mainAbs]);
+  fs.writeFileSync(srtAbs, '1\n00:00:00,000 --> 00:00:00,450\nTEST SUBTITLE\n', 'utf8');
+
+  let sawGreenInRife = false;
+  let rifeCalls = 0;
+  const mockRife = async (inDir, outDir, target) => {
+    rifeCalls++;
+    const inFiles = fs.readdirSync(inDir).sort();
+    // 验证送进 RIFE 的第 1 帧底部区域不含 ep26.mp4 的绿条（证明 RIFE 吃的是干净 _nosub.mp4）
+    const rgb = execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', path.join(inDir, inFiles[0]), '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1']);
+    for (let y = 295; y < 335; y++) {
+      for (let x = 200; x < 440; x++) {
+        const off = (y * 640 + x) * 3;
+        if (rgb[off + 1] > 180 && rgb[off] < 80) sawGreenInRife = true;
+      }
+    }
+    for (let k = 0; k < target; k++) {
+      const si = Math.min(inFiles.length - 1, Math.floor((k * inFiles.length) / target));
+      fs.copyFileSync(path.join(inDir, inFiles[si]), path.join(outDir, String(k + 1).padStart(8, '0') + '.png'));
+    }
+  };
+
+  const countBrightBottom = (videoAbs) => {
+    const rgb = execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', videoAbs, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1']);
+    let white = 0; let green = 0;
+    for (let y = 280; y < 355; y++) {
+      for (let x = 100; x < 540; x++) {
+        const off = (y * 640 + x) * 3;
+        if (rgb[off] > 200 && rgb[off + 1] > 200 && rgb[off + 2] > 200) white++;
+        if (rgb[off + 1] > 180 && rgb[off] < 80 && rgb[off + 2] < 80) green++;
+      }
+    }
+    return { white, green };
+  };
+
+  const res = await F.finalizeExport(p.id, mainAbs, { rifeRun: mockRife, scdetFix: false });
+  assert.equal(res.interp, true);
+  assert.equal(res.usedCleanSource, true);
+  assert.equal(res.burnedSubtitles, true);
+  assert.equal(rifeCalls, 1);
+  assert.equal(sawGreenInRife, false, 'RIFE 绝不能看到旧版 24fps 烧录的字幕像素');
+  assert.match(res.note, /先插帧后压锐利硬字幕/);
+
+  const mainInfo = await F.probe(mainAbs);
+  const nosubInfo = await F.probe(nosubAbs);
+  assert.ok(Math.abs(mainInfo.fps - 30) < 0.2);
+  assert.ok(Math.abs(nosubInfo.fps - 30) < 0.2);
+
+  const mainPx = countBrightBottom(mainAbs);
+  const nosubPx = countBrightBottom(nosubAbs);
+  assert.ok(mainPx.white > 100, '30fps 主成片必须压入清晰白字字幕，实际 white=' + mainPx.white);
+  assert.equal(mainPx.green, 0, '旧版 24fps 绿条画面必须被干净母带替换');
+  assert.equal(nosubPx.white, 0, '30fps _nosub 母带必须保持无字幕');
+
+  // 紧接着再对 _nosub.mp4 调 finalizeExport：已是 30fps，直接跳过不重复跑 GPU
+  const resNosub = await F.finalizeExport(p.id, nosubAbs, { rifeRun: mockRife, scdetFix: false });
+  assert.equal(resNosub.interp, false);
+  assert.equal(rifeCalls, 1);
+
+  // _nosub 已是 30fps 时重跑主成片（比如仅改了字幕）：直接 CPU 压硬字幕，0 次 RIFE 调用
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', 'color=c=0x101010:s=640x360:r=24:d=0.5',
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', mainAbs]);
+  const resReburn = await F.finalizeExport(p.id, mainAbs, { rifeRun: mockRife, scdetFix: false });
+  assert.equal(resReburn.interp, true);
+  assert.equal(resReburn.usedCleanSource, true);
+  assert.equal(resReburn.burnedSubtitles, true);
+  assert.equal(rifeCalls, 1, '_nosub 已 30fps 时不应重复触发 RIFE');
+  assert.ok(Math.abs((await F.probe(mainAbs)).fps - 30) < 0.2);
+  assert.ok(countBrightBottom(mainAbs).white > 100);
+
+  // 缺少 _nosub.mp4 的存量已烧字幕成片：照常插帧并在 note 明确告警
+  const legacyAbs = path.join(dir, 'legacy.mp4');
+  const legacySrt = path.join(dir, 'legacy.srt');
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', 'color=c=0x101010:s=320x180:r=24:d=0.4',
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', legacyAbs]);
+  fs.writeFileSync(legacySrt, '1\n00:00:00,000 --> 00:00:00,350\nLEGACY\n', 'utf8');
+  const resLegacy = await F.finalizeExport(p.id, legacyAbs, { rifeRun: mockRife, scdetFix: false });
+  assert.equal(resLegacy.usedCleanSource, false);
+  assert.match(resLegacy.note, /未找到无字幕母带 _nosub\.mp4/);
+});

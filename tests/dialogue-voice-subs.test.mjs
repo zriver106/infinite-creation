@@ -2,7 +2,7 @@
 // 台词门以前不读 visual 里的「配音替换：「X」读作「Y」」，规范写法也一律拒。现在按替换关系先换再比。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkDialogueInD, parseVoiceSubs, applyVoiceSubs, shotVoiceText, assertDialogueInD } from '../lib/core/dialogue-d-gate.js';
+import { checkDialogueInD, parseVoiceSubs, applyVoiceSubs, shotVoiceText, assertDialogueInD, checkAdjacentDialogueDuplicates, findAdjacentDialogueDuplicates } from '../lib/core/dialogue-d-gate.js';
 import { validateShotContent } from '../lib/core/shot-write.js';
 
 const DLG = '江澈（OS）：我cy！这车……\n江澈：走吧。';
@@ -48,4 +48,20 @@ test('Rule 13: 重复多余 <d>（EP26 #34 / EP9 #10）报 DIALOGUE_D_DUPLICATE�
 
   const okSplit = checkDialogueInD('江澈：今天风真大，我们进去坐吧。', 'a <d>[Chinese] 今天风真大，</d> b <d>[Chinese] 我们进去坐吧。</d>');
   assert.deepEqual(codes(okSplit), []);
+});
+
+test('Rule 15B: 相邻跨镜台词子句重复检测（EP26 #33/#34 院门锁换了没有）', () => {
+  const s33 = { id: 'a', chapter: '第26章', idx: 33, dialogue: '江澈母亲：哎哟，这么大的冰箱……\n江澈父亲：窗户漏不漏水？院门锁换了没有？' };
+  const s34 = { id: 'b', chapter: '第26章', idx: 34, dialogue: '江澈：还没呢。\n江澈父亲：窗户密不密？院门锁换了没有？\n江澈：爸，我刚进门啊。' };
+  const hits = checkAdjacentDialogueDuplicates(s33, s34);
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].speaker, '江澈父亲');
+  assert.equal(hits[0].clause, '院门锁换了没有');
+
+  // 不同说话人不误报；短于 6 字不误报；ui_insert 与作废镜跳过
+  const diffSpk = { ...s34, dialogue: '江澈母亲：院门锁换了没有？' };
+  assert.deepEqual(checkAdjacentDialogueDuplicates(s33, diffSpk), []);
+  assert.deepEqual(checkAdjacentDialogueDuplicates({ idx: 1, dialogue: '甲：知道了。' }, { idx: 2, dialogue: '甲：知道了。' }), []);
+  const all = findAdjacentDialogueDuplicates([s33, { id: 'ins', chapter: '第26章', idx: 33.5, mode: 'ui_insert', dialogue: '系统：提示' }, s34]);
+  assert.equal(all.length, 1);
 });
