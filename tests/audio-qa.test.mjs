@@ -270,4 +270,74 @@ test('分镜要求的笑声/拟声：EP23 #1「哈哈笑出声」+ ASR「哈哈�
   assert.equal(singleBlockWords.block, true);
 });
 
+test('Rule 20D：Whisper 0–30s 复读 initial_prompt 且 chapterClips 时长对不上时，兜底读取 .timeline.json 走无 prompt 切片复核放行', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { runAudioQa, detectPromptEchoSegments, timelineCandidatesFor } = await import('../lib/core/audio-qa.js');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ic-aqa-20d-'));
+  try {
+    const srcAbs = path.join(tmp, 'ep11_869700e8_1080p.mp4');
+    const tlFile = path.join(tmp, 'ep11_869700e8.timeline.json');
+    fs.writeFileSync(tlFile, JSON.stringify({
+      chapter: '第11章',
+      shots: [
+        { idx: 1, shot_id: 's1', start: 0, end: 30 },
+        { idx: 2, shot_id: 's2', start: 30, end: 40 },
+      ],
+    }));
+    const cands = timelineCandidatesFor(srcAbs);
+    assert.ok(cands.includes(tlFile), JSON.stringify(cands));
+
+    const vocab = '销售经理、交车专员、赵景程、江澈、夏宁、罗倩。';
+    const fullEcho = [
+      { start: 0, end: 30, text: '销售经理、交车专员、赵景程、江澈、夏宁、罗倩。' },
+      { start: 31, end: 38, text: '那我就先回去了' },
+    ];
+    assert.equal(detectPromptEchoSegments(fullEcho, vocab).length, 1);
+
+    const seenPrompts = [];
+    const sh = [
+      { idx: 1, chapter: '第11章', status: 'done', dialogue: '销售经理：您好，欢迎来提车。' },
+      { idx: 2, chapter: '第11章', status: 'done', dialogue: '江澈：那我就先回去了。' },
+    ];
+    const r = await runAudioQa({
+      projectId: 'p11',
+      chapterTitle: '第11章',
+      srcAbs,
+      deps: {
+        cfg: { delivery: { audioQa: 'block' } },
+        shots: sh,
+        vocab,
+        durationSec: 40,
+        // 故意让单镜原片合计 45s != 成片 40s（模拟后续重选/重剪单镜），迫使走 .timeline.json 兜底
+        clips: [
+          { idx: 1, abs: 'old1.mp4', duration: 35, lead: 0 },
+          { idx: 2, abs: 'old2.mp4', duration: 10, lead: 0 },
+        ],
+        asr: async () => fullEcho,
+        sliceAsr: async (start, dur, opts = {}) => {
+          seenPrompts.push(opts.prompt);
+          // 模拟 chunkedAsr 整段复核（dur>=35s）仍漏掉第 1 镜，迫使进入缺句单镜切片 + .timeline.json 兜底
+          if (dur >= 35) return [{ start: 31, end: 38, text: '那我就先回去了' }];
+          if (opts.prompt === '') {
+            if (start < 30) return [{ start: 2, end: 5, text: '您好欢迎来提车' }];
+            return [{ start: 1, end: 4, text: '那我就先回去了' }];
+          }
+          // 若误带 vocab prompt，继续模拟复读
+          return [{ start: 0, end: 30, text: vocab }];
+        },
+        dropSilent: async (_s, g) => g,
+        toPinyin: null,
+      },
+    });
+    assert.equal(r.block, false, JSON.stringify(r.reasons));
+    assert.equal(r.report.timeline_fallback, tlFile);
+    assert.equal(r.report.prompt_echo.length, 1);
+    assert.ok(seenPrompts.length > 0 && seenPrompts.every((p) => p === ''), JSON.stringify(seenPrompts));
+  } finally {
+    try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
+  }
+});
+
 
