@@ -18,9 +18,10 @@ RIFE 24->30fps 切镜防闪保护 v2（纯确定性 CPU 检测 + 双公式映射
    无盲区（取消 1e-4 豁免），只要 [min(t_nm, t_nm1) - 1e-3, max(t_nm, t_nm1) + 1e-3]
    跨过任一硬切 (cut_i, cut_i + 1) 或触及 ghost_in，即替换为最近的干净源帧。
 4. 第 2 步兜底校验：对每个切点 k_center ± 3 内的未替换输出帧，同时执行：
-   (a) 线性混合鬼影校验（d_blend < 0.60 * d_min 且 d_min > 150 且 d_min > 0.12 * cut_mse）；
+   (a) 线性混合鬼影校验（覆盖 alpha ∈ [0.12, 0.88] 全区间：d_blend < 0.50 * d_min 且 d_min > max(80, s_motion * 1.5) 且 d_min > 0.014 * cut_mse）；
    (b) 光流畸变/突跳校验（到邻近干净输入帧的最小 MSE 均 > max(200, s_motion * 4) 且 d_min > 0.04 * cut_mse）。
    命中则净替换为更近的干净源帧。
+5. 另覆盖同场景轴线硬切（mse >= 550 且 hd >= 0.08 且 >= 8x 局部中位数）及双帧连续烘焙溶镜/鬼影（EP30 #6 raw 121+122）。
 """
 import argparse
 import json
@@ -117,6 +118,7 @@ def detect_cuts(in_dir, in_files, size, mse_threshold=800.0, hist_threshold=0.35
             is_cut = (
                 (mse >= mse_threshold and mse >= base * 3.5)
                 or (mse >= 450.0 and hd >= hist_threshold and mse >= base * 3.0)
+                or (mse >= 550.0 and hd >= 0.08 and mse >= base * 8.0)
                 or (mse >= 3000.0 and hd >= 0.20 and mse >= base * 2.0)
                 or (mse >= 5000.0 and mse >= base * 1.8)
             )
@@ -153,10 +155,34 @@ def detect_ghost_in(in_dir, in_files, mses, size, rgb_cache):
             rgb_cache[idx] = _load_small(os.path.join(in_dir, in_files[idx]), size)[0]
         return rgb_cache[idx]
 
+    def _is_isolated(lo_i, hi_i, d0, d2, ratio, span):
+        # 排除连续快速摇镜（相邻帧均高运动且 ratio 接近阈值）
+        lo = max(0, lo_i - 6)
+        hi = min(len(mses), hi_i + 7)
+        neighbors = [mses[j] for j in range(lo, hi) if j < lo_i or j > hi_i]
+        base = max(float(statistics.median(neighbors)) if neighbors else 0.0, 40.0)
+        return (d0 >= base * 2.5 and d2 >= base * 2.5) or (ratio < 0.15 and span > 1500.0)
+
+    def _record_ghost(i, target_idx, hit_kind, span, d0, d2, d_blend, alpha, ratio):
+        ghost_in[i] = target_idx
+        ghost_details.append({
+            "i": i,
+            "frame": i + 1,
+            "target_frame": target_idx + 1,
+            "kind": hit_kind,
+            "span": round(span, 1),
+            "d0": round(d0, 1),
+            "d2": round(d2, 1),
+            "d_blend": round(d_blend, 1),
+            "alpha": round(alpha, 3),
+            "ratio": round(ratio, 3),
+        })
+
+    # Pass 1a：孤立单帧烘焙鬼影（含 alpha ∈ [0.12, 0.88] 轻度跨切鬼影）与潜空间缝合怪
     for i in range(1, n - 1):
         if (i - 1) in ghost_in:
             continue
-        if mses[i - 1] <= 200.0 or mses[i] <= 200.0:
+        if mses[i - 1] <= 80.0 or mses[i] <= 80.0:
             continue
         prev_rgb = get_rgb(i - 1)
         cur_rgb = get_rgb(i)
@@ -167,22 +193,16 @@ def detect_ghost_in(in_dir, in_files, mses, size, rgb_cache):
         d0 = _mse(cur_rgb, prev_rgb)
         d2 = _mse(cur_rgb, next_rgb)
         d_min = min(d0, d2)
-        if d0 <= 200.0 or d2 <= 200.0:
+        if d0 <= 80.0 or d2 <= 80.0 or d_min <= 0.014 * span:
             continue
         d_blend, alpha = _blend_residual(cur_rgb, prev_rgb, next_rgb, alpha_lo=0.10, alpha_hi=0.90)
         ratio = d_blend / (d_min + 1e-6)
         hit_kind = None
-        if ratio < 0.25:
-            # 排除连续快速摇镜（如 EP6 #12 local 141，相邻帧均高运动且 ratio 接近 0.25）
-            lo = max(0, i - 6)
-            hi = min(len(mses), i + 7)
-            neighbors = [mses[j] for j in range(lo, hi) if j not in (i - 1, i)]
-            base = max(float(statistics.median(neighbors)) if neighbors else 0.0, 40.0)
-            is_isolated_spike = (d0 >= base * 2.5 and d2 >= base * 2.5) or (ratio < 0.15 and span > 1500.0)
-            if is_isolated_spike:
+        if ratio < 0.25 and (d0 > 200.0 and d2 > 200.0 or ratio < 0.15):
+            if _is_isolated(i - 1, i, d0, d2, ratio, span):
                 hit_kind = "linear_ghost"
         # 贴近硬切的单帧潜空间缝合怪（EP14 #25 f136：两侧外邻帧极稳 <5，本帧非线性混合但突跳夹在硬切边）
-        if hit_kind is None and 2 <= i <= n - 3:
+        if hit_kind is None and d0 > 200.0 and d2 > 200.0 and 2 <= i <= n - 3:
             dp = _mad_gray(prev_rgb, cur_rgb)
             dn = _mad_gray(cur_rgb, next_rgb)
             if min(dp, dn) >= 12.0 and max(dp, dn) >= 35.0:
@@ -193,19 +213,45 @@ def detect_ghost_in(in_dir, in_files, mses, size, rgb_cache):
                     hit_kind = "latent_splice"
         if hit_kind:
             target_idx = (i - 1) if d0 <= d2 else (i + 1)
-            ghost_in[i] = target_idx
-            ghost_details.append({
-                "i": i,
-                "frame": i + 1,
-                "target_frame": target_idx + 1,
-                "kind": hit_kind,
-                "span": round(span, 1),
-                "d0": round(d0, 1),
-                "d2": round(d2, 1),
-                "d_blend": round(d_blend, 1),
-                "alpha": round(alpha, 3),
-                "ratio": round(ratio, 3),
-            })
+            _record_ghost(i, target_idx, hit_kind, span, d0, d2, d_blend, alpha, ratio)
+
+    # Pass 1b：双帧连续烘焙溶镜/鬼影（EP30 #6 raw 121+122：alpha=0.216 后接 alpha=0.678）
+    for i in range(1, n - 2):
+        g1, g2 = i, i + 1
+        if g1 in ghost_in and g2 in ghost_in:
+            continue
+        if not (g1 in ghost_in or g2 in ghost_in or mses[i] >= 350.0):
+            continue
+        a_idx, b_idx = i - 1, i + 2
+        if a_idx in ghost_in or b_idx in ghost_in:
+            continue
+        a_rgb = get_rgb(a_idx)
+        b_rgb = get_rgb(b_idx)
+        span = _mse(a_rgb, b_rgb)
+        if span <= 800.0:
+            continue
+        for cand in (g1, g2):
+            if cand in ghost_in:
+                continue
+            c_rgb = get_rgb(cand)
+            d0 = _mse(c_rgb, a_rgb)
+            d2 = _mse(c_rgb, b_rgb)
+            d_min = min(d0, d2)
+            if d_min <= 80.0 or d_min <= 0.014 * span:
+                continue
+            d_blend, alpha = _blend_residual(c_rgb, a_rgb, b_rgb, alpha_lo=0.10, alpha_hi=0.90)
+            ratio = d_blend / (d_min + 1e-6)
+            if ratio < 0.20 and _is_isolated(i - 1, i + 1, d0, d2, ratio, span):
+                other_ok = (g1 if cand == g2 else g2) in ghost_in
+                if not other_ok:
+                    o_rgb = get_rgb(g1 if cand == g2 else g2)
+                    od0, od2 = _mse(o_rgb, a_rgb), _mse(o_rgb, b_rgb)
+                    od_min = min(od0, od2)
+                    odb, _ = _blend_residual(o_rgb, a_rgb, b_rgb, alpha_lo=0.10, alpha_hi=0.90)
+                    other_ok = od_min > 80.0 and od_min > 0.014 * span and (odb / (od_min + 1e-6)) < 0.20
+                if other_ok:
+                    target_idx = a_idx if d0 <= d2 else b_idx
+                    _record_ghost(cand, target_idx, "linear_ghost_adj", span, d0, d2, d_blend, alpha, ratio)
 
     return ghost_in, ghost_details
 
@@ -307,6 +353,8 @@ def fix_rife_cuts(
         else:
             raw_src = hit_cut if t_nm < hit_cut + 0.5 else hit_cut + 1
             src_idx = _clean_source(raw_src, n, ghost_in)
+        if (hit_cut + 1) in ghost_in:
+            cleaned_ghost_in.add(hit_cut + 1)
 
         if not dry_run:
             shutil.copyfile(os.path.join(in_dir, in_files[src_idx]), os.path.join(out_dir, out_files[k]))
@@ -350,8 +398,10 @@ def fix_rife_cuts(
             d0 = _mse(out_rgb, in0)
             d1 = _mse(out_rgb, in1)
             d_min = min(d0, d1)
-            d_blend, alpha = _blend_residual(out_rgb, in0, in1, alpha_lo=0.15, alpha_hi=0.85)
-            is_linear_ghost = d_min > 150.0 and d_min > 0.12 * cut_mse and d_blend < d_min * 0.60
+            d_blend, alpha = _blend_residual(out_rgb, in0, in1, alpha_lo=0.12, alpha_hi=0.88)
+            # 覆盖 alpha ∈ [0.12, 0.88] 全区间（0.12^2 = 0.0144），消除原 0.12*cut_mse 漏检 15%–34.6% 轻度跨切鬼影的数学盲区
+            linear_floor = max(80.0, s_motion * 1.5)
+            is_linear_ghost = d_min > linear_floor and d_min > 0.014 * cut_mse and d_blend < d_min * 0.50
 
             is_flow_warp = False
             min_neigh = d_min

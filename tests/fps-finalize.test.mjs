@@ -403,3 +403,136 @@ test('Rule 15A: 先对无字幕母带 _nosub.mp4 跑 RIFE，再在 30fps 编码�
   assert.equal(resLegacy.usedCleanSource, false);
   assert.match(resLegacy.note, /未找到无字幕母带 _nosub\.mp4/);
 });
+
+test('Rule 16: alpha=0.834 轻度跨切鬼影、双帧连续烘焙溶镜（EP30 #6 f=1451）与同场景轴线硬切净化且高运动零误杀', async () => {
+  const work = fs.mkdtempSync(path.join(tmp, 'scdet_r16_'));
+  const script = path.join(work, 'test_r16.py');
+  const modPath = F.scdetFixScriptPath().replace(/\\/g, '/');
+  fs.writeFileSync(script, `
+import os, sys, json, tempfile, shutil
+import numpy as np
+from PIL import Image
+sys.path.insert(0, os.path.dirname(${JSON.stringify(modPath)}))
+import rife_scdet_fix as S
+
+def save_arr(p, a):
+    Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), mode='RGB').save(p)
+
+def make_zoom_frame(scale, w=160, h=90):
+    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+    cx, cy = w / 2.0, h / 2.0
+    r = np.sqrt(((xs - cx) / scale) ** 2 + ((ys - cy) / scale) ** 2)
+    arr = np.zeros((h, w, 3), dtype=np.float32)
+    arr[:, :, 0] = 60 + 120 * ((np.sin(r * 0.25) + 1) * 0.5)
+    arr[:, :, 1] = 80 + 100 * ((np.cos(r * 0.18) + 1) * 0.5)
+    arr[:, :, 2] = 100 + 80 * ((np.sin(r * 0.12) + 1) * 0.5)
+    return arr
+
+a = np.full((90, 160, 3), [35, 45, 60], dtype=np.float32)
+b = np.full((90, 160, 3), [175, 165, 155], dtype=np.float32)
+
+# 1) Step 2 直接验证 alpha=0.834（16.6% 轻度跨切线性混合鬼影，d_min/cut_mse=0.0276 < 0.12）
+d1 = tempfile.mkdtemp()
+in1, out1 = os.path.join(d1, 'in'), os.path.join(d1, 'out')
+os.makedirs(in1); os.makedirs(out1)
+ghost_834 = 0.166 * a + 0.834 * b
+for i in range(16):
+    save_arr(os.path.join(in1, f'{i+1:08d}.png'), a if i < 8 else b)
+for k in range(20):
+    # 把 alpha=0.834 鬼影放到切点邻帧 k=8（绕开 Step 1 的 k=9,10，专测 Step 2 兜底！）
+    if k == 8:
+        arr = ghost_834
+    else:
+        arr = a if k < 10 else b
+    save_arr(os.path.join(out1, f'{k+1:08d}.png'), arr)
+r1 = S.fix_rife_cuts(in1, out1)
+assert any(x['k'] == 8 and x['kind'] == 'linear_ghost' for x in r1['ghost_replaced']), r1
+out8 = np.asarray(Image.open(os.path.join(out1, '00000009.png')).convert('RGB'), dtype=np.float32)
+assert float(np.mean((out8 - b) ** 2)) < 1.0, 'alpha=0.834 frame must be snapped to clean b'
+
+# 2) 双帧连续烘焙溶镜（复现 EP30 #6 raw 121+122：alpha=0.216 后接 alpha=0.678）
+d2 = tempfile.mkdtemp()
+in2, out2 = os.path.join(d2, 'in'), os.path.join(d2, 'out')
+os.makedirs(in2); os.makedirs(out2)
+g1 = 0.784 * a + 0.216 * b
+g2 = 0.322 * a + 0.678 * b
+for i in range(16):
+    if i < 7: arr = a
+    elif i == 7: arr = g1
+    elif i == 8: arr = g2
+    else: arr = b
+    save_arr(os.path.join(in2, f'{i+1:08d}.png'), arr)
+for k in range(20):
+    if k < 9: arr = a
+    elif k == 9: arr = g1
+    elif k == 10: arr = g2
+    else: arr = b
+    save_arr(os.path.join(out2, f'{k+1:08d}.png'), arr)
+r2 = S.fix_rife_cuts(in2, out2)
+assert r2['ghost_in_cleaned'] == 2, r2
+for k in range(1, 21):
+    px = np.asarray(Image.open(os.path.join(out2, f'{k:08d}.png')).convert('RGB'), dtype=np.float32)
+    assert min(float(np.mean((px - a) ** 2)), float(np.mean((px - b) ** 2))) < 1.0, f'out {k} still blended'
+
+# 3) 对称双帧溶镜（alpha=0.25 + 0.75，单帧 pass 两边均不过 200 时也能抓住）
+d2b = tempfile.mkdtemp()
+in2b, out2b = os.path.join(d2b, 'in'), os.path.join(d2b, 'out')
+os.makedirs(in2b); os.makedirs(out2b)
+c1 = np.full((90, 160, 3), [70, 80, 90], dtype=np.float32)
+c2 = np.full((90, 160, 3), [120, 130, 140], dtype=np.float32)
+gs1 = 0.75 * c1 + 0.25 * c2
+gs2 = 0.25 * c1 + 0.75 * c2
+for i in range(16):
+    if i < 7: arr = c1
+    elif i == 7: arr = gs1
+    elif i == 8: arr = gs2
+    else: arr = c2
+    save_arr(os.path.join(in2b, f'{i+1:08d}.png'), arr)
+for k in range(20):
+    arr = c1 if k < 9 else (gs1 if k == 9 else (gs2 if k == 10 else c2))
+    save_arr(os.path.join(out2b, f'{k+1:08d}.png'), arr)
+r2b = S.fix_rife_cuts(in2b, out2b)
+assert r2b['ghost_in_cleaned'] == 2, r2b
+
+# 4) 同场景轴线硬切（MSE ~ 650, hd >= 0.08, local_med ~ 4）必须检出
+d3 = tempfile.mkdtemp()
+in3, out3 = os.path.join(d3, 'in'), os.path.join(d3, 'out')
+os.makedirs(in3); os.makedirs(out3)
+base_room = np.full((90, 160, 3), [90, 95, 100], dtype=np.float32)
+axis_room = base_room.copy()
+axis_room[:, :48, :] = [138, 143, 148]
+axis_room[:, 112:, :] = [42, 47, 52]
+for i in range(16):
+    save_arr(os.path.join(in3, f'{i+1:08d}.png'), base_room if i < 8 else axis_room)
+for k in range(20):
+    save_arr(os.path.join(out3, f'{k+1:08d}.png'), base_room if k < 10 else axis_room)
+r3 = S.fix_rife_cuts(in3, out3)
+assert r3['cuts_protected'] == 1, r3
+
+# 5) 连续推拉镜/高速缩放零误杀
+d4 = tempfile.mkdtemp()
+in4, out4 = os.path.join(d4, 'in'), os.path.join(d4, 'out')
+os.makedirs(in4); os.makedirs(out4)
+for i in range(16):
+    save_arr(os.path.join(in4, f'{i+1:08d}.png'), make_zoom_frame(1.0 + i * 0.08))
+for k in range(20):
+    save_arr(os.path.join(out4, f'{k+1:08d}.png'), make_zoom_frame(1.0 + k * 0.08 * 16.0 / 20.0))
+r4 = S.fix_rife_cuts(in4, out4)
+assert r4['cuts_protected'] == 0 and r4['ghost_in_cleaned'] == 0 and r4['total_replaced'] == 0, r4
+
+for d in (d1, d2, d2b, d3, d4):
+    shutil.rmtree(d, ignore_errors=True)
+print(json.dumps({'ok': True, 'r1_ghost': len(r1['ghost_replaced']), 'r2_cleaned': r2['ghost_in_cleaned'], 'r2b_cleaned': r2b['ghost_in_cleaned'], 'r3_cuts': r3['cuts_protected'], 'r4_fp': r4['total_replaced']}))
+`, 'utf8');
+  const { execFile } = await import('node:child_process');
+  const { stdout } = await new Promise((resolve, reject) => {
+    execFile('python', ['-X', 'utf8', script], { windowsHide: true }, (e, out, err) => (e ? reject(new Error(err || e.message)) : resolve({ stdout: out })));
+  });
+  const j = JSON.parse(String(stdout).trim());
+  assert.equal(j.ok, true);
+  assert.ok(j.r1_ghost >= 1);
+  assert.equal(j.r2_cleaned, 2);
+  assert.equal(j.r2b_cleaned, 2);
+  assert.equal(j.r3_cuts, 1);
+  assert.equal(j.r4_fp, 0);
+});
