@@ -84,10 +84,12 @@ def _project_file(pid, rel):
 def _narrative_shots(conn, pid, chapter):
     cols = {r[1] for r in conn.execute('PRAGMA table_info(shots)')}
     vt = ('s.visual' if 'visual' in cols else "''") + ', ' + ('s.sub_shots' if 'sub_shots' in cols else "''")
+    mode_col = 's.mode' if 'mode' in cols else "''"
     sql = ('SELECT s.idx, s.chapter, s.dialogue, s.narration, s.video_prompt_used, s.video_prompt, s.video_path, s.duration, '
            + vt + ', '
            # 选中候选开头剪掉的帧数 = 承接帧 + 人工标的片头帧（口径同 lib/core/db.js leadInOfShot，导出合并前剪的就是这个数）
-           '(SELECT COALESCE(v.lead_in_frames,0) + COALESCE(v.trim_head_frames,0) FROM shot_videos v WHERE v.shot_id = s.id AND v.video_path = s.video_path ORDER BY v.selected DESC LIMIT 1) '
+           '(SELECT COALESCE(v.lead_in_frames,0) + COALESCE(v.trim_head_frames,0) FROM shot_videos v WHERE v.shot_id = s.id AND v.video_path = s.video_path ORDER BY v.selected DESC LIMIT 1), '
+           + mode_col + ' '
            'FROM shots s WHERE s.project_id = ? AND s.video_path IS NOT NULL AND s.video_path != \'\' AND s.status = \'done\' '
            'ORDER BY COALESCE((SELECT MIN(c.seq) FROM chapters c WHERE c.project_id = s.project_id AND c.title = s.chapter), 999999) ASC, s.idx ASC')
     rows = conn.execute(sql, (pid,)).fetchall()
@@ -100,7 +102,8 @@ def _narrative_shots(conn, pid, chapter):
             continue
         out.append({'idx': r[0], 'chapter': r[1], 'dialogue': r[2] or '', 'narration': r[3] or '',
                     'prompt': r[4] or r[5] or '', 'path': ab, 'db_duration': float(r[7] or 0),
-                    'cut_head_frames': int(r[10] or 0), 'voice_text': (r[8] or '') + '\n' + (r[9] or '')})
+                    'cut_head_frames': int(r[10] or 0), 'voice_text': (r[8] or '') + '\n' + (r[9] or ''),
+                    'mode': str(r[11] or '').strip()})
     return out
 
 
@@ -319,7 +322,9 @@ def spoken_text(line, voice_text=''):
 
 def shot_lines(shot):
     """镜头字幕文本取 ic.db shots.dialogue（去说话人前缀）；dialogue 为空、只有旁白的镜取 narration（11-28：R-004 允许每场 ≤1 句旁白，
-    只有旁白的镜不再整章拦下）。不从 <d>、sub_shots、ASR 或其他字段取。"""
+    只有旁白的镜不再整章拦下）。不从 <d>、sub_shots、ASR 或其他字段取。屏幕插入镜（ui_insert）无配音轨，不出字幕。"""
+    if str(shot.get('mode') or '').strip() == 'ui_insert':
+        return []
     lines = []
     src = str(shot.get('dialogue') or '').strip() or str(shot.get('narration') or '')
     for l in src.splitlines():
@@ -650,9 +655,11 @@ def _display_map(shot, spoken_sents):
 
 
 def _missing_dialogue_shots(shots):
-    """有 <d>、却既没有 dialogue 也没有 narration 的镜头号（不得回退到 <d> 或 ASR）。只有旁白的镜按 narration 出字幕，不算缺。"""
+    """有 <d>、却既没有 dialogue 也没有 narration 的镜头号（不得回退到 <d> 或 ASR）。只有旁白的镜按 narration 出字幕，不算缺；ui_insert 跳过。"""
     missing = []
     for s in shots:
+        if str(s.get('mode') or '').strip() == 'ui_insert':
+            continue
         raw = str(s.get('dialogue') or '').strip() or str(s.get('narration') or '').strip()
         if _has_d(s) and not raw:
             missing.append(s.get('idx'))
