@@ -48,3 +48,59 @@ test('交付未启用也记一条日志', async () => {
   assert.equal(r.status, 'skipped');
   assert.match(fs.readFileSync(D.deliveryLogPath(p), 'utf8'), /交付未启用/);
 });
+
+test('Rule 17A: delivery_upscale 默认 lanczos；local_1080p 直通本地 AI 超分、fps 不符仅转帧率、不可用时回退 lanczos', async () => {
+  assert.equal(core.readDeliverySettings({ context: {} }).upscale, 'lanczos');
+  assert.equal(core.readDeliverySettings({ context: { delivery_upscale: 'local_1080p' } }).upscale, 'local_1080p');
+  assert.ok(core.UI_CONTEXT_KEYS.includes('delivery_upscale'));
+
+  const src = path.join(tmp, 'ep31.mp4');
+  const up = path.join(tmp, 'ep31_1080p.mp4');
+  fs.writeFileSync(src, '720p');
+  fs.writeFileSync(up, '1080p');
+
+  // 1) local_1080p 成功且已 1920x1080@30 → 直接返回 _1080p.mp4，不调 lanczos
+  const ffCalls1 = [];
+  const r1 = await D.ensureDeliverySpec(src, {
+    upscale: 'local_1080p',
+    projectId: 'p1',
+    deps: {
+      probe: async (f) => (f === up ? { width: 1920, height: 1080, fps: 30 } : { width: 1280, height: 720, fps: 30 }),
+      upscaleLocal: async () => ({ outputAbs: up, reused: false }),
+      ffmpeg: async (args) => { ffCalls1.push(args); },
+    },
+  });
+  assert.equal(r1, up);
+  assert.equal(ffCalls1.length, 0);
+
+  // 2) local_1080p 返回 24fps → 仅补 fps=30，不做 lanczos 放大
+  const ffCalls2 = [];
+  const r2 = await D.ensureDeliverySpec(src, {
+    upscale: 'local_1080p',
+    projectId: 'p1',
+    deps: {
+      probe: async (f) => (f === up ? { width: 1920, height: 1080, fps: 24 } : { width: 1280, height: 720, fps: 24 }),
+      upscaleLocal: async () => ({ outputAbs: up, reused: true }),
+      ffmpeg: async (args) => { ffCalls2.push(args); },
+    },
+  });
+  assert.equal(r2, path.join(tmp, 'ep31_1080p_1080p30.mp4'));
+  assert.equal(ffCalls2.length, 1);
+  assert.doesNotMatch(ffCalls2[0].join(' '), /lanczos/);
+  assert.match(ffCalls2[0].join(' '), /fps=30/);
+
+  // 3) local_1080p 失败/不可用 → 回退 lanczos 并输出标准 1920x1080@30
+  const ffCalls3 = [];
+  const r3 = await D.ensureDeliverySpec(src, {
+    upscale: 'local_1080p',
+    projectId: 'p1',
+    deps: {
+      probe: async () => ({ width: 1280, height: 720, fps: 30 }),
+      upscaleLocal: async () => { throw new Error('本地超分暂未就绪'); },
+      ffmpeg: async (args) => { ffCalls3.push(args); },
+    },
+  });
+  assert.equal(r3, path.join(tmp, 'ep31_1080p30.mp4'));
+  assert.equal(ffCalls3.length, 1);
+  assert.match(ffCalls3[0].join(' '), /lanczos/);
+});

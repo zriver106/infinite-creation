@@ -3,7 +3,7 @@ name: h3-prompt-writing
 description: Write MiniMax H3 video generation prompts for T2VA, I2VA, FL2VA, L2VA, and Ref2VA. Use when rewriting multimodal requests into H3 prompt structures, composing integrated_multimodal_description, overall_soundscape, and non_diegetic_music, aligning keyframes, or defining reference labels for images, videos, and audio. Also covers storyboard-contract driven multi-segment generation: drafting a storyboard.json from a novel/script with a local or remote LLM, then compiling it into consistent per-segment H3 prompts (Ref2VA/T2VA first segment + FL2VA continuations) with no repeated segments and no positional or identity drift.
 compatibility: Portable to any agent that can read local files — no external API calls, MiniMax Hub tools, or proprietary runtime required. The agents/openai.yaml file only adds optional ChatGPT/Codex UI metadata; it does not restrict the skill to OpenAI agents.
 ---
-<!-- rulebook:generated rules-eca6d00f20 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
+<!-- rulebook:generated rules-6836211e41 本文件由 M\工具\rulebook_build.py 从 src/ 生成，不要手改 -->
 
 ## 地图（写视频提示词）：使用方法
 
@@ -31,21 +31,21 @@ compatibility: Portable to any agent that can read local files — no external A
 | PC | PC 通话声音（E-002、E-005） | 分册 | L938–L946 | call |
 | F5V | F5 多人同场多视角定义图（_MV） | 分册 | L948–L970 | 两人及以上 |
 | F6V | F6 场景多视角总图与机位场景图 | 分册 | L972–L986 | 本镜地点有过审的场景多视角总图 |
-| H1 | H1 镜头、运镜与打戏节奏 | 分册 | L988–L1051 | 有运镜、动作、打戏 |
-| H1W | H1W 行进中的戏与静态对话（H1-005） | 分册 | L1053–L1070 | walk |
-| H2C | H2C 表现通用 | 分册 | L1072–L1081 | 有【表现】行 |
-| H2 | H2 Q版与特效 | 分册 | L1083–L1147 | 【表现】Q版/特效 |
-| H2L | H2L 流行语与谐音 | 分册 | L1149–L1161 | 【表现】流行语/谐音/段子 |
-| H2G | H2G 开场画面与光幕位置（每镜必读） | 分册 | L1163–L1176 | 每次 |
-| J | J 资产与绑定 | 分册 | L1178–L1226 | 绑定、参考图有疑问、绑了场景 |
-| L | L 现实逻辑与剧情 | 分册 | L1228–L1264 | 有交易、冲突、回忆 |
-| B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L1266–L1307 | 用到时再查 |
-| Q | Q 审片 | 分册 | L1309–L1436 | 用到时再查 |
-| X | X 导出、合成与交付 | 分册 | L1438–L1622 | 用到时再查 |
-| G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1624–L1705 | 规划一场时读一次 |
+| H1 | H1 镜头、运镜与打戏节奏 | 分册 | L988–L1052 | 有运镜、动作、打戏 |
+| H1W | H1W 行进中的戏与静态对话（H1-005） | 分册 | L1054–L1071 | walk |
+| H2C | H2C 表现通用 | 分册 | L1073–L1082 | 有【表现】行 |
+| H2 | H2 Q版与特效 | 分册 | L1084–L1148 | 【表现】Q版/特效 |
+| H2L | H2L 流行语与谐音 | 分册 | L1150–L1162 | 【表现】流行语/谐音/段子 |
+| H2G | H2G 开场画面与光幕位置（每镜必读） | 分册 | L1164–L1177 | 每次 |
+| J | J 资产与绑定 | 分册 | L1179–L1227 | 绑定、参考图有疑问、绑了场景 |
+| L | L 现实逻辑与剧情 | 分册 | L1229–L1265 | 有交易、冲突、回忆 |
+| B2 | B2 生成模式、全参考与多段（冷门） | 分册 | L1267–L1308 | 用到时再查 |
+| Q | Q 审片 | 分册 | L1310–L1437 | 用到时再查 |
+| X | X 导出、合成与交付 | 分册 | L1439–L1623 | 用到时再查 |
+| G9 | G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词 | 分册 | L1625–L1706 | 规划一场时读一次 |
 
 地图结束。下面是基础规则。
-本段校验码：F5028DAB
+本段校验码：FCB257CB
 
 ## A 铁律与流程
 

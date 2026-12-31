@@ -215,3 +215,76 @@ test('tools/local_upscale.py：CPU 真实 2 帧 64×36→192×108 含音轨真�
   assert.equal(vStream.r_frame_rate, '24/1');
   assert.equal(Number(vStream.nb_frames), 2);
 });
+
+test('Rule 17A (upscaleFileLocal1080p): 复用同源有效 _1080p.mp4、共享互斥锁防撞显存、runExclusiveVideo 内不死锁', async () => {
+  const ex = path.join(tmp, 'data', 'projects', 'p-del17', 'exports');
+  fs.mkdirSync(ex, { recursive: true });
+  const srcAbs = path.join(ex, 'ep32_720p.mp4');
+  const sibAbs = path.join(ex, 'ep32_720p_1080p.mp4');
+  fs.writeFileSync(srcAbs, 'src');
+  fs.writeFileSync(sibAbs, 'already-1080p');
+
+  let localCalls = 0;
+  let active = 0;
+  let maxActive = 0;
+  m.setLocalUpscaleHooksForTest({
+    probe: async (f) => (f === sibAbs ? { width: 1920, height: 1080, duration: 10 } : { width: 1280, height: 720, duration: 10 }),
+    freeVram: async () => {},
+    runLocal: async ({ output }) => {
+      localCalls++;
+      active++;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((r) => setTimeout(r, 30));
+      active--;
+      fs.writeFileSync(output, 'new-1080p');
+    },
+  });
+  try {
+    // 1) 同源 _1080p.mp4 已有效 → 直接复用，0 次本地超分
+    const rReuse = await m.upscaleFileLocal1080p('p-del17', srcAbs);
+    assert.equal(rReuse.reused, true);
+    assert.equal(rReuse.outputAbs, sibAbs);
+    assert.equal(localCalls, 0);
+
+    // 2) 无现成 _1080p.mp4 且在 runExclusiveVideo 内调用 → 不死锁且互斥串行
+    const fakeEnv = path.join(tmp, 'fake-del17');
+    fs.mkdirSync(fakeEnv, { recursive: true });
+    const py = path.join(fakeEnv, 'python.exe');
+    const sc = path.join(fakeEnv, 'local_upscale.py');
+    const md = path.join(fakeEnv, 'realesr-general-x4v3.pth');
+    fs.writeFileSync(py, ''); fs.writeFileSync(sc, ''); fs.writeFileSync(md, '');
+    process.env.IC_LOCAL_UPSCALE_PYTHON = py;
+    process.env.IC_LOCAL_UPSCALE_SCRIPT = sc;
+    process.env.IC_LOCAL_UPSCALE_MODEL = md;
+
+    const aSrc = path.join(ex, 'ep33_720p.mp4');
+    const bSrc = path.join(ex, 'ep34_720p.mp4');
+    fs.writeFileSync(aSrc, 'a'); fs.writeFileSync(bSrc, 'b');
+    m.setLocalUpscaleHooksForTest({
+      probe: async (f) => (f.includes('_1080p') ? { width: 1920, height: 1080, duration: 10 } : { width: 1280, height: 720, duration: 10 }),
+      freeVram: async () => {},
+      runLocal: async ({ output }) => {
+        localCalls++;
+        active++;
+        maxActive = Math.max(maxActive, active);
+        await new Promise((r) => setTimeout(r, 30));
+        active--;
+        fs.writeFileSync(output, 'new-1080p');
+      },
+    });
+    const { runExclusiveVideo } = await import('../lib/core/render-gate.js');
+    const [ra, rb] = await runExclusiveVideo(() => Promise.all([
+      m.upscaleFileLocal1080p('p-del17', aSrc),
+      m.upscaleFileLocal1080p('p-del17', bSrc),
+    ]));
+    assert.equal(ra.reused, false);
+    assert.equal(rb.reused, false);
+    assert.equal(localCalls, 2);
+    assert.equal(maxActive, 1, '两个本地超分必须共享互斥锁串行，绝不撞显存');
+  } finally {
+    m.setLocalUpscaleHooksForTest(null);
+    delete process.env.IC_LOCAL_UPSCALE_PYTHON;
+    delete process.env.IC_LOCAL_UPSCALE_SCRIPT;
+    delete process.env.IC_LOCAL_UPSCALE_MODEL;
+  }
+});

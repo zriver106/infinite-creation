@@ -1,10 +1,10 @@
 {
  "skill": "h3-prompt-writing",
  "set": "写视频提示词",
- "version": "rules-eca6d00f20",
+ "version": "rules-6836211e41",
  "file": "规则全文.md",
- "file_md5": "121EB5C01B149B8DF98A9033A0476B6D",
- "total_lines": 1705,
+ "file_md5": "FE855E889356879B408848BDAA6481A2",
+ "total_lines": 1706,
  "base_end_line": 450,
  "base_chars": 38422,
  "base_budget_chars": 40000,
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 3064,
-   "checksum": "F5028DAB"
+   "checksum": "FCB257CB"
   },
   {
    "id": "A",
@@ -129,8 +129,8 @@
    "when": [
     "dialogue"
    ],
-   "chars": 10370,
-   "checksum": "247BF965"
+   "chars": 10418,
+   "checksum": "D17D3FC4"
   },
   {
    "id": "E2",
@@ -213,19 +213,19 @@
    "title": "H1 镜头、运镜与打戏节奏",
    "tier": "volume",
    "start": 988,
-   "end": 1051,
+   "end": 1052,
    "when": [
     "motion"
    ],
-   "chars": 7919,
-   "checksum": "11EC9FA6"
+   "chars": 8000,
+   "checksum": "402BDF3B"
   },
   {
    "id": "H1W",
    "title": "H1W 行进中的戏与静态对话（H1-005）",
    "tier": "volume",
-   "start": 1053,
-   "end": 1070,
+   "start": 1054,
+   "end": 1071,
    "when": [
     "walk"
    ],
@@ -236,8 +236,8 @@
    "id": "H2C",
    "title": "H2C 表现通用",
    "tier": "volume",
-   "start": 1072,
-   "end": 1081,
+   "start": 1073,
+   "end": 1082,
    "when": [
     "expression_any"
    ],
@@ -248,8 +248,8 @@
    "id": "H2",
    "title": "H2 Q版与特效",
    "tier": "volume",
-   "start": 1083,
-   "end": 1147,
+   "start": 1084,
+   "end": 1148,
    "when": [
     "expression_qv"
    ],
@@ -260,8 +260,8 @@
    "id": "H2L",
    "title": "H2L 流行语与谐音",
    "tier": "volume",
-   "start": 1149,
-   "end": 1161,
+   "start": 1150,
+   "end": 1162,
    "when": [
     "expression_slang"
    ],
@@ -272,8 +272,8 @@
    "id": "H2G",
    "title": "H2G 开场画面与光幕位置（每镜必读）",
    "tier": "volume",
-   "start": 1163,
-   "end": 1176,
+   "start": 1164,
+   "end": 1177,
    "when": [
     "always"
    ],
@@ -284,8 +284,8 @@
    "id": "J",
    "title": "J 资产与绑定",
    "tier": "volume",
-   "start": 1178,
-   "end": 1226,
+   "start": 1179,
+   "end": 1227,
    "when": [
     "binding",
     "scene"
@@ -297,8 +297,8 @@
    "id": "L",
    "title": "L 现实逻辑与剧情",
    "tier": "volume",
-   "start": 1228,
-   "end": 1264,
+   "start": 1229,
+   "end": 1265,
    "when": [
     "logic"
    ],
@@ -309,8 +309,8 @@
    "id": "B2",
    "title": "B2 生成模式、全参考与多段（冷门）",
    "tier": "volume",
-   "start": 1266,
-   "end": 1307,
+   "start": 1267,
+   "end": 1308,
    "when": [
     "rare"
    ],
@@ -321,8 +321,8 @@
    "id": "Q",
    "title": "Q 审片",
    "tier": "volume",
-   "start": 1309,
-   "end": 1436,
+   "start": 1310,
+   "end": 1437,
    "when": [
     "rare"
    ],
@@ -333,8 +333,8 @@
    "id": "X",
    "title": "X 导出、合成与交付",
    "tier": "volume",
-   "start": 1438,
-   "end": 1622,
+   "start": 1439,
+   "end": 1623,
    "when": [
     "rare"
    ],
@@ -345,8 +345,8 @@
    "id": "G9",
    "title": "G9 样例：一场 → 时刻 → 生成段 → 一段完整提示词",
    "tier": "volume",
-   "start": 1624,
-   "end": 1705,
+   "start": 1625,
+   "end": 1706,
    "when": [
     "plan"
    ],

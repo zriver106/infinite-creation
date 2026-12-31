@@ -65,3 +65,9 @@ test('Rule 15B: 相邻跨镜台词子句重复检测（EP26 #33/#34 院门锁换
   const all = findAdjacentDialogueDuplicates([s33, { id: 'ins', chapter: '第26章', idx: 33.5, mode: 'ui_insert', dialogue: '系统：提示' }, s34]);
   assert.equal(all.length, 1);
 });
+
+test('Rule 17B: <d> 连续气口免标点停顿直过 DIALOGUE_NOT_IN_D；漏字仍拦截', () => {
+  assert.deepEqual(codes(checkDialogueInD('江澈：等一下，你先别走？', 'a <d>[Chinese] 等一下你先别走</d>')), []);
+  assert.deepEqual(codes(checkDialogueInD('江澈：行。我马上办。', 'a <d>[Chinese] 行我马上办</d>')), []);
+  assert.deepEqual(codes(checkDialogueInD('江澈：等一下，你先别走？', 'a <d>[Chinese] 等一下</d>')), ['DIALOGUE_NOT_IN_D']);
+});

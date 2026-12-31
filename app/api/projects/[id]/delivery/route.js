@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server';
 import path from 'node:path';
 import {
   Projects, withWriteContext, readDeliverySettings, readDeliveryLog,
-  DELIVERY_DIR_KEY, DELIVERY_ENABLED_KEY, DELIVERY_PREVIEW_KEY,
+  DELIVERY_DIR_KEY, DELIVERY_ENABLED_KEY, DELIVERY_PREVIEW_KEY, DELIVERY_UPSCALE_KEY, DELIVERY_UPSCALE_MODES,
 } from '@/lib/core/index.js';
 import { validateDeliveryDir } from '@/lib/core/delivery-copy.js';
 
@@ -57,7 +57,11 @@ export async function PUT(req, { params }) {
     if (!['auto', 'warn', 'block'].includes(body.stale_gate)) return NextResponse.json({ error: "stale_gate 只能是 'auto' / 'warn' / 'block'（剧本已变、分镜过期时导出：auto＝480p 预出片提醒、720p 及以上或正式交付拦）" }, { status: 400 });
     writes.push(['stale_gate', body.stale_gate]);
   }
-  if (!writes.length) return NextResponse.json({ error: '缺少 dir / enabled / preview / canvas / stale_gate' }, { status: 400 });
+  if (body && body.upscale !== undefined) {
+    if (!DELIVERY_UPSCALE_MODES.includes(body.upscale)) return NextResponse.json({ error: "upscale 只能是 'lanczos' / 'local_1080p'" }, { status: 400 });
+    writes.push([DELIVERY_UPSCALE_KEY, body.upscale]);
+  }
+  if (!writes.length) return NextResponse.json({ error: '缺少 dir / enabled / preview / upscale / canvas / stale_gate' }, { status: 400 });
   return withWriteContext('PUT /api/projects/:id/delivery', () => {
     for (const [k, v] of writes) Projects.setContextKey(id, k, v);
     return NextResponse.json(payload(id));
