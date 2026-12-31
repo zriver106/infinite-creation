@@ -1,9 +1,9 @@
 {
  "skill": "h3-prompt-writing",
  "set": "写视频提示词",
- "version": "rules-6836211e41",
+ "version": "rules-9231332667",
  "file": "规则全文.md",
- "file_md5": "FE855E889356879B408848BDAA6481A2",
+ "file_md5": "90C3D414FA69270EAC82A419DB208EF7",
  "total_lines": 1706,
  "base_end_line": 450,
  "base_chars": 38422,
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 3064,
-   "checksum": "FCB257CB"
+   "checksum": "E1911733"
   },
   {
    "id": "A",
@@ -113,31 +113,31 @@
    "title": "E0 静默与人声背景（E-009、E-013）",
    "tier": "volume",
    "start": 553,
-   "end": 569,
+   "end": 570,
    "when": [
     "always"
    ],
-   "chars": 1164,
-   "checksum": "FD9FA702"
+   "chars": 1224,
+   "checksum": "7FCC602E"
   },
   {
    "id": "E",
    "title": "E 人声与台词",
    "tier": "volume",
-   "start": 571,
-   "end": 665,
+   "start": 572,
+   "end": 667,
    "when": [
     "dialogue"
    ],
-   "chars": 10418,
-   "checksum": "D17D3FC4"
+   "chars": 10353,
+   "checksum": "95C539A0"
   },
   {
    "id": "E2",
    "title": "E2 多人同镜（开口、视线）",
    "tier": "volume",
-   "start": 667,
-   "end": 692,
+   "start": 669,
+   "end": 694,
    "when": [
     "multi",
     "call"
@@ -149,8 +149,8 @@
    "id": "FX",
    "title": "F9 一致性细则（待测：前景半截头肩、机位景别、座位姿态、桌面道具、背景人群、视线、开场状态句、关键道具）",
    "tier": "volume",
-   "start": 694,
-   "end": 885,
+   "start": 696,
+   "end": 887,
    "when": [
     "multi",
     "prop",
@@ -164,8 +164,8 @@
    "id": "P",
    "title": "P 手机（FX-011、FX-012）",
    "tier": "volume",
-   "start": 887,
-   "end": 936,
+   "start": 889,
+   "end": 938,
    "when": [
     "phone"
    ],
@@ -176,8 +176,8 @@
    "id": "PC",
    "title": "PC 通话声音（E-002、E-005）",
    "tier": "volume",
-   "start": 938,
-   "end": 946,
+   "start": 940,
+   "end": 948,
    "when": [
     "call"
    ],
@@ -188,8 +188,8 @@
    "id": "F5V",
    "title": "F5 多人同场多视角定义图（_MV）",
    "tier": "volume",
-   "start": 948,
-   "end": 970,
+   "start": 950,
+   "end": 972,
    "when": [
     "multi"
    ],
@@ -200,8 +200,8 @@
    "id": "F6V",
    "title": "F6 场景多视角总图与机位场景图",
    "tier": "volume",
-   "start": 972,
-   "end": 986,
+   "start": 974,
+   "end": 988,
    "when": [
     "scene_mv"
    ],
@@ -212,13 +212,13 @@
    "id": "H1",
    "title": "H1 镜头、运镜与打戏节奏",
    "tier": "volume",
-   "start": 988,
+   "start": 990,
    "end": 1052,
    "when": [
     "motion"
    ],
-   "chars": 8000,
-   "checksum": "402BDF3B"
+   "chars": 7537,
+   "checksum": "94066EA9"
   },
   {
    "id": "H1W",

@@ -5,7 +5,7 @@ E-001 移到分卷 E2（两人及以上同镜时读）；E-009 静默锁、E-013
 
 ### 〔E-003〕 Dialogue window = visible speaking mouth — 台词时间窗与可见开口对齐
 
-H3 places each `<d>` line by the time window it is written in and lip-syncs it to a face it can see. If the window falls while the speaker is still off screen, walking in, turned away or covered, the line is either given to another visible face or heard with no matching mouth. 2026-11-18 (a1 16-R-V1 #18): the female classmate's line was written for 3-6s but she was turned sideways with a hand at her cheek; QC could not confirm her lips. The rewrite said "0-3s nobody speaks; the line starts at 3s; she turns three-quarter to the camera, mouth visible, hand never covers it", and it passed. For every shot with a line:
+H3 places each `<d>` line by the time window it is written in and lip-syncs it to a face it can see. If the window falls while the speaker is off screen, walking in, turned away or covered, the line falls on another face or lacks a mouth. For every shot with a line:
 
 1. **An on-screen line sits only in a window where its speaker is already in frame, facing the camera at least three-quarter (hard rule: a pure profile or a back view never counts as a visible mouth), mouth clearly visible and not covered (no hand, cup, phone or other person in front of it), and doing a speaking action** (turning or leaning toward the listener, a gesture). Write the start second: `the line starts at <t>s`.
 2. **Before the speaker enters the frame, while he walks in, while his back is turned or his mouth is hidden, there is no on-screen line.** Move the line to a window where rule 1 holds, or write it as an off-screen voice (画外音): `an off-screen voice (Sx), <emotion>, says <d>[Chinese] …</d>; nobody on screen moves their lips`, or leave the window without dialogue.
@@ -80,7 +80,7 @@ IC 装配参考素材的顺序固定为：人物图 → 场景图 → 道具图 
 
 - 目的：音色只来自音色参考（E-006）；写 low、deep，H3 就改嗓子，前后镜声音不同。
 - 做法：`<d>` 前按 `(Sx), <情绪>, <语速>, in his/her usual voice` 的顺序写（同 C-001 第 8 条、E-007）；台词可加音量 shout / whisper，心声句不加；语调 rising / trembling / flat 可用；同一人每镜描述固定。
-- 要求：不写 low、deep、high、sharp、husky、raspy、bright、young male voice、低沉、沙哑；心声句、电话声同样只填 usual voice（听筒 tinny 可留）；D-002 系统声固定句除外。
+- 要求：禁 low/deep/high/sharp/husky/raspy/bright/young male voice/低沉/沙哑、`lowers his/her voice`/`lowered voice`/`voice drops`（拉低 F0 80–100Hz）；明亮声线 `<d>` 前禁 `hushed`/`softer`/`subdued`/`sheepish, trailing off`；D-002 除外。
 - 校验：存稿检查退回音高音色词；逐句看 `<d>` 前只有上述词和 usual voice。正例：`She (S2), annoyed, fast, in her usual voice, says <d>…</d>`
 - 反例：上一镜 `in a low husky voice`、下一镜 `in a bright sharp voice`，同一人两种嗓子。
 - 开朗、热情不写 bright（模型当成音色），写表情和情绪：`Xiao Meng (S1), cheerful and smiling, brisk, in his usual voice, says <d>…</d>`。
@@ -93,3 +93,4 @@ IC 装配参考素材的顺序固定为：人物图 → 场景图 → 道具图 
 - Mood、氛围句只写形容词，不写问句、不写任何人的口吻；不写 chatter、murmuring 这类会被念出来的人声；一句台词中间的「……」拆成两句写。
 - 超过 20 字的句子不同时写「轻声」和「快」，模型会改词、吞字。
 - 正例：`3-4s: cut to Xiao Meng, mouth closed. 4-6s: <d>…</d>`；反例：`3s: cut to Xiao Meng; 3-5s: <d>…</d>`（台词出在上一格江澈脸上）。
+- 静音窗/无 `<d>` 镜禁张嘴/欲言又止（`mouth hangs open`/`as if to retort`/`lips part halfway`/`opens it again`）；改闭唇（`jaw clenched, lips pressed tightly shut`/`bites lower lip tightly`/`lips sealed`）或补 `<d>` 气音。
