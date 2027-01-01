@@ -79,6 +79,34 @@ describe('Rule 21B — cameraStareInDialogueRisks 预检', () => {
     ).length > 0);
   });
 
+  test('命中 EP01 #40 / EP02 #01 等带角度插入语 Tier 2 变体且不误伤行内否定', () => {
+    assert.ok(cameraStareInDialogueRisks(
+      'His face turned about thirty degrees off front toward the camera, both eyes and mouth in view. Han Zhicheng (S1) says <d>[Chinese] 这份方案重写。</d>',
+      { dialogue: '韩志成：这份方案重写。' },
+    ).length > 0);
+    assert.ok(cameraStareInDialogueRisks(
+      'Her face three-quarter to the camera, mouth visible. Xu Manning (S1) says <d>[Chinese] 我们分手吧。</d>',
+      { dialogue: '许曼宁：我们分手吧。' },
+    ).length > 0);
+    assert.ok(cameraStareInDialogueRisks(
+      'His chin swings sharply toward the camera. He (S1) says <d>[Chinese] 谁说的？</d>',
+      { dialogue: '江澈：谁说的？' },
+    ).length > 0);
+    assert.ok(cameraStareInDialogueRisks(
+      'His face is toward the camera, about twenty degrees off front. He (S1) says <d>[Chinese] 信号不好。</d>',
+      { dialogue: '江澈：信号不好。' },
+    ).length > 0);
+    // 行内否定句必须零误伤（包括 Rule 21A 正例句式）
+    assert.deepEqual(cameraStareInDialogueRisks(
+      'He turns his head and eyes right directly onto seated Jiang Che—never toward the camera lens. Han Zhicheng (S1) says <d>[Chinese] 十二点前交。</d>',
+      { dialogue: '韩志成：十二点前交。' },
+    ), []);
+    assert.deepEqual(cameraStareInDialogueRisks(
+      'Her head angled slightly left, not toward the camera. She (S1) says <d>[Chinese] 知道了。</d>',
+      { dialogue: '唐知夏：知道了。' },
+    ), []);
+  });
+
   test('放行对手锚定同框、画外对手、否定句、Space 机位朝向及纯 OS/旁白/系统', () => {
     const goodInFrame = [
       'Space: Jiang Che sits facing the camera.',
