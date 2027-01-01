@@ -45,10 +45,12 @@ describe('Rule 21A — 规则书去「面朝镜头」毒规', () => {
     assert.match(fx27, /three-quarter profile, eyes locked on/);
     assert.match(fx27, /侧向双人中景/);
     assert.match(fx27, /eyes locked past the frame edge/);
+    assert.match(fx27, /独白\/自言自语/);
+    assert.match(fx27, /手持\/出示道具/);
 
     const e003 = RULEBOOK.slice(RULEBOOK.indexOf('### 〔E-003〕'), RULEBOOK.indexOf('#### 〔E-004〕'));
     assert.doesNotMatch(e003, /facing the camera at least three-quarter/);
-    assert.match(e003, /turned at least three-quarter toward the addressee/);
+    assert.match(e003, /three-quarter toward addressee/);
   });
 });
 
@@ -136,6 +138,44 @@ describe('Rule 21B — cameraStareInDialogueRisks 预检', () => {
       { dialogue: '唐知夏：滚开！', visual: '餐厅冲突' },
     ).length > 0);
   });
+
+  test('Rule 21D：拦截独白 0° 盯镜头与手持道具怼镜头展示，豁免合法背面朝镜头及直播/视频通话', () => {
+    // 独白自言自语 0° 盯镜头
+    assert.ok(cameraStareInDialogueRisks(
+      'Alone in the room, his face is turned toward the camera. Jiang Che (S1), amused, says <d>[Chinese] 省事了！</d>',
+      { dialogue: '江澈：省事了！', visual: '江澈独自一人看着手里的工具' },
+    ).length > 0);
+    // 手持道具怼向镜头（带台词 & 无台词均拦）
+    assert.ok(cameraStareInDialogueRisks(
+      'He is holding the phone screen toward the camera and says <d>[Chinese] 你看这个。</d>',
+      { dialogue: '物业经理：你看这个。' },
+    ).length > 0);
+    assert.ok(cameraStareInDialogueRisks(
+      'He raises the pill bottle directly to the camera beside his cheek.',
+      { dialogue: '' },
+    ).length > 0);
+    assert.ok(cameraStareInDialogueRisks(
+      'She shows a paper contract straight to the camera.',
+      { dialogue: '' },
+    ).length > 0);
+    // 放行：否定句、合法的手机背面朝镜头、以及视频通话/直播/门铃豁免
+    assert.deepEqual(cameraStareInDialogueRisks(
+      'He never raises the pill bottle toward the camera; he looks down at the pill in his palm.',
+      { dialogue: '江澈：就这颗。' },
+    ), []);
+    assert.deepEqual(cameraStareInDialogueRisks(
+      'He holds the back of the phone toward the camera; the screen faces him.',
+      { dialogue: '江澈：喂？' },
+    ), []);
+    assert.deepEqual(cameraStareInDialogueRisks(
+      'He holds the phone toward the camera.',
+      { visual: '江澈正在直播带货' },
+    ), []);
+    assert.deepEqual(cameraStareInDialogueRisks(
+      'She shows the document directly to the camera.',
+      { visual: 'video call screen' },
+    ), []);
+  });
 });
 
 describe('Rule 21C — clip-qa eyeline_camera_stare 硬伤项', () => {
@@ -151,6 +191,8 @@ describe('Rule 21C — clip-qa eyeline_camera_stare 硬伤项', () => {
     const normal = { lines: ['韩志成：你再改一下！'], eyelineExempt: false };
     assert.ok(QA.qaKeysFor(normal).includes('eyeline_camera_stare'));
     assert.match(QA.qaPrompt(normal), /看镜头／视线脱靶（eyeline_camera_stare）/);
+    assert.match(QA.qaPrompt(normal), /Vlog 主播口播/);
+    assert.match(QA.qaPrompt(normal), /直播带货式展示/);
 
     assert.ok(!QA.qaKeysFor({ lines: [] }).includes('eyeline_camera_stare'));
     assert.ok(!QA.qaKeysFor({ lines: ['江澈（心声）：完了。'] }).includes('eyeline_camera_stare'));
