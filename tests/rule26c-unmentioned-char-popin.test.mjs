@@ -40,6 +40,34 @@ test('Rule 26C-1: unmentionedBoundCharacters catches EP05 #27 extra bound charac
     ),
     [],
   );
+  // Rule 26C denoise 1: single-character pronoun shot (EP12 #32)
+  assert.deepEqual(
+    unmentionedBoundCharacters(
+      { visual: '直接切。他挂了电话把手机卡回支架。', dialogue: '' },
+      [{ id: 'c1', category: 'character', name: '江澈' }],
+    ),
+    [],
+  );
+  // Rule 26C denoise 2: phone-call remote party bound for voice ref (EP12 #36/#38)
+  assert.deepEqual(
+    unmentionedBoundCharacters(
+      { visual: '江澈坐在驾驶座，右手把手机贴在右耳边接听。', dialogue: '江澈：我啊，街上闲逛呢。' },
+      [{ id: 'c1', category: 'character', name: '江澈' }, { id: 'c6', category: 'character', name: '程晓棠' }],
+    ),
+    [],
+  );
+  assert.deepEqual(
+    unmentionedBoundCharacters(
+      { visual: '电话接通，江澈沉默听着。', dialogue: '', audio_ids: ['c6'] },
+      [{ id: 'c1', category: 'character', name: '江澈' }, { id: 'c6', category: 'character', name: '程晓棠' }],
+    ),
+    [],
+  );
+  // Rule 26C denoise 3: modifier tail alias (支架青年 / 拿支架青年) and plural role noun (两个青年)
+  const tripod = [{ id: 'c7', category: 'character', name: '拿手机支架的青年' }, { id: 'c2', category: 'character', name: '拎纸袋的青年' }];
+  assert.deepEqual(unmentionedBoundCharacters({ visual: '两个青年跟在他身后。', dialogue: '' }, tripod), []);
+  assert.deepEqual(unmentionedBoundCharacters({ visual: '他盯着支架青年删视频。', dialogue: '' }, [tripod[0]]), []);
+  assert.deepEqual(unmentionedBoundCharacters({ visual: '拿支架青年把手机举起。', dialogue: '' }, [tripod[0]]), []);
 });
 
 test('Rule 26C-1: compactPromptBrief preserves unmentioned_bound_characters under >60KB input', () => {
