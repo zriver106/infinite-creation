@@ -44,11 +44,11 @@ test('规则书目录：每个环节引用的规则书都读得到；技能名�
   assert.equal(ruleBookFile('a/b'), '');
 });
 
-test('手册篇目归属：环节都存在；提示词/03、运镜/03、总则/10、11、13 标了冲突或过时', async () => {
+test('手册篇目归属：历史冲突手册已清空（保留空映射兼容手册页）', async () => {
   const { MANUAL_DOC_STAGES } = await import('../lib/shared/index.js');
   const ids = new Set(SKILL_PIPELINE_NODES.map((n) => n.id));
+  assert.deepEqual(MANUAL_DOC_STAGES, {});
   for (const [k, [st]] of Object.entries(MANUAL_DOC_STAGES)) assert.ok(ids.has(st), k + ' → ' + st);
-  for (const k of ['提示词/03', '运镜/03', '总则/10', '总则/11', '总则/13']) assert.ok(MANUAL_DOC_STAGES[k][1], k);
 });
 
 test('旧配置里的 storyboard 环节读时丢掉，不报错', async () => {

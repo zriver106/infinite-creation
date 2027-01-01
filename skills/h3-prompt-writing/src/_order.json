@@ -55,7 +55,7 @@
   "title": "D 系统声与光幕",
   "tier": "volume",
   "when": [
-   "always"
+   "system"
   ],
   "chars": 4439
  },
@@ -136,7 +136,7 @@
  {
   "file": "F5_多视角定义图.md",
   "id": "F5V",
-  "title": "F5 多人同场多视角定义图（_MV）",
+  "title": "F5 多人同场多视角定义图（_MV；有 scene_mv 总图时不加载）",
   "tier": "volume",
   "when": [
    "multi"

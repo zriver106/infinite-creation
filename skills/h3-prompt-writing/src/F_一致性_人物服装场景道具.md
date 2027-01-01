@@ -14,7 +14,7 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 6. **Background per segment.** In a prompt with several `[Shot n]` segments, every segment repeats the same background sentence for its framing: two landmarks plus the crowd (`about thirty guests at eight round tables, most seated, talking quietly, soft focus`). The total number of people and the 3–5 example outfits are two separate sentences: the example outfits are not the headcount. Write the same sentence word for word in every segment of the same place and story stage; jumps between segments come from segments that leave it out.
    **Wide and crowd shots:** named leads are at least medium size or in the foreground with their clothing IDs. **Write the unnamed people's own clothes, positively:** 3–5 of them one by one (all of them when fewer are visible) with garment and colour (`a middle-aged man in a pale yellow short-sleeved shirt, a woman in a wine-red top`), every colour and garment clearly different from the named people in the scene; they stay in the background, softly blurred, not looking at the camera. Also write where they sit or stand, what they are doing and which way they face, as fits the place (`at two or three round tables behind, eating and chatting around each table, side-on or with their backs to the camera`). Keep them off the leads' own table: write that they sit at separate tables several metres behind it; in a reaction shot of the room, put the camera's back to the leads' table and leave that table and every named person out of the frame. Generic wording or a negation alone is not enough. Same people, same words in every shot of the scene. People at the leads' own table and in the next seat count too; otherwise say the seat is empty.
 7. **Who does the action comes from the novel/script**, not from a similar-looking extra; flag a binding that names someone else.
-8. **Headcount lock in every multi-person shot:** `Exactly <N> named people are in the foreground, each only once: <A> (__MINIMAX_H3_REF_a__) in <clothing ID>; <B> (__MINIMAX_H3_REF_b__), a different man with a different face, <clothing ID>, never in <A's garment>. There is never a second <A> or any look-alike of him in the frame.` N counts only named, bound people; a background crowd stays in every segment (F5V-002 item 2). Leads and recurring characters also get `the same face in every shot, same hair, no glasses` unless designed otherwise.
+8. **Headcount lock in every multi-person shot:** `Exactly <N> named people are in the foreground, each only once: <A> (__MINIMAX_H3_REF_a__) in <clothing ID>; <B> (__MINIMAX_H3_REF_b__), a different man with a different face, <clothing ID>, never in <A's garment>.` (Avoid negative duplicate phrasing like `never a second <A>` per B-VIS / FX-039.) N counts only named, bound people; a background crowd stays in every segment (F5V-002 item 2). Leads and recurring characters also get `the same face in every shot, same hair, no glasses` unless designed otherwise.
 9. **No limb without an owner, no second copy of anyone:** every body part at the frame edge belongs to a named, bound person on screen (`<A>'s half-cropped head and right shoulder at the screen-left edge`; never an over-the-shoulder phrase, which E-001 item 3 and gate OFF_OTS_BANNED reject; never the lead as that edge figure while he is also elsewhere in frame). Add `No stray shoulder, hand or arm without an owner enters the frame, and nobody appears twice.`
 10. **Per-shot lock inside a scene:** items 2, 8 and 9 apply to every shot that binds the character, solo, reaction and closing shots included (gate COSTUME_LOCK_MISSING_SOLO, pending).
 11. **Costume change vs. story state:** a costume change switches `costume_ids` only from the first shot where the novel or script shows it (or the costume track logs it, adapt S-023). A story state (injured, dirty, wet, exhausted) keeps the current `costume_ids` and is written as words after the clothing ID in **every** shot until the story ends it, wide shots included (F-002); bind a state image only when an approved one matching the novel exists. A prop-holding variant is not a costume change: bind the prop. Read the costume-state trajectory table when one exists.
@@ -38,36 +38,21 @@ H3 only draws people who have a reference and are named in the prompt, and it fr
 
 #### 〔F-007〕 **No glasses unless the story gives a reason.** Write `no glasses` into each lock sentence; a character with glasses by design keeps the same pair in every shot.
 
-### 〔F-008〕 【待测】人物身份：小角色也写服装 ID 和性别（G01、G02）
-见 F-001 第2、8条；不写会改脸的特写，除非剧情需要且有状态图。
+### 〔F-008〕（已并入 F-001 第 2、8 条，不再重复）
 
 ### 〔F-009〕 【待测】【提示词】正式场合不改服装
 宴会、酒店、门店、办公室等场合不加西装、领带、工牌。服装 ID 后正面写：`<Name> wears exactly the outfit of the reference for the whole shot, with nothing added.`（不写否定列举，不写资产没有的衣物；换装只从剧本那一拍起）。缺句或无依据写 suit/tie/badge 门禁报警告。
 
 ### 〔F-010〕 【待测】【提示词】场景状态按剧情时间轴：菜、道具、陈设
-同一地点桌菜、道具、陈设按状态时间轴（同 adapt S-023）分段：状态未变逐字复用上镜陈设句，状态场景图只从剧情那一拍起绑；出现两镜以上的道具须绑资产。不需读的印刷品、招牌、屏幕写 `the printed page shows only colour blocks and photos, no legible text`；制服胸牌、工牌小字写 `a plain metal badge with no numbers or letters on it`（近景浅景深虚化，不写否定词）；要看清的字走后期贴图或插入母版。
+同一地点桌菜、道具、陈设按状态时间轴（同 adapt S-023）分段：状态未变逐字复用上镜陈设句，状态场景图只从剧情那一拍起绑；出现两镜以上的道具须绑资产。不需读的印刷品、招牌、屏幕写 `the printed page shows only colour blocks and photos, no legible text`；制服胸牌、工牌小字写 `a plain metal badge with no numbers or letters on it`（属 B-VIS 允许的远景无字结构性白名单）；要看清的字走后期贴图或插入母版。
 
-### 〔F-030〕 衔接状态与 22 帧接链（Andy 12-05，取代单帧接链）
+### 〔F-030〕 衔接状态与 22 帧接链（统一接/断判定表与单一静音余量）
 
-- brief 的 `link_state` 写本镜两个状态：首帧（本镜开头是否接上一镜，含上一集末镜）、尾帧（下一镜是否接本镜）。
-- **衔接首帧（接链段）**：开头 0.92 秒（22 帧）是上一镜最后的画面和声音，成片里剪掉。第一句台词从 1.5 秒之后开始，开头 22 帧内不切机位；人物外貌、服装、站位接着上一镜，不另编。机位、背景、客人、座椅照上一镜最后一段写，否则片子会中途换背景。
-- **衔接尾帧（被接段，brief 有 `link_tail_rule`）**：最后约 0.92 秒会钉到下一镜开头。最后一句台词在结尾前 1.5 秒说完，最后 22 帧里不切机位、不开新动作，动作可以延续。
-- 没有切换依据（原著或分镜写了换装、换发、受伤）就不写换装、换发；切换点那一镜照新状态的参考图写。
-- 预检报接缝两边 1.5 秒内有台词就重写（模型开口提前、收尾拖后约半秒）。
-- 下面三种，本镜改「无需衔接」直接切，按自己首帧写：承接段出过毛病（上一镜本就要重做就等它）；上一镜末尾站在本镜某人位置的是另一个人（同款衣服会被认成他）；上一镜末尾是本镜第一个开口的人还在说话（模型一开头就接话，被剪掉）。
+- **单一静音余量**：接缝两侧均留足 **1.5s** 无台词（`衔接首帧` 开头 0.92s/22 帧剪掉，第一句 `<d>` 从 1.5s 后起；`衔接尾帧` 最后一句在镜尾前 1.5s 说完，最后 22 帧不切机位、不开新动作）。
+- **接 / 断唯一判定表**：
+  - **接（衔接首帧）**：同场连续时间、同机位/近机位、无换装/换发/新伤、且下述“断”条件均不命中。
+  - **断（无需衔接，直接切）**：跨场景/跳时/闪回/插入镜；承接段出过毛病；上镜末尾站在本镜某人位置的是另一人；上镜末尾是本镜先开口者仍在说话；180° 反打或双人侧向中景与上镜尾帧构图冲突（FX-039）。
 
 ### 〔F-032〕 指定首帧与机位底图镜
 - 有 `first_frame` 时跳过从零重复全构图，直接从首帧定格姿态、表情、景别演进；0s 头向与表情严对齐首帧，防接头跳变。
 - 同机位连续接续优先承接上镜尾帧，不硬复位母底图；底图镜显式写 1 句后排低幅自然微动；有走位写沿过道绕障不穿家具。
-
-### 〔F-031〕 一致性（规划一场时）
-
-- 场景：每个场一个 scene，写场景资产名，状态写进名字（饭馆·后厨·夜）。同一地点同一状态全剧用同一个名字，同一辆车全剧一个道具名，跨集照用同一资产；状态在戏里变了（灯灭、客人坐满），在那个时刻写出变化，并从这里起分成新的场。
-- 在场都写：画里看得见的有名人物都进 characters，画面边缘、前景、背影、虚焦、镜子倒影、车里、视频通话里的都算；电话那头、门外出声的有名人物进 offscreen。没名字的群演不写名，在 visual 写一句背景人群：几个人、在做什么、便装、不说话，同一场逐字一致。
-- 服装：照剧本场头的服装名。每人第一次出现写 costumes，之后沿用；换装那一刻必须写新的，换装只在剧本写明的那一拍。同一剧情日没换装就一直是这一身，跨场、跨集照接。伤做成服装变体，写清哪一侧、什么样，持续到剧本写好了为止；脏、湿、累写进 visual，不换服装。回忆、跳时写 ages 和那个时期的服装。
-- visual 里写到谁的衣服，照抄他服装资产的描述。
-- 道具：会被看清、拿起、有字或品牌的东西进 props；同一个东西全剧一个名字。能数的写数量和位置；离手写去了谁手里或放在哪；自己的东西写物主和位置（他面前键盘旁、他自己的手机）。
-- 系统是角色：说话写「系统」。光幕不画进视频（后期合成），characters 里不写光幕版，画面只写人物看向身边。
-- dialogue 的说话人必须在这一刻的 characters 或 offscreen 里，名字和资产名一致；旁白除外。
-- 每个场第一个时刻的 visual 开头写开场状态（每人位置和姿势、手里和桌上的东西）；衔接上一场的，和上一场结尾一致，跨集也一样。
-- 资产写名字，系统换成 id。库里没有的起一个名字照写，系统标待建；不借别人的服装、别处的场景顶替。

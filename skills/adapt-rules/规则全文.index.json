@@ -1,12 +1,12 @@
 {
  "skill": "adapt-rules",
  "set": "改编（原著→剧本、分镜）",
- "version": "rules-317daa5731",
+ "version": "rules-9d04a2a9a6",
  "file": "规则全文.md",
- "file_md5": "9329A3DB31FB7C84FCFC7C92A1A0E7CC",
- "total_lines": 773,
- "base_end_line": 631,
- "base_chars": 38809,
+ "file_md5": "9D09D5A9559D244F8157877C8FD650C2",
+ "total_lines": 781,
+ "base_end_line": 633,
+ "base_chars": 38966,
  "base_budget_chars": 40000,
  "budget_chars": 110000,
  "budget_mode": "total",
@@ -22,7 +22,7 @@
     "always"
    ],
    "chars": 995,
-   "checksum": "7A6E2EDE"
+   "checksum": "B3437378"
   },
   {
    "id": "A",
@@ -41,31 +41,31 @@
    "title": "R 剧本（台词读法、心声长短）",
    "tier": "base",
    "start": 95,
-   "end": 268,
+   "end": 270,
    "when": [
     "always"
    ],
-   "chars": 10981,
-   "checksum": "EC1FC0DB"
+   "chars": 11089,
+   "checksum": "366E59C0"
   },
   {
    "id": "S",
    "title": "S 分镜（同场锁、换装、站位、节奏、参考图）",
    "tier": "base",
-   "start": 270,
-   "end": 514,
+   "start": 272,
+   "end": 516,
    "when": [
     "always"
    ],
-   "chars": 15275,
-   "checksum": "91EC14DD"
+   "chars": 15324,
+   "checksum": "A8BFD445"
   },
   {
    "id": "C",
    "title": "C 分镜层心声",
    "tier": "base",
-   "start": 516,
-   "end": 532,
+   "start": 518,
+   "end": 534,
    "when": [
     "always"
    ],
@@ -76,8 +76,8 @@
    "id": "J",
    "title": "J 资产与逐镜绑定（每章写分镜必读）",
    "tier": "base",
-   "start": 534,
-   "end": 630,
+   "start": 536,
+   "end": 632,
    "when": [
     "always"
    ],
@@ -88,37 +88,37 @@
    "id": "H2",
    "title": "H2 表现手段（Q 版、特效、谐音；冷门）",
    "tier": "volume",
-   "start": 635,
-   "end": 659,
+   "start": 637,
+   "end": 661,
    "when": [
     "expression"
    ],
-   "chars": 2613,
-   "checksum": "9FF1B6B6"
+   "chars": 2263,
+   "checksum": "7CDD124A"
   },
   {
    "id": "J2",
    "title": "J2 资产制作（资产分析、派图、审图时读）",
    "tier": "volume",
-   "start": 661,
-   "end": 754,
+   "start": 663,
+   "end": 762,
    "when": [
     "asset"
    ],
-   "chars": 7765,
-   "checksum": "CD66F54D"
+   "chars": 8164,
+   "checksum": "99C89E04"
   },
   {
    "id": "S3",
    "title": "S3 插入镜转人物镜（「插入：」镜读）",
    "tier": "volume",
-   "start": 756,
-   "end": 773,
+   "start": 764,
+   "end": 781,
    "when": [
     "insert"
    ],
-   "chars": 1859,
-   "checksum": "0827C01F"
+   "chars": 1869,
+   "checksum": "2D6A20BD"
   }
  ]
 }

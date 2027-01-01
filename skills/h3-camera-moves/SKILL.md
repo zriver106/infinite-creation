@@ -147,5 +147,5 @@ description: 运镜与镜头手法（MiniMax H3，都市写实 3D 半写实短�
 - base-en §4.4 允许用 `<scenetrans>` 让台词跨切点；手册 M33 第 6 条和第 5 章禁止人声跨切点。本技能按手册（CAM-006）。
 - M41 允许组合表没有含⑦的组合；S14 第 3 条把「两人边走边说」列为最好做的一镜到底，`fight-v44.md` 的 ONE-TAKE 逼近正例也是运镜加两人动作。按手册即应拆镜。
 - 滑动变焦名额：`short-drama-camera-system.md` 写全片 ≤ 1，本次需求写每集 ≤ 1。草稿暂按「全片 ≤ 1」从严。
-- `short-drama-camera-system.md` 主张「平静镜头优先微运镜」，和 M51 第 2 条「非固定机位算难事」、H1-003「无标记按 FIXED」方向相反；本技能按手册。
-- 3D 基底禁「特写 × 平视正面」（camera-system §三·五），心声镜又规定正面近景；本技能不动心声镜写法。
+- `short-drama-camera-system.md` 主张「平静镜头优先微运镜」；现行 `h3-prompt-writing` `H1-003` 已不强制无标记按 FIXED、`F-030` 走 22 帧接链，冲突处以现行 `h3-prompt-writing` 规则书为准。
+- 3D 基底禁「特写 × 平视正面」（camera-system §三·五），心声镜按剧情选机位（不强绑正面近景）。
