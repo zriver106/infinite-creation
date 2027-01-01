@@ -7,11 +7,11 @@ E-001 移到分卷 E2（两人及以上同镜时读）；E-009 静默锁、E-013
 
 H3 places each `<d>` line by the time window it is written in and lip-syncs it to a face it can see. If the window falls while the speaker is off screen, walking in, turned away or covered, the line falls on another face or lacks a mouth. For every shot with a line:
 
-1. **An on-screen line sits only in a window where its speaker is already in frame, facing the camera at least three-quarter (hard rule: a pure profile or a back view never counts as a visible mouth), mouth clearly visible and not covered (no hand, cup, phone or other person in front of it), and doing a speaking action** (turning or leaning toward the listener, a gesture). Write the start second: `the line starts at <t>s`.
+1. **An on-screen line sits only in a window where its speaker is already in frame, turned at least three-quarter toward the addressee (no pure profile/back; eyes on addressee, never the lens; front only for livestream/selfie/video call), mouth unobstructed, doing a speaking action.** Write `the line starts at <t>s`.
 2. **Before the speaker enters the frame, while he walks in, while his back is turned or his mouth is hidden, there is no on-screen line.** Move the line to a window where rule 1 holds, or write it as an off-screen voice (画外音): `an off-screen voice (Sx), <emotion>, says <d>[Chinese] …</d>; nobody on screen moves their lips`, or leave the window without dialogue.
 3. **Say when a window is silent:** `0-3s (no dialogue: nobody says a word in this window)`. When a shot has one line, name it as the only dialogue window.
 4. **Inner monologue (OS), phone voices from the other end and the system voice are always off-screen voices** and follow the OS and faceless-speaker sections above; they need no visible speaking mouth, and every visible face keeps its lips closed during them. (IC 947e856 wording)
-5. **Check before you hand over:** for each `<d>` line list window -> speaker -> in frame and at least three-quarter to the camera (not pure profile, not back view)? -> mouth visible? -> speaking action? Any "no" must be fixed, not just noted.
+5. **Check before hand-over:** each `<d>` -> speaker -> in frame, three-quarter toward addressee (never lens, no pure profile/back)? -> mouth visible? -> speaking action? Fix any "no".
 
 #### 〔E-004〕 **Every line is voiced by H3 in the shot itself, OS and phone voices included.**
    - Every line in the shot's `dialogue` field (spoken, OS, phone voice) appears in `video_prompt` as a `<d>[Chinese] …</d>` line, word for word the same. A change to a line changes `dialogue`, `sub_shots` and `video_prompt` together; read all three back and check they match.

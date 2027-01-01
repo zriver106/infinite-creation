@@ -23,6 +23,7 @@ import { watchWindowExports } from '@/lib/agent/window-resubmit.js';
 import { checkStaleForExport } from '@/lib/core/storyboard-stale.js';
 import { staleLeadIns } from '@/lib/core/lead-in-stale.js';
 import { assertAssembleGate, assembleGateReport, assembleGateReportNeeded, assembleGateWarnText, pendingChaptersText, ASSEMBLE_GATE_CODE } from '@/lib/core/dialogue-d-gate.js';
+import { checkChapterBgmReady } from '@/lib/core/chapter-music.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -83,9 +84,16 @@ export async function POST(req, { params }) {
     done = gateRes.assemble;
     // v6：闸挪到「没有已完成的镜头」检查之前（整章没出完时按章报 409）；原来的 400 文字不变。
     if (!done.length) return NextResponse.json({ error: chapter ? ('章节「' + chapter + '」没有已完成的镜头') : ('没有已完成的分镜' + (gateRes.pendingChapters.length ? '。' + pendingChaptersText(gateRes.pendingChapters) : '')) }, { status: 400 });
+    // Rule 22：enable_bgm 开启且按章导出时，拦截从未配乐（无 music_path、无 cues、非 silence）的章节
+    const p = Projects.get(id);
+    if (chapter) {
+      const chBgm = Chapters.list(id).find((c) => c.title === chapter || c.id === chapter);
+      const allowNoBgm = body?.allow_no_bgm === true || url.searchParams.get('allow_no_bgm') === 'true' || url.searchParams.get('allow_no_bgm') === '1';
+      const bgmCheck = checkChapterBgmReady(p, chBgm, { exists: (rel) => { const abs = resolveProjectPath(id, rel); return !!(abs && fs.existsSync(abs)); }, allowNoBgm });
+      if (!bgmCheck.ok) return NextResponse.json({ error: bgmCheck.reason, code: bgmCheck.code }, { status: 409 });
+    }
     // 承接上一镜 22 帧的候选：先剪掉开头 22 帧再合（lib/core/lead-in.js）
     let inputs = (await assemblyInputsFor(done, (rel) => resolveProjectPath(id, rel), (s) => ShotVideos.leadInOfShot(s))).filter(Boolean);
-    const p = Projects.get(id);
     const base = chapter ? slugify(p.name) + '_' + slugify(chapter) : slugify(p.name);
     const outRel = 'exports/' + base + '_' + uid().slice(0, 8) + '.mp4';
     // 背景音乐：仅按章导出时，把该章已生成的 BGM 垫底混入
