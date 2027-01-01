@@ -47,6 +47,9 @@ describe('Rule 21A — 规则书去「面朝镜头」毒规', () => {
     assert.match(fx27, /eyes locked past the frame edge/);
     assert.match(fx27, /独白\/自言自语/);
     assert.match(fx27, /手持\/出示道具/);
+    assert.match(fx27, /机位物理偏轴/);
+    assert.match(fx27, /35°–55°/);
+    assert.doesNotMatch(fx27, /OTS/);
 
     const e003 = RULEBOOK.slice(RULEBOOK.indexOf('### 〔E-003〕'), RULEBOOK.indexOf('#### 〔E-004〕'));
     assert.doesNotMatch(e003, /facing the camera at least three-quarter/);
